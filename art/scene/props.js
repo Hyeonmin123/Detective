@@ -284,11 +284,11 @@ export function kitchen({ w }) {
   }
   // 상판 (스테인리스, 앞 모서리 둥글게) + 개수대 + 전기레인지
   rb(g, [-hw, 0.85, 0], [hw, 0.89, d + 0.02], stain, 0.012, 2);
-  bx(g, [-hw + 0.06, 0.8905, 0.1], [-0.02, 0.8915, d - 0.08], M({ color: 0x5a5c60 }), { cast: false });
+  bx(g, [-hw + 0.06, 0.8905, 0.1], [-0.14, 0.8915, d - 0.08], M({ color: 0x5a5c60 }), { cast: false });
   lathe(g, [[0, 0], [0.025, 0], [0.025, 0.06], [0.02, 0.07], [0, 0.07]], 10, hm, [-hw + 0.25, 0.89, 0.06]);
   tube(g, [[-hw + 0.25, 0.95, 0.06], [-hw + 0.25, 1.12, 0.08], [-hw + 0.25, 1.14, 0.18], [-hw + 0.25, 1.06, 0.26]], 0.012, hm, 14, 8);
-  rb(g, [0.03, 0.89, 0.06], [hw - 0.04, 0.905, d - 0.05], MP({ color: 0x141416, shininess: 90, specular: 0x666666 }), 0.01, 2);
-  for (const [x, z, r] of [[0.15, 0.2, 0.08], [0.32, 0.38, 0.065]]) {
+  rb(g, [0.1, 0.89, 0.06], [hw - 0.04, 0.905, d - 0.05], MP({ color: 0x141416, shininess: 90, specular: 0x666666 }), 0.01, 2);
+  for (const [x, z, r] of [[0.21, 0.2, 0.075], [0.4, 0.38, 0.065]]) {
     const ring = new THREE.Mesh(new THREE.RingGeometry(r - 0.006, r, 20), M({ color: 0x5a5a5e }));
     ring.rotation.x = -PI / 2; ring.position.set(x, 0.906, z); g.add(ring);
   }

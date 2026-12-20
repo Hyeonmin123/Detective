@@ -57,8 +57,8 @@ export const TEX = {
   // 노란빛 모노륨 장판: 낡은 얼룩, 바램
   jangpan: (rep) => canvasTex(64, (g, n, r) => {
     noise(g, n, r, [206, 172, 106], 10);
-    blotch(g, n, r, '#7a5622', 7, 0.12);
-    blotch(g, n, r, '#f0d8a0', 5, 0.12);
+    blotch(g, n, r, '#7a5622', 5, 0.05, [10, 24]);
+    blotch(g, n, r, '#f0d8a0', 4, 0.06, [10, 24]);
     g.globalAlpha = 0.07; g.strokeStyle = '#6a4a1a';
     for (let i = 0; i < 7; i++) { const y = r() * n; g.beginPath(); g.moveTo(0, y); g.bezierCurveTo(n * .3, y + 3, n * .6, y - 3, n, y + 1); g.stroke(); }
   }, { repeat: rep, seed: 3 }),
@@ -133,14 +133,19 @@ export const TEX = {
   }, { seed }),
   // 냉장고의 사진: 두 사람의 흐린 실루엣 (얼굴은 보이지 않는다)
   photo: () => canvasTex(32, (g, n) => {
-    const gr = g.createLinearGradient(0, 0, 0, n);
-    gr.addColorStop(0, '#9fb6c8'); gr.addColorStop(0.55, '#c8d2d0'); gr.addColorStop(0.56, '#7a8a6a'); gr.addColorStop(1, '#5e6a50');
-    g.fillStyle = gr; g.fillRect(0, 0, n, n);
-    for (const [x, c] of [[11, '#3a3640'], [20, '#d8c8b0']]) {
-      g.fillStyle = c; g.beginPath(); g.ellipse(x, 22, 4.5, 8, 0, 0, 7); g.fill();
-      g.fillStyle = '#c8a088'; g.beginPath(); g.arc(x, 11, 3, 0, 7); g.fill();
-      g.fillStyle = '#2a2020'; g.beginPath(); g.arc(x, 10, 3.2, Math.PI, 0); g.fill();
+    // 아파트 베란다: 위는 창(밝음), 아래는 타일 바닥
+    g.fillStyle = '#b8c8d0'; g.fillRect(0, 0, n, 15);
+    g.fillStyle = '#d8d0c0'; g.fillRect(0, 15, n, n - 15);
+    g.fillStyle = '#8a8478'; g.fillRect(0, 14, n, 1); g.fillRect(15, 0, 1, 14);
+    for (const [x, c, hh] of [[8, '#c04050', 9], [17, '#3a5a9a', 7]]) {   // 언니(키 큼), 동생
+      g.fillStyle = c; g.beginPath(); g.ellipse(x, 22 - (9 - hh), 3.5, hh, 0, 0, 7); g.fill();
+      g.fillStyle = '#d0a890'; g.beginPath(); g.arc(x, 11 + (9 - hh), 2.6, 0, 7); g.fill();
+      g.fillStyle = '#2a2020'; g.beginPath(); g.arc(x, 10.4 + (9 - hh), 2.8, Math.PI, 0); g.fill();
     }
+    g.fillStyle = '#b07a40'; g.beginPath(); g.ellipse(25, 25, 4, 2.6, 0, 0, 7); g.fill();     // 순돌이
+    g.beginPath(); g.arc(28, 22.5, 2, 0, 7); g.fill();
+    g.fillStyle = '#6a4420'; g.fillRect(28, 20, 1, 2);
+    g.fillStyle = '#e04040'; g.fillRect(19, 27, 4, 2);                                            // 밥그릇
     g.strokeStyle = '#f4f0e8'; g.lineWidth = 2; g.strokeRect(1, 1, n - 2, n - 2);
   }, { seed: 41 }),
   // 메모지 (손글씨 덩어리)
@@ -162,6 +167,73 @@ export const TEX = {
     g.fillStyle = gr; g.fillRect(0, 0, n, h);
     g.globalAlpha = 0.25; g.fillStyle = '#fff'; g.fillRect(3, 0, 2, h); g.fillRect(9, 0, 1, h);
   }, { h: 64, seed: 53 }),
+  // ---- 방 ----
+  // A4 종이: 글자 줄 덩어리 (kind: text / table)
+  paper: (seed, kind = 'text') => canvasTex(32, (g, n, r, h) => {
+    g.fillStyle = '#f2f0ea'; g.fillRect(0, 0, n, h);
+    if (kind === 'table') {
+      g.fillStyle = '#9a9a9a';
+      for (let y = 6; y < h - 3; y += 3) g.fillRect(3, y, n - 6, 1);
+      for (const x of [3, 12, 20, n - 4]) g.fillRect(x, 6, 1, h - 10);
+      g.fillStyle = '#555'; g.fillRect(3, 2, 14, 2);
+    } else {
+      g.fillStyle = '#444'; g.fillRect(4, 3, 16, 2);
+      scribble(g, 3, 8, n - 6, 11, 3, '#666', r);
+    }
+    if (r() < 0.5) { g.fillStyle = 'rgba(250,230,60,0.6)'; g.fillRect(3, 14 + (r() * 16 | 0), n - 8, 2); }
+  }, { h: 44, seed }),
+  // 벽 달력: 위는 사진, 아래는 날짜 칸
+  calendar: () => canvasTex(32, (g, n, r, h) => {
+    g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, n, h);
+    g.fillStyle = '#7a9ab0'; g.fillRect(2, 2, n - 4, 18);
+    g.fillStyle = '#5a7a50'; g.fillRect(2, 13, n - 4, 7);
+    g.fillStyle = '#c03030'; g.fillRect(3, 22, 6, 2);
+    g.fillStyle = '#b8b8b0';
+    for (let i = 0; i <= 5; i++) g.fillRect(2, 25 + i * 4, n - 4, 1);
+    for (let j = 0; j <= 7; j++) g.fillRect(2 + j * 4, 25, 1, 20);
+    g.fillStyle = '#d03030'; g.fillRect(23, 34, 3, 2);   // 금요일 칸의 표시
+    g.fillStyle = '#4050a0'; g.fillRect(19, 38, 3, 1);
+  }, { h: 48, seed: 59 }),
+  // 노트북 키보드
+  keyboard: () => canvasTex(32, (g, n, r, h) => {
+    g.fillStyle = '#2a2a2e'; g.fillRect(0, 0, n, h);
+    g.fillStyle = '#4a4a50';
+    for (let y = 1; y < 11; y += 2) for (let x = 1; x < n - 1; x += 2) g.fillRect(x, y, 1, 1);
+    g.fillStyle = '#3a3a40'; g.fillRect(11, 12, 10, 3);
+  }, { h: 16, seed: 61 }),
+  // 매트리스 누빔
+  quilt: (rep) => canvasTex(32, (g, n, r) => {
+    noise(g, n, r, [236, 234, 228], 4);
+    g.strokeStyle = 'rgba(150,146,140,0.35)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, n / 2); g.lineTo(n / 2, 0); g.lineTo(n, n / 2); g.lineTo(n / 2, n); g.closePath(); g.stroke();
+  }, { repeat: rep, seed: 67 }),
+  // 천 (이불, 쿠션, 가방)
+  fabric: (rgb, rep, seed = 71, amp = 8) => canvasTex(32, (g, n, r) => {
+    noise(g, n, r, rgb, amp);
+    blotch(g, n, r, '#000', 3, 0.04, [8, 14]);
+  }, { repeat: rep, seed }),
+  // 러그 (털)
+  rug: (rep) => canvasTex(32, (g, n, r) => {
+    noise(g, n, r, [176, 170, 160], 26);
+  }, { repeat: rep, seed: 73 }),
+  // 창밖 자리표시 (밤): 레이어는 따로 렌더해서 바꿔 끼운다
+  night: () => canvasTex(64, (g, n, r, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#060a18'); gr.addColorStop(0.6, '#101a30'); gr.addColorStop(1, '#2a2430');
+    g.fillStyle = gr; g.fillRect(0, 0, n, h);
+    g.fillStyle = '#05070c';
+    for (let x = 0; x < n;) { const w = 8 + r() * 14, hh = 14 + r() * 20; g.fillRect(x, h - hh, w, hh); x += w + 1; }
+    for (let i = 0; i < 14; i++) { g.fillStyle = r() < 0.5 ? '#c8a050' : '#8ab0d0'; g.fillRect(r() * n | 0, h - 4 - (r() * 26 | 0), 1, 1); }
+    g.fillStyle = '#e8f0f8'; g.fillRect(40, h - 10, 12, 3);       // 편의점 간판 (가상)
+    g.fillStyle = '#ffb050'; g.fillRect(18, h - 18, 1, 1);
+  }, { h: 48, seed: 79 }),
+  // 컵라면 (가상의 상표, 글자 없음)
+  cup: () => canvasTex(32, (g, n, r) => {
+    g.fillStyle = '#f4f0e6'; g.fillRect(0, 0, n, n);
+    g.fillStyle = '#d02a1a'; g.fillRect(0, 6, n, 10);
+    g.fillStyle = '#f8d040'; g.fillRect(4, 9, 10, 4);
+    g.fillStyle = '#e8a030'; g.beginPath(); g.arc(22, 24, 5, 0, 7); g.fill();
+  }, { seed: 83 }),
   // 투명도용: 둥근 그림자, 띠 그림자 (흰색 = 진함)
   blob: () => canvasTex(32, (g, n) => {
     const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);

@@ -110,3 +110,38 @@ export function crease(parent, a, b, width, spread, n, opacity = 0.35) {
   m.renderOrder = 1;
   return m;
 }
+
+// 푹신한 물건 (베개, 쿠션, 방석, 가방): 구를 상자 쪽으로 부풀린 초타원체
+// size = 반지름 [x, y, z], e = 각진 정도 [ex, ey, ez] (1 = 구, 0.3 = 거의 상자)
+export function puff(parent, size, e, mat, pos, rot = [0, 0, 0], opt, ws = 16, hs = 12) {
+  const g = new THREE.SphereGeometry(1, ws, hs);
+  const p = g.attributes.position;
+  const f = (v, k) => Math.sign(v) * Math.pow(Math.abs(v), k);
+  for (let i = 0; i < p.count; i++) {
+    p.setXYZ(i, f(p.getX(i), e[0]) * size[0], f(p.getY(i), e[1]) * size[1], f(p.getZ(i), e[2]) * size[2]);
+  }
+  g.computeVertexNormals();
+  return add(parent, g, mat, pos, rot, opt);
+}
+
+// 천: 덮은 면(폭 w × 길이 l, 높이 top) 바깥으로 hx, hz만큼 늘어뜨린다.
+// 원점 = 덮은 면의 한 모서리, x+ / z+ 쪽으로 늘어진다
+export function drape(parent, w, l, hx, hz, top, mat, { r = 0.05, wrinkle = 0.006, seg = [36, 48] } = {}) {
+  const g = new THREE.PlaneGeometry(w + hx, l + hz, seg[0], seg[1]);
+  const p = g.attributes.position;
+  const bend = (d) => d <= 0 ? [0, 0] : d < r * Math.PI / 2 ? [r * Math.sin(d / r), r * (1 - Math.cos(d / r))] : [r, r + d - r * Math.PI / 2];
+  for (let i = 0; i < p.count; i++) {
+    const s = p.getX(i) + (w + hx) / 2, t = p.getY(i) + (l + hz) / 2;
+    const dx = s - w, dz = t - l;
+    const [ox, vx] = bend(dx), [oz, vz] = bend(dz);
+    let x = Math.min(s, w) + ox, z = Math.min(t, l) + oz;
+    let y = top - Math.hypot(vx, vz);
+    y += wrinkle * (Math.sin(s * 11 + t * 3) + 0.6 * Math.sin(t * 17 - s * 5)) * (dx > 0 || dz > 0 ? 0.3 : 1);
+    if (dx > 0) x += 0.012 * Math.sin(t * 22) * Math.min(1, dx * 8);
+    if (dz > 0) z += 0.012 * Math.sin(s * 22) * Math.min(1, dz * 8);
+    p.setXYZ(i, x, y, z);
+  }
+  g.computeVertexNormals();
+  mat.side = THREE.DoubleSide;
+  return add(parent, g, mat);
+}
