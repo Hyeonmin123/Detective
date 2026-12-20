@@ -1,7 +1,9 @@
 // PS1풍 렌더 도구: 저해상도 텍스처, 정점 스냅 재질, 기본 도형
 import * as THREE from 'three';
 
-export const RES = { w: 320, h: 240 };
+// ?hd=1 이면 비교용 고해상도(정점 스냅·픽셀 텍스처 없음)
+export const HD = typeof location !== 'undefined' && new URLSearchParams(location.search).get('hd') === '1';
+export const RES = HD ? { w: 1280, h: 960 } : { w: 320, h: 240 };
 
 // ---------- 텍스처 (캔버스에 직접 그린다, 64px 이하) ----------
 function rng(seed) {
@@ -15,9 +17,9 @@ export function canvasTex(size, draw, { repeat = [1, 1], seed = 1 } = {}) {
   const g = c.getContext('2d');
   draw(g, size, rng(seed));
   const t = new THREE.CanvasTexture(c);
-  t.magFilter = THREE.NearestFilter;
-  t.minFilter = THREE.NearestFilter;
-  t.generateMipmaps = false;
+  t.magFilter = HD ? THREE.LinearFilter : THREE.NearestFilter;
+  t.minFilter = HD ? THREE.LinearMipmapLinearFilter : THREE.NearestFilter;
+  t.generateMipmaps = HD;
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.repeat.set(repeat[0], repeat[1]);
@@ -69,6 +71,7 @@ export const TEX = {
 
 // ---------- 재질: 정점을 저해상도 격자에 붙인다 ----------
 export function ps1(mat) {
+  if (HD) return mat;
   mat.onBeforeCompile = (sh) => {
     sh.vertexShader = sh.vertexShader.replace(
       '#include <project_vertex>',
