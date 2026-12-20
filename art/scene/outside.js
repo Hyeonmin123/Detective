@@ -62,13 +62,13 @@ export function car({ color = 0x3a3c40, kind = 'sedan', phoneGlow = false, light
   if (kind === 'police') {
     bx(g, [-2.31, 0.55, -0.91], [2.31, 0.68, 0.91], M({ color: 0x1a2a6a }), { cast: false });
     rb(g, [-0.35, 1.48, -0.55], [0.35, 1.6, 0.55], M({ color: 0x222222 }), 0.03);
-    bx(g, [-0.3, 1.5, -0.5], [0.3, 1.62, -0.02], Mglow(0xff2020, 2.0), { cast: false });
-    bx(g, [-0.3, 1.5, 0.02], [0.3, 1.62, 0.5], Mglow(0x2050ff, 2.0), { cast: false });
+    bx(g, [-0.3, 1.5, -0.5], [0.3, 1.62, -0.02], Object.assign(Mglow(0xff2020, 2.0), { name: 'GLOW_POLICE_RED' }), { cast: false });
+    bx(g, [-0.3, 1.5, 0.02], [0.3, 1.62, 0.5], Object.assign(Mglow(0x2050ff, 2.0), { name: 'GLOW_POLICE_BLUE' }), { cast: false });
   }
   if (phoneGlow) {
     // 운전석의 휴대폰 불빛 (사람은 그리지 않는다)
     bx(g, [0.3, 1.0, 0.25], [0.42, 1.08, 0.33], Mglow(0x9ab8ff, 2.5), { cast: false });
-    const p = new THREE.PointLight(0x9ab8ff, 0.6, 2.5, 2.0); p.position.set(0.25, 1.15, 0.3); g.add(p);
+    const p = new THREE.PointLight(0x9ab8ff, 0.6, 2.5, 2.0); p.userData.tag = 'juwon'; p.position.set(0.25, 1.15, 0.3); g.add(p);
   }
   return g;
 }
@@ -76,7 +76,7 @@ export function car({ color = 0x3a3c40, kind = 'sedan', phoneGlow = false, light
 // ---------- 거리 전체 ----------
 // time: 'night' | 'blue'(05:30) | 'dawn'(06:30) | 'morning'(06:50), car: 'none' | 'juwon' | 'police'
 export function street({ time = 'night', carKind = 'none' }) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(); g.name = 'Street';
   // 가로등과 맞은편 창 불빛은 05:30까지 켜져 있다
   const night = time === 'night' || time === 'blue';
   const ft = night ? 'night' : 'dawn';
@@ -129,13 +129,15 @@ export function street({ time = 'night', carKind = 'none' }) {
   // 세워 둔 차들 (맞은편 길가)
   const parked = [[-9, 0xd8d8d4], [9.5, 0x9a9ca0], [14, 0x2a2a30]];
   for (const [x, c] of parked) { const cc = car({ color: c }); cc.position.set(x, GY, -16.3); g.add(cc); }
-  if (carKind === 'juwon') {
+  // carKind 'all': Godot로 내보낼 때 두 차를 다 넣고 이름을 붙인다 (게임에서 켜고 끈다)
+  if (carKind === 'juwon' || carKind === 'all') {
     // 주원의 짙은 회색 승용차: 편의점 앞 길가, 운전석에 휴대폰 불빛
-    const cc = car({ color: 0x3a3c42, phoneGlow: night }); cc.position.set(5.2, GY, -16.3); g.add(cc);
-  } else if (carKind === 'police') {
-    const cc = car({ kind: 'police', lightsOn: true }); cc.position.set(1.4, GY, -12.2); cc.rotation.y = PI; g.add(cc);
-    const red = new THREE.PointLight(0xff2020, 4, 6, 1.5); red.position.set(1.4, GY + 2.2, -11.9); g.add(red);
-    const blue = new THREE.PointLight(0x2060ff, 2.5, 6, 1.5); blue.position.set(1.4, GY + 2.2, -12.5); g.add(blue);
+    const cc = car({ color: 0x3a3c42, phoneGlow: night }); cc.name = 'CarJuwon'; cc.position.set(5.2, GY, -16.3); g.add(cc);
+  }
+  if (carKind === 'police' || carKind === 'all') {
+    const cc = car({ kind: 'police', lightsOn: true }); cc.name = 'CarPolice'; cc.position.set(1.4, GY, -12.2); cc.rotation.y = PI; g.add(cc);
+    const red = new THREE.PointLight(0xff2020, 4, 6, 1.5); red.userData.tag = 'police_red'; red.position.set(1.4, GY + 2.2, -11.9); g.add(red);
+    const blue = new THREE.PointLight(0x2060ff, 2.5, 6, 1.5); blue.userData.tag = 'police_blue'; blue.position.set(1.4, GY + 2.2, -12.5); g.add(blue);
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; } });
   // 바깥 전체에 하늘빛을 깐다 (방 안 조명과 따로 놀게 emissive로 흉내)

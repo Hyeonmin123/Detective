@@ -31,7 +31,7 @@ export function frontDoor({ latch, lit, y0, open = 0 }) {
   rb(g, [-0.53, y0 - 0.01, -0.02], [0.53, y0 + 0.014, 0.075], M({ map: TEX.marble([2, 0.3]) }), 0.006);
 
   // 문짝: 경첩(+x 쪽)을 축으로 바깥(-z)으로 열린다
-  const pivot = new THREE.Group(); pivot.position.set(0.441, 0, 0); g.add(pivot);
+  const pivot = new THREE.Group(); pivot.name = 'DoorPivot'; pivot.position.set(0.441, 0, 0); g.add(pivot);
   const L = new THREE.Group(); L.position.set(-0.441, 0, 0); pivot.add(L);
   pivot.rotation.y = -open;
   // 문짝
@@ -95,8 +95,10 @@ export function frontDoor({ latch, lit, y0, open = 0 }) {
   cyl(g, 0.009, 0.009, 0.03, 8, chrome, [-0.47, 1.725, 0.09], [PI / 2, 0, 0]);
   rb(L, [-0.39, 1.7, 0.042], [-0.34, 1.75, 0.056], chrome, 0.006);
   cyl(L, 0.01, 0.006, 0.02, 8, chrome, [-0.365, 1.725, 0.066], [PI / 2, 0, 0]);
-  const arm = new THREE.Group();
+  const arm = new THREE.Group(); arm.name = 'GuardArm';
   arm.position.set(-0.47, 1.725, 0.1);
+  // Godot가 걸쇠 각도를 계산할 때 쓰는 표식 (문짝의 걸림쇠 자리)
+  const studMark = new THREE.Object3D(); studMark.name = 'GuardStud'; studMark.position.set(-0.365, 1.725, 0.066); L.add(studMark);
   tube(arm, [[0, 0.013, 0], [0.06, 0.013, 0], [0.11, 0.013, 0], [0.122, 0, 0], [0.11, -0.013, 0], [0.06, -0.013, 0], [0, -0.013, 0], [-0.008, 0, 0]], 0.0045, chrome, 24, 6, {}, true);
   if (latch === 'on') {
     // 걸림쇠 쪽으로 팔을 뻗는다 (문이 열려 있으면 바깥쪽으로 비스듬히)
@@ -116,7 +118,7 @@ export function intercom({ on, lit, screen = null }) {
   rb(g, [-0.075, -0.125, 0], [0.125, 0.125, 0.036], ivory, 0.016, 3);
   // 화면
   rb(g, [-0.003, -0.002, 0.03], [0.11, 0.09, 0.042], dark, 0.006);
-  bx(g, [0.006, 0.008, 0.0415], [0.1, 0.08, 0.0425], on ? M({ color: 0x000000, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 1.0 }) : MP({ color: 0x0c0e10, shininess: 80, specular: 0x444444 }), { cast: false });
+  bx(g, [0.006, 0.008, 0.0415], [0.1, 0.08, 0.0425], on ? Object.assign(M({ color: 0x000000, emissive: 0xffffff, emissiveMap: screen, emissiveIntensity: 1.0 }), { name: 'SCREEN_INTERCOM' }) : MP({ color: 0x0c0e10, shininess: 80, specular: 0x444444 }), { cast: false });
   // 버튼 네 개 + 빨간 대기등
   for (let i = 0; i < 4; i++) {
     lathe(g, [[0, 0], [0.009, 0], [0.009, 0.003], [0.006, 0.006], [0, 0.006]], 10, MP({ color: i === 1 ? 0xd8d0b8 : 0xc8c4b8 }), [0.008 + i * 0.03, -0.035, 0.036], [PI / 2, 0, 0]);
@@ -176,7 +178,7 @@ export function breakerBox() {
 export function ceilingLight(r, on, glow = 1.2) {
   const g = new THREE.Group();
   lathe(g, [[0, 0], [r * 0.95, 0], [r, -0.01]], 16, M({ color: 0xe8e8e8 }), [0, 0, 0]);
-  lathe(g, [[r, -0.01], [r * 0.98, -0.03], [r * 0.7, -0.045], [0, -0.05]], 16, on ? Mglow(0xf4f8ff, glow) : MP({ color: 0xdedede, shininess: 40 }), [0, 0, 0], [0, 0, 0], { cast: false });
+  lathe(g, [[r, -0.01], [r * 0.98, -0.03], [r * 0.7, -0.045], [0, -0.05]], 16, on ? Object.assign(Mglow(0xf4f8ff, glow), { name: 'GLOW_CEIL' }) : MP({ color: 0xdedede, shininess: 40 }), [0, 0, 0], [0, 0, 0], { cast: false });
   return g;
 }
 // 현관 센서등

@@ -64,7 +64,7 @@ export function bathroom({ lit = true, postitHi = false }) {
   add(g, new THREE.PlaneGeometry(x1 - x0, ceil - BY), M({ map: wallTile([(x1 - x0) / 0.25, (ceil - BY) / 0.4]) }), [(x0 + x1) / 2, (ceil + BY) / 2, z1 - 0.001], [0, PI, 0], { cast: false });
   bx(g, [x0, ceil, z0], [x1, ceil + 0.02, z1], M({ map: canvasTex(16, (gg, n) => { gg.fillStyle = '#ecece6'; gg.fillRect(0, 0, n, n); gg.fillStyle = '#c8c8c0'; gg.fillRect(0, 0, n, 1); }, { repeat: [1, 12] }) }));
   // 천장 등, 환풍기
-  lathe(g, [[0, 0], [0.14, 0], [0.14, -0.015], [0.1, -0.04], [0, -0.045]], 14, lit ? Mglow(0xf4f6ff, 1.3) : MP({ color: 0xe8e8e8 }), [0.65, ceil, 5.8], [0, 0, 0], { cast: false });
+  lathe(g, [[0, 0], [0.14, 0], [0.14, -0.015], [0.1, -0.04], [0, -0.045]], 14, lit ? Object.assign(Mglow(0xf4f6ff, 1.3), { name: 'GLOW_BATH' }) : MP({ color: 0xe8e8e8 }), [0.65, ceil, 5.8], [0, 0, 0], { cast: false });
   bx(g, [0.5, ceil - 0.01, 6.5], [0.75, ceil, 6.75], M({ map: TEX.grille() }), { cast: false });
   // 배수구
   cyl(g, 0.06, 0.06, 0.004, 12, MP({ color: 0x9a9a9a, shininess: 60 }), [0.4, BY + 0.002, 4.75]);

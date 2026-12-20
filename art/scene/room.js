@@ -72,6 +72,9 @@ export function build(state) {
   const dawnK = DAWN_K[state.light] || 0;
   const dawn = dawnK > 0;
   const v = state.view || 'V1';
+  // export: Godot용. 바뀌는 물건을 전부 '켠' 상태로 짓고, 거리와 빛은 따로 내보낸다
+  const exp = !!state.export;
+  const hi = exp || !!state.hi;
 
   // ---------- 재질 ----------
   const mWall = M({ map: TEX.wall([5, 2]) });
@@ -127,10 +130,10 @@ export function build(state) {
   place(s, molding(1.835 - 1.4, BASE, mBaseT), [1.835, STEP, D], 'z-');
 
   // ---------- 현관 ----------
-  const doorOpen = state.door === 'crack' ? 0.12 : 0;
+  const doorOpen = !exp && state.door === 'crack' ? 0.12 : 0;
   place(s, frontDoor({ latch: state.latch, lit, y0: STEP, open: doorOpen }), [2.35, 0, D], 'z-');
-  if (doorOpen > 0) s.add(hallway());
-  const icKind = !state.intercom || state.intercom === '0' ? null : state.intercom === '1' ? 'empty' : state.intercom;
+  if (doorOpen > 0 || exp || state.allLights) s.add(hallway());
+  const icKind = exp ? 'empty' : !state.intercom || state.intercom === '0' ? null : state.intercom === '1' ? 'empty' : state.intercom;
   place(s, intercom({ on: !!icKind, lit, screen: icKind ? TEX.intercom(icKind) : null }), [1.4, 1.46, 6.45], 'x+');
   place(s, breakerBox(), [1.4, 1.95, 6.5], 'x+');
   place(s, lightSwitch(), [1.4, 1.2, 6.86], 'x+');
@@ -156,27 +159,27 @@ export function build(state) {
 
   // ---------- 주방 ----------
   place(s, kitchen({ w: 1.1 }), [W, 0, 4.95], 'x-');
-  place(s, fridge({ w: 0.5, d: 0.6, h: 1.28, hi: v === 'C5' }), [W, 0, 5.75], 'x-');
+  place(s, fridge({ w: 0.5, d: 0.6, h: 1.28, hi: hi || v === 'C5' }), [W, 0, 5.75], 'x-');
 
   // ---------- 욕실 ----------
   place(s, bathDoor(), [1.4, 0, 5.45], 'x+');
-  const bath = bathroom({ lit: lit || v === 'V6' || v === 'C8', postitHi: v === 'C8' });
+  const bath = bathroom({ lit: exp || lit || v === 'V6' || v === 'C8', postitHi: hi || v === 'C8' });
   s.add(bath);
   // ---------- 창밖 ----------
-  s.add(street({ time: dawn ? state.light : 'night', carKind: state.car || 'none' }));
+  if (!exp) s.add(street({ time: dawn ? state.light : 'night', carKind: state.car || 'none' }));
 
   // ---------- 방 ----------
   const winG = windowUnit({ w: WIN.x1 - WIN.x0, h: WIN.y1 - WIN.y0, wall: T, tilt: 0.45, lowered: 0.6 });
   place(s, winG, [(WIN.x0 + WIN.x1) / 2, WIN.y0, 0], 'z+');
   s.add(bed());
-  place(s, closet({ open: v === 'V7G' ? 0.17 : state.closet === 'open' ? 1.1 : 0 }), [0, 0, 3.05], 'x+');
+  place(s, closet({ open: exp ? 0.0001 : v === 'V7G' ? 0.17 : state.closet === 'open' ? 1.1 : 0 }), [0, 0, 3.05], 'x+');
   const rt = rugAndTable({ bag: state.bag !== 'none' });
   rt.position.set(1.75, 0, 2.75); s.add(rt);
-  const dk = desk({ laptop: state.laptop || 'closed', phone: state.phone || (lit || v === 'C9' ? 'desk' : 'none'), lampOn: lit, phoneLit: v === 'C9' });
+  const dk = desk({ laptop: state.laptop || 'closed', phone: exp ? 'desk' : state.phone || (lit || v === 'C9' ? 'desk' : 'none'), lampOn: exp || lit, phoneLit: exp || v === 'C9' });
   place(s, dk, [W, 0, 0.925], 'x-');
   const ch = officeChair(); ch.position.set(2.45, 0, 0.98); ch.rotation.y = -Math.PI / 2 + 0.12; s.add(ch);
   blob(s, 2.45, 0.98, 0, 0.7, 0.7, 0.35);
-  place(s, wallCalendar(v === 'C7'), [W, 1.74, 1.22], 'x-');
+  place(s, wallCalendar(hi || v === 'C7'), [W, 1.74, 1.22], 'x-');
   place(s, wallShelf(0.9), [W, 1.86, 0.78], 'x-');
   place(s, outlet(), [W, 0.3, 1.45], 'x-');
   const ps = powerStrip(); ps.position.set(3.05, 0, 1.4); ps.rotation.y = 1.4; s.add(ps);
@@ -201,10 +204,10 @@ export function build(state) {
   place(s, molding(1.4, BASE, mBase), [1.4, 0, 4.4 - T / 2], 'z-');
 
   // ---------- 천장 ----------
-  place(s, ceilingLight(0.16, lit), [2.05, H, 5.2], 'z+');
+  place(s, ceilingLight(0.16, exp || lit), [2.05, H, 5.2], 'z+');
   place(s, sensorLight(), [2.35, H, 6.55], 'z+');
   place(s, smokeDetector(), [2.55, H, 5.85], 'z+');
-  place(s, ceilingLight(0.24, lit), [1.65, H, 2.2], 'z+');
+  place(s, ceilingLight(0.24, exp || lit), [1.65, H, 2.2], 'z+');
 
   // ---------- 구석 그늘 (벽과 바닥, 가구 밑) ----------
   const F = [0, 1, 0];
@@ -239,17 +242,18 @@ export function build(state) {
   // ---------- 빛 ----------
   const view = VIEWS[v] || VIEWS.V1;
   const inBath = v === 'V6' || v === 'C8';
+  if (exp) return s;
   if (lit) {
     s.add(new THREE.HemisphereLight(0xdfe6f0, 0x6a5a40, 0.3));
     // 천장 LED: 아래로 퍼지는 빛 + 천장을 조금 밝히는 보조광
     const ceil = (x, z, power, fill) => {
       const sp = new THREE.SpotLight(0xeef3ff, power, 0, 1.25, 0.9, 1.6);
       sp.position.set(x, H - 0.06, z); sp.target.position.set(x, 0, z);
-      sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0015;
+      sp.userData.tag = 'ceil'; sp.castShadow = true; sp.shadow.mapSize.set(1024, 1024); sp.shadow.bias = -0.0015;
       s.add(sp, sp.target);
       if (!inBath) {
         const f = new THREE.PointLight(0xeef3ff, fill, 0, 2.0);
-        f.position.set(x, H - 0.5, z);
+        f.userData.tag = 'fill'; f.position.set(x, H - 0.5, z);
         s.add(f);
       }
     };
@@ -261,47 +265,47 @@ export function build(state) {
     const lt = dk.localToWorld(new THREE.Vector3(0.15, 0.73, 0.42));
     const l = new THREE.SpotLight(0xffc27a, 2.2, 0, 1.0, 0.8, 2.0);
     l.position.copy(lp); l.target.position.copy(lt);
-    l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.002;
+    l.userData.tag = 'lamp'; l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.002;
     s.add(l, l.target);
     const lf = new THREE.PointLight(0xffc27a, 0.25, 0, 2.0);
-    lf.position.copy(lp); s.add(lf);
+    lf.userData.tag = 'lamp'; lf.position.copy(lp); s.add(lf);
   } else {
     s.add(new THREE.HemisphereLight(dawnK > 1.5 ? 0x9098a8 : dawn ? 0x5a6478 : 0x141a2a, dawnK > 1.5 ? 0x2a2620 : 0x050403, dawnK > 1.5 ? 0.5 : dawn ? 0.07 + 0.09 * dawnK : 0.07));
     // 초아의 손에 든 휴대폰 화면 빛: 카메라 조금 앞, 가슴 높이
     const cam = new THREE.Vector3(...view.pos), fwd = new THREE.Vector3(...view.look).sub(cam).setY(0).normalize();
     const p = new THREE.PointLight(0x9ab8ff, dawn ? 0.45 : 0.75, 0, 2.0);
-    p.position.copy(cam).addScaledVector(fwd, 0.25).setY(view.pos[1] - 0.3);
+    p.userData.tag = 'phone'; p.position.copy(cam).addScaledVector(fwd, 0.25).setY(view.pos[1] - 0.3);
     if (!v.startsWith('C') && v !== 'V5' && v !== 'V7G') s.add(p);
     if (dawn) {
       // 새벽: 창으로 들어오는 회청색 빛 (블라인드 살 그림자가 진다)
       const d = new THREE.DirectionalLight(dawnK > 1.5 ? 0xd8d0c4 : 0xa8b4cc, 1.3 * dawnK);
       d.position.set(1.2, 4.5, -7); d.target.position.set(1.9, 0.6, 2.5);
-      d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0008;
+      d.userData.tag = 'dawn'; d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0008;
       Object.assign(d.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 });
       s.add(d, d.target);
     }
   }
-  if (inBath) {
+  if (inBath || state.allLights) {
     const bl = new THREE.PointLight(0xf4f6ff, 2.4, 0, 1.8);
-    bl.position.set(0.65, 2.1, 5.8); bl.castShadow = true; bl.shadow.mapSize.set(512, 512); bl.shadow.bias = -0.002;
+    bl.position.set(0.65, 2.1, 5.8); bl.userData.tag = 'bath'; bl.castShadow = true; bl.shadow.mapSize.set(512, 512); bl.shadow.bias = -0.002;
     s.add(bl);
   }
   // 블라인드 틈으로 들어오는 가로등 (아래 길에서 위로 비춘다)
   if (!lit && dawnK < 0.5) {
     const sl = new THREE.SpotLight(0xffa850, 130, 13.5, 0.3, 0.4, 2);
     sl.position.set(0.6, -1.6, -6.0); sl.target.position.set(2.4, 1.7, 1.4);
-    sl.castShadow = true; sl.shadow.mapSize.set(2048, 2048); sl.shadow.bias = -0.0005;
+    sl.userData.tag = 'window_street'; sl.castShadow = true; sl.shadow.mapSize.set(2048, 2048); sl.shadow.bias = -0.0005;
     sl.shadow.camera.near = 3; sl.shadow.camera.far = 12;
     s.add(sl, sl.target);
   }
   // 현관문 틈: 바깥 복도 센서등이 켜져 있다
-  if (doorOpen > 0) {
+  if (doorOpen > 0 || state.allLights) {
     // 복도 쪽 빛: 복도만 밝히는 약한 등 + 문틈으로 들어와 현관 바닥에 떨어지는 좁은 빛
     const hl = new THREE.PointLight(0xe8eeff, 3, 1.6, 1.6);
-    hl.position.set(2.3, 2.1, 8.3); s.add(hl);
+    hl.userData.tag = 'hall'; hl.position.set(2.3, 2.1, 8.3); s.add(hl);
     const hs = new THREE.SpotLight(0xe8eeff, 14, 4, 0.42, 0.5, 1.4);
     hs.position.set(3.1, 2.15, 8.1); hs.target.position.set(2.55, STEP, 6.3);
-    hs.castShadow = true; hs.shadow.mapSize.set(1024, 1024); hs.shadow.bias = -0.0008; hs.shadow.camera.near = 0.3;
+    hs.userData.tag = 'hall'; hs.castShadow = true; hs.shadow.mapSize.set(1024, 1024); hs.shadow.bias = -0.0008; hs.shadow.camera.near = 0.3;
     s.add(hs, hs.target);
   }
   return s;
@@ -325,13 +329,13 @@ function hallway() {
 }
 
 // 서랍 속 사진 클로즈업: 따로 지은 작은 장면 (위에서 내려다본다)
-function drawerScene(side) {
+export function drawerScene(side) {
   const s = new THREE.Scene();
   const inner = M({ color: 0xeeece6 });
   bx(s, [-0.2, -0.02, -0.17], [0.2, 0, 0.17], inner);
   for (const [a, b] of [[[-0.21, -0.02, -0.18], [-0.2, 0.1, 0.18]], [[0.2, -0.02, -0.18], [0.21, 0.1, 0.18]], [[-0.21, -0.02, -0.18], [0.21, 0.1, -0.17]], [[-0.21, -0.02, 0.17], [0.21, 0.1, 0.18]]]) bx(s, a, b, inner);
   // 사진 (15×10cm)
-  const ph = add(s, new THREE.PlaneGeometry(0.15, 0.1), M({ map: TEX.dogPhoto(side) }), [0.01, 0.0015, 0.01], [-Math.PI / 2, 0, 0.06], { cast: true });
+  const ph = add(s, new THREE.PlaneGeometry(0.15, 0.1), Object.assign(M({ map: TEX.dogPhoto(side) }), { name: 'PHOTO_DOG' }), [0.01, 0.0015, 0.01], [-Math.PI / 2, 0, 0.06], { cast: true });
   // 서랍 속 잡동사니: 고무줄, 볼펜, 포스트잇 묶음, USB, 동전
   add(s, new THREE.TorusGeometry(0.02, 0.0015, 4, 16), M({ color: 0xc8a060 }), [-0.13, 0.002, -0.1], [Math.PI / 2, 0, 0]);
   add(s, new THREE.TorusGeometry(0.018, 0.0015, 4, 16), M({ color: 0xd04040 }), [-0.115, 0.002, -0.085], [Math.PI / 2, 0, 0.4]);

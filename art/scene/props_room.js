@@ -53,11 +53,11 @@ export function desk({ w = 1.25, laptop = 'closed', phone = 'desk', lampOn = tru
 
   // ---- 휴대폰 (충전 중) ----
   if (phone === 'desk') {
-    const ph = new THREE.Group();
+    const ph = new THREE.Group(); ph.name = 'DeskPhone';
     ph.position.set(0.36, T, 0.44); ph.rotation.y = -0.35;
     rb(ph, [-0.037, 0, -0.077], [0.037, 0.008, 0.077], MP({ color: 0x1a1a1e, shininess: 70, specular: 0x555555 }), 0.008, 2);
-    bx(ph, [-0.033, 0.0081, -0.072], [0.033, 0.0085, 0.072], phoneLit ? M({ color: 0, emissive: 0xffffff, emissiveMap: TEX.phoneLock(), emissiveIntensity: 1 }) : MP({ color: 0x08090c, shininess: 90, specular: 0x777777 }), { cast: false });
-    if (phoneLit) { const pl = new THREE.PointLight(0xc8d8ff, 0.05, 1.2, 2); pl.position.set(0, 0.12, 0); ph.add(pl); }
+    bx(ph, [-0.033, 0.0081, -0.072], [0.033, 0.0085, 0.072], phoneLit ? Object.assign(M({ color: 0, emissive: 0xffffff, emissiveMap: TEX.phoneLock(), emissiveIntensity: 1 }), { name: 'SCREEN_PHONE' }) : MP({ color: 0x08090c, shininess: 90, specular: 0x777777 }), { cast: false });
+    if (phoneLit) { const pl = new THREE.PointLight(0xc8d8ff, 0.05, 1.2, 2); pl.userData.tag = 'deskphone'; pl.position.set(0, 0.12, 0); ph.add(pl); }
     g.add(ph);
     // 충전 줄: 휴대폰 아래에서 책상 뒤로 넘어간다
     const p0 = new THREE.Vector3(0, 0.004, 0.077).applyMatrix4(ph.matrix.compose(ph.position, ph.quaternion, ph.scale));
@@ -73,7 +73,7 @@ export function desk({ w = 1.25, laptop = 'closed', phone = 'desk', lampOn = tru
   const head = new THREE.Group();
   head.position.set(0.33, T + 0.43, 0.33); head.rotation.set(0.35, 0, 0.45);
   lathe(head, [[0.012, 0.02], [0.03, 0.0], [0.065, -0.07], [0.068, -0.075]], 16, lampM, [0, 0, 0]);
-  lathe(head, [[0, -0.04], [0.02, -0.04], [0.025, -0.05], [0, -0.06]], 10, lampOn ? Mglow(0xffd8a0, 1.6) : MP({ color: 0xe8e4d8 }), [0, 0, 0], [0, 0, 0], { cast: false });
+  lathe(head, [[0, -0.04], [0.02, -0.04], [0.025, -0.05], [0, -0.06]], 10, lampOn ? Object.assign(Mglow(0xffd8a0, 1.6), { name: 'GLOW_LAMP' }) : MP({ color: 0xe8e4d8 }), [0, 0, 0], [0, 0, 0], { cast: false });
   g.add(head);
   g.userData.lampHead = new THREE.Vector3(0.33, T + 0.37, 0.36);
 
@@ -319,6 +319,7 @@ export function closet({ w = 1.4, d = 0.62, h = 2.3, open = 0 }) {
     slab(door, dw - 0.12, 0.9, 0.001, 0.01, 0.003, panel, [(x0 + x1) / 2, 0.55, 0.02]);
     const inner = side < 0 ? x1 - 0.04 : x0 + 0.04;
     rb(door, [inner - 0.01, 0.95, 0.02], [inner + 0.01, 1.35, 0.045], hm, 0.008, 2);
+    if (side > 0) door.name = 'ClosetDoorR';
     if (side > 0 && open > 0) door.rotation.y = open;
     g.add(door);
   }

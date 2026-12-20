@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js","three/addons/":"/node_modules/three/examples/jsm/"}}</script>
+</head><body>
+<script type="module">
+// Godot로 넘길 파일을 만든다: 방(glb), 거리 4종(glb), 서랍(glb), 빛(json), 바꿔 끼울 텍스처(png)
+// art/export.mjs가 이 페이지를 열고 window.__out을 받아 godot/assets/에 쓴다.
+import * as THREE from 'three';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
+import { TEX } from './ps1.js';
+import { build, VIEWS, drawerScene } from './room.js';
+import { street } from './outside.js';
+
+const out = { files: {} };
+
+// ---------- 내보내기 전 손질 ----------
+// 1) 텍스처 반복(repeat)을 UV에 굽는다 (glTF/Godot 쪽에서 반복 설정이 빠져도 같게 보이게)
+// 2) 모든 재질을 MeshStandardMaterial로 바꾼다 (Lambert/Phong은 glTF에 그대로 안 들어간다)
+// 3) 알파맵 데칼(그늘)은 알파 채널이 있는 텍스처로 바꾼다
+const alphaCache = new Map();
+function alphaTex(t) {
+  if (alphaCache.has(t)) return alphaCache.get(t);
+  const src = t.image, c = document.createElement('canvas');
+  c.width = src.width; c.height = src.height;
+  const g = c.getContext('2d'); g.drawImage(src, 0, 0);
+  const d = g.getImageData(0, 0, c.width, c.height);
+  for (let i = 0; i < d.data.length; i += 4) { const a = d.data[i + 1]; d.data[i] = d.data[i + 1] = d.data[i + 2] = 255; d.data[i + 3] = a; }
+  g.putImageData(d, 0, 0);
+  const nt = new THREE.CanvasTexture(c); nt.colorSpace = THREE.SRGBColorSpace; nt.flipY = t.flipY;
+  alphaCache.set(t, nt); return nt;
+}
+function toStandard(m) {
+  const sm = new THREE.MeshStandardMaterial({
+    name: m.name || '', color: m.color ? m.color.clone() : new THREE.Color(1, 1, 1),
+    map: m.map || null, emissive: m.emissive ? m.emissive.clone() : new THREE.Color(0),
+    emissiveMap: m.emissiveMap || null, emissiveIntensity: m.emissiveIntensity ?? 1,
+    transparent: m.transparent, opacity: m.opacity, side: m.side, metalness: 0,
+    roughness: m.isMeshPhongMaterial ? Math.min(1, Math.sqrt(2 / ((m.shininess || 30) + 2)) * 1.6) : 1,
+    alphaTest: m.alphaTest || 0,
+  });
+  if (m.alphaMap) { sm.map = alphaTex(m.alphaMap); sm.transparent = true; }
+  if (m.isMeshBasicMaterial) {
+    // 빛을 받지 않는 재질(하늘, 간판, 창밖 건물): unlit로 내보낸다
+    const b = new THREE.MeshBasicMaterial({ name: m.name || '', color: sm.color, map: sm.map, transparent: m.transparent, opacity: m.opacity, side: m.side });
+    return b;
+  }
+  return sm;
+}
+function prepare(root) {
+  root.updateMatrixWorld(true);
+  const lights = [];
+  root.traverse(o => { if (o.isLight) lights.push(o); });
+  for (const l of lights) l.parent.remove(l);
+  const matCache = new Map();
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    const m = o.material;
+    const tex = m.map || m.emissiveMap || m.alphaMap;
+    if (tex && (tex.repeat.x !== 1 || tex.repeat.y !== 1 || tex.offset.x || tex.offset.y)) {
+      const geo = o.geometry.clone(), uv = geo.attributes.uv;
+      if (uv) {
+        for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * tex.repeat.x + tex.offset.x, uv.getY(i) * tex.repeat.y + tex.offset.y);
+        uv.needsUpdate = true;
+      }
+      o.geometry = geo;
+    }
+    if (!matCache.has(m)) matCache.set(m, toStandard(m));
+    o.material = matCache.get(m);
+  });
+  // 반복을 구웠으니 텍스처 쪽 반복은 지운다 (UV가 0..1 밖으로 나가면 Godot에서 repeat로 감는다)
+  root.traverse(o => {
+    if (!o.isMesh) return;
+    for (const t of [o.material.map, o.material.emissiveMap]) if (t) { t.repeat.set(1, 1); t.offset.set(0, 0); t.wrapS = t.wrapT = THREE.RepeatWrapping; }
+  });
+  return lights;
+}
+
+// 빛을 Godot가 읽을 숫자로
+function lightData(l, extraTag) {
+  l.updateMatrixWorld(true);
+  const p = new THREE.Vector3(); l.getWorldPosition(p);
+  const d = { type: l.isSpotLight ? 'spot' : l.isDirectionalLight ? 'dir' : l.isHemisphereLight ? 'hemi' : 'omni',
+    tag: l.userData.tag || extraTag || '', color: '#' + l.color.getHexString(), energy: l.intensity,
+    pos: p.toArray().map(v => +v.toFixed(4)), shadow: !!l.castShadow };
+  if (l.isHemisphereLight) d.ground = '#' + l.groundColor.getHexString();
+  if (l.distance !== undefined) d.range = l.distance;
+  if (l.decay !== undefined) d.decay = l.decay;
+  if (l.isSpotLight) { d.angle = l.angle; d.penumbra = l.penumbra; }
+  if (l.target) { l.target.updateMatrixWorld(true); const t = new THREE.Vector3(); l.target.getWorldPosition(t); d.target = t.toArray().map(v => +v.toFixed(4)); }
+  return d;
+}
+function collectLights(scene, extraTag) {
+  scene.updateMatrixWorld(true);
+  const res = [];
+  scene.traverse(o => { if (o.isLight && o.userData.tag !== 'phone') res.push(lightData(o, extraTag)); });
+  return res;
+}
+
+async function glb(root) {
+  const ex = new GLTFExporter();
+  const buf = await ex.parseAsync(root, { binary: true, onlyVisible: true, maxTextureSize: 2048 });
+  return btoa(Array.from(new Uint8Array(buf), c => String.fromCharCode(c)).join(''));
+}
+// glb 안의 텍스처와 같은 방향이 되게 위아래를 뒤집어 저장한다
+const png = t => {
+  const c = document.createElement('canvas'); c.width = t.image.width; c.height = t.image.height;
+  const g = c.getContext('2d'); if (t.flipY !== false) { g.translate(0, c.height); g.scale(1, -1); }
+  g.drawImage(t.image, 0, 0);
+  return c.toDataURL('image/png').split(',')[1];
+};
+
+// ---------- 빛 ----------
+const LIGHT = { states: {}, street: {}, drawer: [] };
+for (const light of ['on', 'off', 'blue', 'dawn', 'morning']) {
+  const sc = build({ view: 'V2', light, latch: 'off', intercom: '0', allLights: 1 });
+  // 방 빛만 (거리 빛은 따로)
+  const st = sc.getObjectByName('Street'); if (st) sc.remove(st);
+  LIGHT.states[light] = collectLights(sc);
+}
+for (const time of ['night', 'blue', 'dawn', 'morning']) {
+  const g = street({ time, carKind: 'all' });
+  LIGHT.street[time] = collectLights(g, 'street');
+}
+LIGHT.drawer = collectLights(drawerScene('front'));
+LIGHT.views = VIEWS;
+// 휴대폰 화면 빛 (Godot에서 카메라를 따라다닌다)
+LIGHT.phone = { color: '#9ab8ff', energy: 0.75, energyDawn: 0.45, decay: 2 };
+out.files['lights.json'] = btoa(unescape(encodeURIComponent(JSON.stringify(LIGHT, null, 1))));
+
+// ---------- 방 ----------
+{
+  const sc = build({ view: 'V2', light: 'on', export: 1 });
+  const root = new THREE.Group(); root.name = 'Room';
+  for (const c of [...sc.children]) root.add(c);
+  prepare(root);
+  out.files['room.glb'] = await glb(root);
+}
+// ---------- 거리 (시간대별) ----------
+for (const time of ['night', 'blue', 'dawn', 'morning']) {
+  const g = street({ time, carKind: 'all' });
+  prepare(g);
+  out.files[`street_${time}.glb`] = await glb(g);
+}
+// ---------- 서랍 ----------
+{
+  const sc = drawerScene('front');
+  const root = new THREE.Group(); root.name = 'Drawer';
+  for (const c of [...sc.children]) root.add(c);
+  prepare(root);
+  out.files['drawer.glb'] = await glb(root);
+}
+// ---------- 바꿔 끼울 텍스처 ----------
+for (const k of ['empty', 'tall', 'suit', 'police']) out.files[`tex/intercom_${k}.png`] = png(TEX.intercom(k));
+out.files['tex/phone_lock.png'] = png(TEX.phoneLock());
+out.files['tex/dog_front.png'] = png(TEX.dogPhoto('front'));
+out.files['tex/dog_back.png'] = png(TEX.dogPhoto('back'));
+
+window.__out = out;
+window.__done = true;
+</script></body></html>
