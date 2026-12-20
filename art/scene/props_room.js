@@ -56,7 +56,8 @@ export function desk({ w = 1.25, laptop = 'closed', phone = 'desk', lampOn = tru
     const ph = new THREE.Group();
     ph.position.set(0.36, T, 0.44); ph.rotation.y = -0.35;
     rb(ph, [-0.037, 0, -0.077], [0.037, 0.008, 0.077], MP({ color: 0x1a1a1e, shininess: 70, specular: 0x555555 }), 0.008, 2);
-    bx(ph, [-0.033, 0.0081, -0.072], [0.033, 0.0085, 0.072], phoneLit ? Mglow(0x8ab0ff, 0.9) : MP({ color: 0x08090c, shininess: 90, specular: 0x777777 }), { cast: false });
+    bx(ph, [-0.033, 0.0081, -0.072], [0.033, 0.0085, 0.072], phoneLit ? M({ color: 0, emissive: 0xffffff, emissiveMap: TEX.phoneLock(), emissiveIntensity: 1 }) : MP({ color: 0x08090c, shininess: 90, specular: 0x777777 }), { cast: false });
+    if (phoneLit) { const pl = new THREE.PointLight(0xc8d8ff, 0.05, 1.2, 2); pl.position.set(0, 0.12, 0); ph.add(pl); }
     g.add(ph);
     // 충전 줄: 휴대폰 아래에서 책상 뒤로 넘어간다
     const p0 = new THREE.Vector3(0, 0.004, 0.077).applyMatrix4(ph.matrix.compose(ph.position, ph.quaternion, ph.scale));
@@ -147,10 +148,11 @@ export function officeChair() {
 }
 
 // ======================= 벽 달력 =======================
-export function wallCalendar() {
+export function wallCalendar(hi = false) {
   const g = new THREE.Group();
-  const paper = M({ map: TEX.calendar() });
-  const page = rb(g, [-0.15, -0.46, 0.002], [0.15, 0, 0.006], paper, 0.002, 1, { cast: false });
+  const paper = M({ map: hi ? TEX.calendarHi() : TEX.calendar() });
+  rb(g, [-0.15, -0.46, 0.002], [0.15, 0, 0.006], M({ color: 0xf6f4ee }), 0.002, 1, { cast: false });
+  add(g, new THREE.PlaneGeometry(0.3, 0.46), paper, [0, -0.23, 0.0062], [0, 0, 0], { cast: false });
   rb(g, [-0.15, -0.46, 0.0], [0.15, 0, 0.002], M({ color: 0xdedad0 }), 0.002, 1, { cast: false });
   for (let i = 0; i < 14; i++) add(g, new THREE.TorusGeometry(0.006, 0.0012, 4, 8), MP({ color: 0x9a9a9a }), [-0.13 + i * 0.02, -0.004, 0.006], [0, PI / 2, 0], { cast: false });
   tube(g, [[-0.12, -0.004, 0.006], [0, 0.07, 0.008], [0.12, -0.004, 0.006]], 0.0012, M({ color: 0x777777 }), 8, 3);
@@ -208,7 +210,7 @@ export function powerStrip() {
 
 // ======================= 창 + 블라인드 =======================
 // 로컬: 창 가운데가 x=0, 창턱 높이가 y=0. 벽 두께는 z -wall..0
-export function windowUnit({ w, h, wall = 0.1, tilt = 0.55, lowered = 1.0 }) {
+export function windowUnit({ w, h, wall = 0.1, tilt = 0.55, lowered = 1.0, backdrop = false }) {
   const g = new THREE.Group();
   const pvc = MP({ color: 0xf2f0ea, shininess: 25 });
   const glass = ps1(new THREE.MeshPhongMaterial({ color: 0x1a2a3a, transparent: true, opacity: 0.25, shininess: 100, specular: 0x666666, depthWrite: false }));
@@ -230,8 +232,8 @@ export function windowUnit({ w, h, wall = 0.1, tilt = 0.55, lowered = 1.0 }) {
   }
   // 창대 (대리석)
   rb(g, [-hw - 0.06, -0.03, -wall], [hw + 0.06, 0.0, 0.05], M({ map: TEX.marble([2, 0.3]) }), 0.006);
-  // 창밖 자리표시 (나중에 레이어로 바꿔 끼운다)
-  add(g, new THREE.PlaneGeometry(w * 2.2, h * 2.2), new THREE.MeshBasicMaterial({ map: TEX.night() }), [0, h / 2 - 0.2, -1.4], [0, 0, 0], { cast: false, recv: false });
+  // 창밖: 거리는 room.js에서 3D로 만든다. backdrop은 거리 없이 쓸 때만.
+  if (backdrop) add(g, new THREE.PlaneGeometry(w * 2.2, h * 2.2), new THREE.MeshBasicMaterial({ map: TEX.night() }), [0, h / 2 - 0.2, -1.4], [0, 0, 0], { cast: false, recv: false });
 
   // 블라인드: 헤드레일, 살, 사다리 끈, 하단 바, 조절 끈
   const bw = w + 0.04;
@@ -371,7 +373,7 @@ export function cupRamen() {
   const g = new THREE.Group();
   const geo = new THREE.LatheGeometry([[0, 0], [0.042, 0], [0.055, 0.1], [0.058, 0.102], [0.056, 0.104]].map(p => new THREE.Vector2(...p)), 14);
   add(g, geo, M({ map: TEX.cup() }));
-  cyl(g, 0.053, 0.053, 0.004, 14, M({ color: 0xc8a050 }), [0, 0.09, 0]);                 // 불은 면과 국물
+  cyl(g, 0.053, 0.053, 0.004, 14, M({ map: TEX.noodles() }), [0, 0.09, 0]);                 // 불은 면과 국물
   // 반쯤 뜯어 젖힌 뚜껑, 나무젓가락
   const lid = new THREE.Group(); lid.position.set(0.03, 0.104, 0); lid.rotation.z = 1.2;
   cyl(lid, 0.058, 0.058, 0.002, 14, M({ color: 0xe8e4d8 }), [-0.058, 0, 0]);

@@ -11,6 +11,7 @@ function rng(seed) {
   return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296);
 }
 
+const PI = Math.PI;
 export function canvasTex(size, draw, { repeat = [1, 1], seed = 1, h = size, linear = false } = {}) {
   const c = document.createElement('canvas');
   c.width = size; c.height = h;
@@ -234,6 +235,138 @@ export const TEX = {
     g.fillStyle = '#f8d040'; g.fillRect(4, 9, 10, 4);
     g.fillStyle = '#e8a030'; g.beginPath(); g.arc(22, 24, 5, 0, 7); g.fill();
   }, { seed: 83 }),
+  // ---- 클로즈업용 (읽혀야 하는 것) ----
+  // 인터폰 화면: 어안 렌즈로 본 복도. 사람은 번진 윤곽만
+  intercom: (kind = 'empty') => canvasTex(64, (g, n, r, h) => {
+    const gr = g.createRadialGradient(n / 2, h / 2, 4, n / 2, h / 2, n * 0.7);
+    gr.addColorStop(0, '#7a8a7c'); gr.addColorStop(0.7, '#3a4a40'); gr.addColorStop(1, '#0a100c');
+    g.fillStyle = gr; g.fillRect(0, 0, n, h);
+    // 복도 바닥선과 맞은편 벽, 계단 난간
+    g.strokeStyle = 'rgba(30,40,34,0.8)'; g.lineWidth = 1;
+    g.beginPath(); g.moveTo(0, h * 0.78); g.quadraticCurveTo(n / 2, h * 0.7, n, h * 0.78); g.stroke();
+    g.beginPath(); g.moveTo(n * 0.15, 0); g.quadraticCurveTo(n * 0.1, h / 2, n * 0.15, h); g.stroke();
+    g.fillStyle = 'rgba(200,210,190,0.35)'; g.beginPath(); g.ellipse(n / 2, 3, 8, 3, 0, 0, 7); g.fill();
+    g.filter = 'blur(1.6px)';
+    if (kind === 'tall') {                 // 키 큰 남자 (03:05)
+      g.fillStyle = '#141a16';
+      g.beginPath(); g.ellipse(n * 0.52, h * 0.2, 5, 6, 0, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(n * 0.36, h * 1.0); g.quadraticCurveTo(n * 0.36, h * 0.36, n * 0.52, h * 0.32); g.quadraticCurveTo(n * 0.68, h * 0.36, n * 0.68, h); g.fill();
+    } else if (kind === 'suit') {          // 노트북 가방을 멘 정장 남자 (05:30)
+      g.fillStyle = '#1a201c';
+      g.beginPath(); g.ellipse(n * 0.47, h * 0.3, 4.5, 5.5, 0, 0, 7); g.fill();
+      g.beginPath(); g.moveTo(n * 0.3, h); g.quadraticCurveTo(n * 0.3, h * 0.46, n * 0.47, h * 0.43); g.quadraticCurveTo(n * 0.64, h * 0.46, n * 0.64, h); g.fill();
+      g.fillStyle = '#c8d0c4'; g.beginPath(); g.moveTo(n * 0.45, h * 0.45); g.lineTo(n * 0.49, h * 0.45); g.lineTo(n * 0.47, h * 0.62); g.fill();   // 셔츠
+      g.strokeStyle = '#0a0e0c'; g.lineWidth = 2; g.beginPath(); g.moveTo(n * 0.36, h * 0.47); g.lineTo(n * 0.62, h * 0.85); g.stroke();      // 가방 끈
+      g.fillStyle = '#0c100e'; g.fillRect(n * 0.58, h * 0.74, 12, 9);
+    } else if (kind === 'police') {        // 경찰 두 사람
+      for (const [x, s] of [[0.4, 1], [0.62, 0.85]]) {
+        g.fillStyle = '#1a2230';
+        g.beginPath(); g.ellipse(n * x, h * (0.27 + (1 - s) * 0.2), 4.5 * s, 5 * s, 0, 0, 7); g.fill();
+        g.fillRect(n * x - 6 * s, h * (0.17 + (1 - s) * 0.2), 12 * s, 3 * s);
+        g.beginPath(); g.moveTo(n * (x - 0.13 * s), h); g.quadraticCurveTo(n * (x - 0.13 * s), h * (0.42 + (1 - s) * 0.2), n * x, h * (0.39 + (1 - s) * 0.2)); g.quadraticCurveTo(n * (x + 0.13 * s), h * (0.42 + (1 - s) * 0.2), n * (x + 0.13 * s), h); g.fill();
+        g.fillStyle = '#d8e070'; g.fillRect(n * (x - 0.12 * s), h * 0.7, n * 0.24 * s, 2);
+      }
+    }
+    g.filter = 'none';
+    // 주사선, 날짜 표시 자리
+    g.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 0; y < h; y += 2) g.fillRect(0, y, n, 1);
+    g.fillStyle = 'rgba(220,230,220,0.7)'; g.fillRect(3, 3, 14, 2);
+  }, { h: 48, seed: 301 }),
+  // 벽 달력 (고해상도): 금요일 24일 칸에 '10시 하늬 ☆'과 작게 '10시 팀장님?'
+  calendarHi: () => canvasTex(768, (g, n, r, h) => {
+    g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, n, h);
+    // 위: 풍경 사진
+    const gr = g.createLinearGradient(0, 0, 0, h * 0.42);
+    gr.addColorStop(0, '#7aa0c0'); gr.addColorStop(0.6, '#b8d0dc'); gr.addColorStop(0.61, '#6a8a58'); gr.addColorStop(1, '#4a6a40');
+    g.fillStyle = gr; g.fillRect(30, 30, n - 60, h * 0.42 - 30);
+    g.fillStyle = '#5a7a48'; g.beginPath(); g.moveTo(30, h * 0.3); g.quadraticCurveTo(n * 0.3, h * 0.2, n * 0.55, h * 0.27); g.quadraticCurveTo(n * 0.8, h * 0.33, n - 30, h * 0.26); g.lineTo(n - 30, h * 0.42); g.lineTo(30, h * 0.42); g.fill();
+    const gx0 = n * 0.04, gw = n * 0.92, cw = gw / 7, top = h * 0.52, ch = h * 0.46 / 5;
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    g.font = '30px "WenQuanYi Zen Hei"';
+    days.forEach((d, i) => { g.fillStyle = i === 0 ? '#c03030' : i === 6 ? '#3050a0' : '#444'; g.fillText(d, gx0 + i * cw + cw / 2 - 15, h * 0.505); });
+    g.strokeStyle = '#b8b8b0'; g.lineWidth = 2;
+    for (let i = 0; i <= 5; i++) { g.beginPath(); g.moveTo(gx0, top + i * ch); g.lineTo(gx0 + gw, top + i * ch); g.stroke(); }
+    for (let j = 0; j <= 7; j++) { g.beginPath(); g.moveTo(gx0 + j * cw, top); g.lineTo(gx0 + j * cw, top + 5 * ch); g.stroke(); }
+    g.font = '24px "WenQuanYi Zen Hei"';
+    for (let d = 1; d <= 31; d++) {
+      const k = d + 2, row = Math.floor(k / 7), col = k % 7;
+      if (row > 4) continue;
+      g.fillStyle = col === 0 ? '#c03030' : col === 6 ? '#3050a0' : '#555';
+      g.fillText(String(d), gx0 + col * cw + 6, top + row * ch + 26);
+    }
+    // 금요일 24일 칸 (row 3, col 5)
+    const cx = gx0 + 5 * cw, cy = top + 3 * ch;
+    g.fillStyle = '#1a2a8a'; g.font = '22px "WenQuanYi Zen Hei"';
+    g.save(); g.translate(cx + 8, cy + 52); g.rotate(-0.03); g.fillText('10시 하늬', 0, 0); g.restore();
+    // 별표 (손으로 그린)
+    g.strokeStyle = '#c02020'; g.lineWidth = 3; g.beginPath();
+    for (let i = 0; i <= 5; i++) { const a = -PI / 2 + i * 4 * PI / 5; const x = cx + cw - 24 + Math.cos(a) * 12, y = cy + 21 + Math.sin(a) * 12; i ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+    g.fillStyle = '#3a3a3a'; g.font = '15px "WenQuanYi Zen Hei"';
+    g.save(); g.translate(cx + 10, cy + 84); g.rotate(0.02); g.fillText('10시 팀장님?', 0, 0); g.restore();
+  }, { h: 1152, seed: 307 }),
+  // 냉장고 사진 (고해상도): 아파트 베란다, 어린 자매, 순돌이와 밥그릇
+  photoHi: () => canvasTex(128, (g, n) => {
+    g.fillStyle = '#f4f0e8'; g.fillRect(0, 0, n, n);
+    const x0 = 8, y0 = 8, w = n - 16, h = n - 26;
+    g.fillStyle = '#c8d8e0'; g.fillRect(x0, y0, w, h * 0.5);
+    g.fillStyle = '#e8e4dc'; g.fillRect(x0, y0, 3, h * 0.5); g.fillRect(x0 + w / 2, y0, 3, h * 0.5); g.fillRect(x0 + w - 3, y0, 3, h * 0.5);
+    g.fillStyle = '#d8ccb8'; g.fillRect(x0, y0 + h * 0.5, w, h * 0.5);
+    g.strokeStyle = 'rgba(150,140,120,0.5)'; for (let i = 1; i < 5; i++) { g.beginPath(); g.moveTo(x0, y0 + h * 0.5 + i * h * 0.1); g.lineTo(x0 + w, y0 + h * 0.5 + i * h * 0.1); g.stroke(); }
+    g.filter = 'blur(1.2px)';
+    // 언니 (키가 크다), 동생
+    for (const [x, top, c, w2] of [[40, 30, '#c04050', 13], [64, 46, '#3a5a9a', 11]]) {
+      g.fillStyle = '#2a2020'; g.beginPath(); g.arc(x, top, w2 * 0.6, 0, 7); g.fill();
+      g.fillStyle = '#d4ac94'; g.beginPath(); g.arc(x, top + 3, w2 * 0.5, 0, 7); g.fill();
+      g.fillStyle = c; g.beginPath(); g.moveTo(x - w2, y0 + h - 4); g.quadraticCurveTo(x - w2, top + 10, x, top + 9); g.quadraticCurveTo(x + w2, top + 10, x + w2, y0 + h - 4); g.fill();
+    }
+    // 순돌이 (누런 강아지)와 빨간 밥그릇
+    g.fillStyle = '#b07a40'; g.beginPath(); g.ellipse(92, 94, 13, 8, 0, 0, 7); g.fill();
+    g.beginPath(); g.arc(103, 84, 7, 0, 7); g.fill();
+    g.fillStyle = '#6a4420'; g.beginPath(); g.ellipse(99, 79, 2.5, 4, -0.4, 0, 7); g.fill(); g.beginPath(); g.ellipse(107, 79, 2.5, 4, 0.4, 0, 7); g.fill();
+    g.fillStyle = '#d03030'; g.beginPath(); g.ellipse(76, 104, 8, 3.5, 0, 0, 7); g.fill();
+    g.filter = 'none';
+  }, { seed: 311 }),
+  // 서랍 속 사진: 앞 (강아지 순돌이) / 뒤 (손글씨)
+  dogPhoto: (side = 'front') => canvasTex(256, (g, n, r, h) => {
+    g.fillStyle = '#f6f2ea'; g.fillRect(0, 0, n, h);
+    if (side === 'back') {
+      g.fillStyle = 'rgba(200,190,170,0.35)'; g.fillRect(0, 0, n, h);
+      g.fillStyle = '#2a2a5a';
+      g.save(); g.translate(26, 72); g.rotate(-0.03);
+      g.font = '28px "WenQuanYi Zen Hei"'; g.fillText('순돌이 우리 집 온 날', 0, 0);
+      g.font = '30px "WenQuanYi Zen Hei"'; g.fillText('2009.4.17', 40, 48);
+      g.restore();
+      return;
+    }
+    const x0 = 10, y0 = 10, w = n - 20, hh = h - 20;
+    g.fillStyle = '#d8b070'; g.fillRect(x0, y0, w, hh);                 // 장판 바닥
+    g.fillStyle = 'rgba(160,110,50,0.25)'; for (let i = 0; i < 6; i++) g.fillRect(x0, y0 + i * hh / 6, w, 2);
+    g.filter = 'blur(1px)';
+    g.fillStyle = '#c08848'; g.beginPath(); g.ellipse(n / 2 - 10, hh * 0.62, 46, 30, 0, 0, 7); g.fill();     // 몸
+    g.beginPath(); g.arc(n / 2 + 34, hh * 0.42, 26, 0, 7); g.fill();                                          // 머리
+    g.fillStyle = '#7a5026'; g.beginPath(); g.ellipse(n / 2 + 18, hh * 0.28, 8, 14, -0.5, 0, 7); g.fill(); g.beginPath(); g.ellipse(n / 2 + 52, hh * 0.28, 8, 14, 0.5, 0, 7); g.fill();
+    g.fillStyle = '#1a1210'; g.beginPath(); g.arc(n / 2 + 26, hh * 0.4, 3.5, 0, 7); g.fill(); g.beginPath(); g.arc(n / 2 + 44, hh * 0.4, 3.5, 0, 7); g.fill();
+    g.beginPath(); g.ellipse(n / 2 + 35, hh * 0.5, 5, 3.5, 0, 0, 7); g.fill();
+    g.fillStyle = '#d03030'; g.fillRect(n / 2 + 18, hh * 0.58, 34, 5);                                     // 빨간 목줄
+    g.filter = 'none';
+  }, { h: 172, seed: 313 }),
+  // 불은 컵라면 면
+  noodles: () => canvasTex(32, (g, n, r) => {
+    g.fillStyle = '#b88a40'; g.fillRect(0, 0, n, n);
+    g.strokeStyle = '#e8cc80'; g.lineWidth = 1.5;
+    for (let i = 0; i < 14; i++) { const y = r() * n; g.beginPath(); g.moveTo(0, y); for (let x = 0; x <= n; x += 4) g.lineTo(x, y + Math.sin(x * 0.6 + i) * 2); g.stroke(); }
+    g.fillStyle = '#e04020'; for (let i = 0; i < 5; i++) g.fillRect(r() * n, r() * n, 2, 2);
+    g.fillStyle = '#40a040'; for (let i = 0; i < 4; i++) g.fillRect(r() * n, r() * n, 2, 1);
+  }, { seed: 317 }),
+  // 충전 중인 휴대폰 잠금 화면 (글자 없음: 시계 자리와 충전 표시만)
+  phoneLock: () => canvasTex(32, (g, n, r, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#2a3a6a'); gr.addColorStop(1, '#0a1020');
+    g.fillStyle = gr; g.fillRect(0, 0, n, h);
+    g.fillStyle = 'rgba(230,236,255,0.9)'; g.fillRect(8, 12, 16, 5);
+    g.fillStyle = '#50d060'; g.fillRect(12, h - 14, 8, 3); g.fillStyle = 'rgba(230,236,255,0.6)'; g.fillRect(11, h - 15, 10, 1);
+  }, { h: 64, seed: 319 }),
   // 투명도용: 둥근 그림자, 띠 그림자 (흰색 = 진함)
   blob: () => canvasTex(32, (g, n) => {
     const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);
