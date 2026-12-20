@@ -21,7 +21,7 @@ function fresh() {
     phone: false, got_phone: false, book: false,
     view: 'home', chat: null, confirm: null, compose: null,
     goal: '방을 둘러본다. 책상 위에서 무언가 빛나고 있다.',
-    cap: { who: '지아', html: esc('언니? …없네. 불은 켜져 있는데.') },
+    cap: { who: '초아', html: esc('언니? …없네. 불은 켜져 있는데.') },
     got: {}, clues: {}, sus: { mj: 15, sy: 0, mom: 0, boss: 0 }, hitAt: -999,
     feed: [], thoughts: [], log: [], seen: [], coach: {}, chats, fired: {}, pending: [],
     light: true, chain: false, flags: { act: -99, nags: 0 }, toast: null, flash: null,
@@ -33,7 +33,7 @@ const now = () => Math.floor(S.sec / 60);
 const rich = t => esc(t).replace(/\[\[(\w+)\|([^\]]+)\]\]/g, (_, id, x) => `<span class="pick${S.got[id] != null ? ' got' : ''}" data-pick="${id}">${x}</span>`);
 const log = t => S.log.push(hm(now()) + ' ' + t);
 const goal = t => { S.goal = t; log('(목표) ' + t); };
-function think(t) { S.thoughts.push({ w: hm(now()), t }); S.cap = { who: '지아', html: esc(t) }; log('(생각) ' + t); }
+function think(t) { S.thoughts.push({ w: hm(now()), t }); S.cap = { who: '초아', html: esc(t) }; log('(생각) ' + t); }
 function clue(id) {
   if (S.clues[id] != null) return;
   S.clues[id] = now();
@@ -90,7 +90,7 @@ function fire(ev) {
     if (ev.think) think(ev.think);
     if (ev.tense) S.flags.tense = true;
     if (ev.momNag) S.flags.momNag = true;
-    if (ev.fake) { S.flags.fakeAt = now(); goal('서연 언니가 연락해 왔다. 그런데 뭔가 어색하다.'); }
+    if (ev.fake) { S.flags.fakeAt = now(); goal('하늬 언니가 연락해 왔다. 그런데 뭔가 어색하다.'); }
   }
   if (ev.do === 'tablet' && !S.loggedOut) {
     const un = S.chats[ev.chat].msgs.filter(m => m.f === 'them' && !m.read);
@@ -101,7 +101,7 @@ function fire(ev) {
         think("…엄마 대화방의 '1'이 사라졌다. 나는 열지도 않았는데.");
         clue('one');
         goal('누군가 언니 메신저를 같이 보고 있다. 누구지?');
-      } else think('서연 언니 대화방도 저절로 읽음이 됐다. 누가 보고 있다.');
+      } else think('하늬 언니 대화방도 저절로 읽음이 됐다. 누가 보고 있다.');
     }
   }
   if (ev.do === 'car') { S.flags.car = true; think('밖에서 차 소리. 엔진이 꺼진다. 창밖을 볼까.'); }
@@ -124,7 +124,7 @@ function fire(ev) {
 function door() {
   incoming('mj', '나 앞이야 문 열어');
   think('초인종이 울린다.' + (S.chain ? ' 걸쇠는 걸려 있다.' : ' 걸쇠는 풀려 있다.'));
-  goal('민준 오빠가 문 앞에 있다.');
+  goal('주원 오빠가 문 앞에 있다.');
 }
 
 function tick() {
@@ -155,7 +155,7 @@ function tick() {
   }
   if (S.test && m >= S.test.until) {
     S.test = null;
-    incoming('mj', '왜 대답을 못 해? 너 지우 맞아?');
+    incoming('mj', '왜 대답을 못 해? 너 초롱이 맞아?');
     sus('mj', 20, '대답을 못 한다');
     changed = true;
   }
@@ -212,7 +212,7 @@ function send() {
   if (k.test) {
     S.test = null;
     if (k.ok) { res.push(['mj', -15, '맞게 답했다']); reply = '그치 ㅎㅎ 이상한 거 물어서 미안'; }
-    else { res.push(['mj', 25, '…진짜 지우 맞아?']); reply = '…진짜 지우 맞아?'; worst = 99; }
+    else { res.push(['mj', 25, '…진짜 초롱이 맞아?']); reply = '…진짜 초롱이 맞아?'; worst = 99; }
   }
   if (chat === 'mj') { S.flags.mjAwait = false; S.flags.tense = false; }
   if (k.flag) S.flags[k.flag] = m;
@@ -251,7 +251,7 @@ const ACT = {
     if (v === 'photos') clue('photo');
     if (v === 'cal') clue('calendar');
     if (v === 'market') clue('airpods');
-    if (v === 'settings') { clue('devices'); if (S.clues.one != null) goal("언니 메신저가 '민준의 Tab'에도 로그인돼 있다."); }
+    if (v === 'settings') { clue('devices'); if (S.clues.one != null) goal("언니 메신저가 '주원의 Tab'에도 로그인돼 있다."); }
     if (v === 'smsjia') clue('sms');
   },
   chat(v) { S.view = 'chat'; S.chat = v; S.compose = null; S.toast = null; markOpen(v); },
@@ -280,10 +280,10 @@ const ACT = {
   fake() {
     if (S.clues.fake != null) return;
     if (S.got.e_sj_name != null || S.got.e_sj_haess != null) {
-      think("서연 언니는 언니를 '지우지우'라고 부르고 '~했음'을 쓴다. 그런데 이 계정은 '야'라고 부른다. 그건… 언니가 서연 언니를 부르는 말이다.");
+      think("하늬 언니는 언니를 '초롱초롱'이라고 부르고 '~했음'을 쓴다. 그런데 이 계정은 '야'라고 부른다. 그건… 언니가 하늬 언니를 부르는 말이다.");
       clue('fake');
-      goal('서연 언니 계정인데, 말투는 언니 말투다.');
-    } else think('뭔가 어색한데, 서연 언니가 원래 어떻게 말하는지 모르겠다. 예전 대화를 보자.');
+      goal('하늬 언니 계정인데, 말투는 언니 말투다.');
+    } else think('뭔가 어색한데, 하늬 언니가 원래 어떻게 말하는지 모르겠다. 예전 대화를 보자.');
   },
   ask(v) { S.confirm = v; },
   logout() {
@@ -391,7 +391,7 @@ function coach() {
   if (S.view === 'chat' && S.chat === 'mom') tips.push(['mom', '언니가 엄마한테 어떻게 답했는지 보자. 밑줄 친 말을 누르면 수첩에 적힌다. 답장한 시각도 단서다.']);
   if (S.view === 'chat' && S.compose) tips.push(['cmp', '무슨 뜻으로 → 뭐라고 → 언니 말투로, 순서대로 고른다. 수첩에 적어 둔 말투만 쓸 수 있다.']);
   if (S.view === 'chat' && S.chat === 'mj' && S.flags.tense && S.clues.receipt == null) tips.push(['mj', "'아까' 무슨 일이 있었던 걸까? 휴대폰을 내리고 방을 뒤져 보자."]);
-  if (S.view === 'chat' && S.chat === 'sy' && S.flags.fakeAt != null) tips.push(['sy', '서연 언니의 예전 말투와 비교해 보자. 이상하면 위의 버튼을 누른다.']);
+  if (S.view === 'chat' && S.chat === 'sy' && S.flags.fakeAt != null) tips.push(['sy', '하늬 언니의 예전 말투와 비교해 보자. 이상하면 위의 버튼을 누른다.']);
   const t = tips.find(([id]) => !S.coach[id]);
   return t ? `<div class="coach"><p>${esc(t[1])}</p>${btn('coach', t[0], '알겠다', 'ok')}</div>` : '';
 }
@@ -458,12 +458,12 @@ function phoneBody() {
   }
   if (v === 'sms') {
     const l = D.sms[D.sms.length - 1];
-    return head('home', '문자') + `<div class="scr list"><button class="row" data-act="app" data-v="smsjia"><span class="av">지</span><span class="rt"><b>지아</b><small>${esc(l.t)}</small></span><span class="rm"><time>${l.w}</time></span></button></div>`;
+    return head('home', '문자') + `<div class="scr list"><button class="row" data-act="app" data-v="smsjia"><span class="av">지</span><span class="rt"><b>초아</b><small>${esc(l.t)}</small></span><span class="rm"><time>${l.w}</time></span></button></div>`;
   }
-  if (v === 'smsjia') return head('sms', '지아 (문자)') + coach() + `<div class="scr msgs">${msgs(D.sms.map(m => ({ ...m, read: true })))}</div><div class="cmp"><p class="dim">언니는 문자를 거의 안 쓴다. 메신저가 있는데 왜 이것만 문자로 보냈을까.</p>${btn('go', 'chats', '말풍선 열기', 'go')}</div>`;
+  if (v === 'smsjia') return head('sms', '초아 (문자)') + coach() + `<div class="scr msgs">${msgs(D.sms.map(m => ({ ...m, read: true })))}</div><div class="cmp"><p class="dim">언니는 문자를 거의 안 쓴다. 메신저가 있는데 왜 이것만 문자로 보냈을까.</p>${btn('go', 'chats', '말풍선 열기', 'go')}</div>`;
   if (v === 'photos') return head('home', '사진첩') + `<div class="scr pad">
-    <figure class="ph1"><div></div><figcaption><b>2년 전 · 성수동</b>민준이랑 처음 만난 날. 파스타 맛집</figcaption></figure>
-    <figure class="ph2"><div></div><figcaption><b>작년 여름 · 제주</b>서연이랑 드디어 휴가</figcaption></figure>
+    <figure class="ph1"><div></div><figcaption><b>2년 전 · 성수동</b>주원이랑 처음 만난 날. 파스타 맛집</figcaption></figure>
+    <figure class="ph2"><div></div><figcaption><b>작년 여름 · 제주</b>하늬랑 드디어 휴가</figcaption></figure>
     <figure class="ph3"><div></div><figcaption><b>지난달 · 이사 갈 동네</b>조용하고 좋다</figcaption></figure></div>`;
   if (v === 'memo') return head('home', '메모') + `<div class="scr pad memo"><b>이번 달 할 일</b><p>· 이사 계약 ${rich('[[e_memo|됬다!!]]')}</p><p>· 에어팟 팔기</p><p>· 금요일 반차</p><p>· 비밀번호 바꾸기</p></div>`;
   if (v === 'cal') return head('home', '캘린더') + `<div class="scr pad"><p class="cd">오늘 · 금요일</p><p class="ev">오후 반차</p><p class="ev">14:00 상담</p><p class="cd">내일</p><p class="dim">일정 없음</p></div>`;
@@ -472,9 +472,9 @@ function phoneBody() {
     const cf = S.confirm === 'logout' ? `<div class="cf">다른 기기에서 로그아웃합니다. 상대 기기에 알림이 표시될 수 있습니다.<p>${btn('logout', null, '로그아웃', 'sm red')}${btn('ask', '', '취소', 'sm')}</p></div>`
       : S.confirm === 'locoff' ? `<div class="cf">위치 공유를 끕니다. 공유 대상은 더 이상 위치를 볼 수 없습니다.<p>${btn('locoff', null, '끄기', 'sm red')}${btn('ask', '', '취소', 'sm')}</p></div>` : '';
     return head('home', '설정') + `<div class="scr pad set">
-      <p class="cd">위치 공유</p><div class="srow"><span>${S.locOff ? '꺼짐' : '켜짐 · 공유 대상: 민준'}</span>${S.locOff ? '' : btn('ask', 'locoff', '끄기', 'sm')}</div>
+      <p class="cd">위치 공유</p><div class="srow"><span>${S.locOff ? '꺼짐' : '켜짐 · 공유 대상: 주원'}</span>${S.locOff ? '' : btn('ask', 'locoff', '끄기', 'sm')}</div>
       <p class="cd">말풍선 · 로그인된 기기</p><div class="srow"><span>이 휴대폰 · 현재 기기</span></div>
-      <div class="srow"><span>${S.loggedOut ? '태블릿 · 로그아웃됨' : `태블릿 '민준의 Tab' · 마지막 활동 ${S.tabletAt}`}</span>${S.loggedOut ? '' : btn('ask', 'logout', '로그아웃', 'sm')}</div>${cf}</div>`;
+      <div class="srow"><span>${S.loggedOut ? '태블릿 · 로그아웃됨' : `태블릿 '주원의 Tab' · 마지막 활동 ${S.tabletAt}`}</span>${S.loggedOut ? '' : btn('ask', 'logout', '로그아웃', 'sm')}</div>${cf}</div>`;
   }
   return '';
 }
@@ -496,7 +496,7 @@ function book() {
   const cl = Object.entries(D.clues).filter(([id]) => S.clues[id] != null);
   const ppl = Object.entries(D.people).map(([p, n]) => { const [t, c] = mood(S.sus[p]); return `<p class="ppl"><b>${n}</b><span class="md ${c}">${t}</span><small>${S.sus[p]}</small></p>`; }).join('');
   const th = S.thoughts.slice(-8).reverse().map(x => `<p><time>${x.w}</time> ${esc(x.t)}</p>`).join('');
-  return `<aside class="book"><div class="bh"><h2>지아의 수첩</h2>${btn('book', null, '닫기', 'sm')}</div>
+  return `<aside class="book"><div class="bh"><h2>초아의 수첩</h2>${btn('book', null, '닫기', 'sm')}</div>
   <h3>언니 말투 <small>${got} / ${total}</small></h3>${groups}
   <h3>단서 <small>${cl.length} / ${Object.keys(D.clues).length}</small></h3>${cl.map(([, c]) => `<p><b>${esc(c.name)}</b><br><small>${esc(c.text)}</small></p>`).join('') || '<p class="miss">아직 없다.</p>'}
   <h3>상대의 눈치</h3>${ppl}
@@ -527,30 +527,30 @@ function stage() {
 }
 function intro() {
   return `<div class="ov"><div class="card"><p class="kick">「1」 · 1단계 프로토타입</p><h1>언니가 사라졌다.</h1>
-  <p>금요일 새벽 1시. 언니 지우의 원룸에 도착했다. 언니는 없고, 책상 위에서 언니 휴대폰이 충전되고 있다.</p>
+  <p>금요일 새벽 1시. 언니 초롱의 원룸에 도착했다. 언니는 없고, 책상 위에서 언니 휴대폰이 충전되고 있다.</p>
   <p class="how">물건을 눌러 살펴본다 · 휴대폰이 울리면 언니인 척 답한다 · 시간은 멈추지 않는다</p>
   ${btn('start', null, '들어간다', 'go big')}</div></div>`;
 }
 function report() {
   const two = Object.entries(D.clues).filter(([, c]) => c.two);
   return [
-    '「1」 1단계 프로토타입 결과', `끝난 이유: ${S.over === 'caught' ? '민준이 눈치챔' : '03:05 초인종'}`,
+    '「1」 1단계 프로토타입 결과', `끝난 이유: ${S.over === 'caught' ? '주원이 눈치챔' : '03:05 초인종'}`,
     `의심도: ${Object.entries(D.people).map(([p, n]) => `${n} ${S.sus[p]}`).join(', ')}`,
     `말투 수집: ${Object.keys(S.got).length}/${Object.keys(D.exprs).length}`,
     `단서: ${Object.keys(S.clues).length}/${Object.keys(D.clues).length}`,
     `두 채널 단서: ${two.filter(([id]) => S.clues[id] != null).map(([, c]) => c.name).join(', ') || '없음'}`,
     `어긋난 말투 발견: ${S.clues.fake != null ? '예' : '아니오'}`,
     `들킬 뻔한 순간: ${S.survey.felt || '응답 없음'}`, `메모: ${S.survey.note || ''}`,
-    '', '[민준이 본 메시지]', ...S.seen.map(x => `${x.w} → ${x.to}: ${x.t}`),
+    '', '[주원이 본 메시지]', ...S.seen.map(x => `${x.w} → ${x.to}: ${x.t}`),
     '', '[전체 기록]', ...S.log
   ].join('\n');
 }
 function ending() {
   const two = Object.entries(D.clues).filter(([, c]) => c.two);
   const caught = S.over === 'caught';
-  return `<div class="ov"><div class="card wide"><p class="kick">1단계 구간 끝</p><h1>${caught ? '민준이 눈치챘다' : '03:05, 초인종이 울렸다'}</h1>
-  <p>${caught ? '민준 오빠는 언니가 집에 없다는 걸 확신했다.' : '"나 앞이야 문 열어." 문 너머에 민준 오빠가 서 있다.'}</p>
-  <h3>그날 밤 민준 오빠가 본 것</h3><p class="dim">언니 메신저로 보낸 답장은 민준 오빠의 태블릿에도 그대로 떴다.${S.loggedOut ? ' 로그아웃한 뒤로는 보지 못했다.' : ''}</p>
+  return `<div class="ov"><div class="card wide"><p class="kick">1단계 구간 끝</p><h1>${caught ? '주원이 눈치챘다' : '03:05, 초인종이 울렸다'}</h1>
+  <p>${caught ? '주원 오빠는 언니가 집에 없다는 걸 확신했다.' : '"나 앞이야 문 열어." 문 너머에 주원 오빠가 서 있다.'}</p>
+  <h3>그날 밤 주원 오빠가 본 것</h3><p class="dim">언니 메신저로 보낸 답장은 주원 오빠의 태블릿에도 그대로 떴다.${S.loggedOut ? ' 로그아웃한 뒤로는 보지 못했다.' : ''}</p>
   <ul class="seen">${S.seen.map(x => `<li><time>${x.w}</time> → ${esc(x.to)}: ${esc(x.t)}</li>`).join('') || '<li class="dim">보낸 답장이 없다.</li>'}</ul>
   <div class="stats"><div><b>${Object.keys(S.got).length}<small>/${Object.keys(D.exprs).length}</small></b>모은 말투</div><div><b>${Object.keys(S.clues).length}<small>/${Object.keys(D.clues).length}</small></b>단서</div><div><b>${two.filter(([id]) => S.clues[id] != null).length}<small>/${two.length}</small></b>'누가 보고 있다' 단서</div><div><b>${S.clues.fake != null ? '찾음' : '놓침'}</b>어긋난 말투</div></div>
   <h3>테스트 질문</h3><p>플레이 중 '들킬 뻔했다'고 느낀 순간이 있었나요?</p>
