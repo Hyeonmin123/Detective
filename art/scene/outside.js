@@ -13,8 +13,11 @@ function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 10139
 
 const SKY = {
   night: [['0', '#03050c'], ['0.55', '#0a1224'], ['0.85', '#1a1c2c'], ['1', '#2a2230']],
+  blue: [['0', '#0a1430'], ['0.55', '#1c2c50'], ['0.85', '#3a4868'], ['1', '#5a5a70']],
   dawn: [['0', '#2a3a58'], ['0.5', '#5a6a84'], ['0.85', '#a8a4a8'], ['1', '#c8b8a8']],
+  morning: [['0', '#6a8ab0'], ['0.5', '#98b0c8'], ['0.85', '#d8d4cc'], ['1', '#f0dcc0']],
 };
+const FILL = { night: 0x10141c, blue: 0x283248, dawn: 0x56606e, morning: 0x8c929a };
 function skyTex(time) {
   return canvasTex(16, (g, n, r, h) => {
     const gr = g.createLinearGradient(0, 0, 0, h);
@@ -71,10 +74,12 @@ export function car({ color = 0x3a3c40, kind = 'sedan', phoneGlow = false, light
 }
 
 // ---------- 거리 전체 ----------
-// time: 'night' | 'dawn', car: 'none' | 'juwon' | 'police'
+// time: 'night' | 'blue'(05:30) | 'dawn'(06:30) | 'morning'(06:50), car: 'none' | 'juwon' | 'police'
 export function street({ time = 'night', carKind = 'none' }) {
   const g = new THREE.Group();
-  const night = time === 'night';
+  // 가로등과 맞은편 창 불빛은 05:30까지 켜져 있다
+  const night = time === 'night' || time === 'blue';
+  const ft = night ? 'night' : 'dawn';
   // 하늘
   add(g, new THREE.PlaneGeometry(260, 90), basic({ map: skyTex(time), fog: false }), [0, 20, -90], [0, 0, 0], { cast: false, recv: false });
   // 땅: 건물 앞 주차장, 길, 맞은편 인도
@@ -88,7 +93,7 @@ export function street({ time = 'night', carKind = 'none' }) {
 
   // 맞은편 건물 (5층) + 1층 편의점, 카페
   const bw0 = -12, bw1 = 16, bz = -20.6;
-  add(g, new THREE.PlaneGeometry(bw1 - bw0, 15), basic({ map: facadeTex(time, 3, 5, 14) }), [(bw0 + bw1) / 2, GY + 3.6 + 7.5, bz], [0, 0, 0], { cast: false });
+  add(g, new THREE.PlaneGeometry(bw1 - bw0, 15), basic({ map: facadeTex(ft, 3, 5, 14) }), [(bw0 + bw1) / 2, GY + 3.6 + 7.5, bz], [0, 0, 0], { cast: false });
   bx(g, [bw0, GY, bz - 12], [bw1, GY + 3.6, bz - 0.05], M({ color: night ? 0x202228 : 0x5a5c62 }));
   // 편의점: 밝은 유리 정면과 띠 간판 (가상의 이름: 글자 없이 색 띠)
   bx(g, [0, GY + 0.15, bz + 0.0], [6.4, GY + 3.0, bz + 0.05], basic({ color: night ? 0xe8f0f4 : 0xc8d4d8 }), { cast: false });
@@ -108,7 +113,7 @@ export function street({ time = 'night', carKind = 'none' }) {
   }
   // 멀리 있는 건물들
   for (const [x0, x1, hh, z] of [[-40, -13, 22, -34], [17, 42, 26, -36], [-6, 8, 34, -52], [9, 24, 18, -45]]) {
-    add(g, new THREE.PlaneGeometry(x1 - x0, hh), basic({ map: facadeTex(time, x0 * 7 + 100, Math.round(hh / 3), Math.round((x1 - x0) / 2)) }), [(x0 + x1) / 2, GY + hh / 2, z], [0, 0, 0], { cast: false });
+    add(g, new THREE.PlaneGeometry(x1 - x0, hh), basic({ map: facadeTex(ft, x0 * 7 + 100, Math.round(hh / 3), Math.round((x1 - x0) / 2)) }), [(x0 + x1) / 2, GY + hh / 2, z], [0, 0, 0], { cast: false });
   }
 
   // 가로등 (이쪽 인도)
@@ -134,7 +139,7 @@ export function street({ time = 'night', carKind = 'none' }) {
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = false; } });
   // 바깥 전체에 하늘빛을 깐다 (방 안 조명과 따로 놀게 emissive로 흉내)
-  const sky = new THREE.Color(night ? 0x10141c : 0x56606e);
+  const sky = new THREE.Color(FILL[time]);
   g.traverse(o => {
     if (!o.isMesh || !o.material || !o.material.isMeshLambertMaterial && !o.material.isMeshPhongMaterial) return;
     const m = o.material = o.material.clone();

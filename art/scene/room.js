@@ -67,7 +67,10 @@ export function build(state) {
   if (state.view === 'C6') return drawerScene(state.side || 'front');
   const s = new THREE.Scene();
   const lit = state.light === 'on';
-  const dawn = state.light === 'dawn';
+  // 새벽 단계: blue 05:30, dawn 06:30, morning 06:50 (모두 불 끈 상태)
+  const DAWN_K = { blue: 0.3, dawn: 1, morning: 1.9 };
+  const dawnK = DAWN_K[state.light] || 0;
+  const dawn = dawnK > 0;
   const v = state.view || 'V1';
 
   // ---------- 재질 ----------
@@ -160,7 +163,7 @@ export function build(state) {
   const bath = bathroom({ lit: lit || v === 'V6' || v === 'C8', postitHi: v === 'C8' });
   s.add(bath);
   // ---------- 창밖 ----------
-  s.add(street({ time: dawn ? 'dawn' : 'night', carKind: state.car || 'none' }));
+  s.add(street({ time: dawn ? state.light : 'night', carKind: state.car || 'none' }));
 
   // ---------- 방 ----------
   const winG = windowUnit({ w: WIN.x1 - WIN.x0, h: WIN.y1 - WIN.y0, wall: T, tilt: 0.45, lowered: 0.6 });
@@ -263,7 +266,7 @@ export function build(state) {
     const lf = new THREE.PointLight(0xffc27a, 0.25, 0, 2.0);
     lf.position.copy(lp); s.add(lf);
   } else {
-    s.add(new THREE.HemisphereLight(dawn ? 0x5a6478 : 0x141a2a, 0x050403, dawn ? 0.16 : 0.07));
+    s.add(new THREE.HemisphereLight(dawnK > 1.5 ? 0x9098a8 : dawn ? 0x5a6478 : 0x141a2a, dawnK > 1.5 ? 0x2a2620 : 0x050403, dawnK > 1.5 ? 0.5 : dawn ? 0.07 + 0.09 * dawnK : 0.07));
     // 초아의 손에 든 휴대폰 화면 빛: 카메라 조금 앞, 가슴 높이
     const cam = new THREE.Vector3(...view.pos), fwd = new THREE.Vector3(...view.look).sub(cam).setY(0).normalize();
     const p = new THREE.PointLight(0x9ab8ff, dawn ? 0.45 : 0.75, 0, 2.0);
@@ -271,7 +274,7 @@ export function build(state) {
     if (!v.startsWith('C') && v !== 'V5' && v !== 'V7G') s.add(p);
     if (dawn) {
       // 새벽: 창으로 들어오는 회청색 빛 (블라인드 살 그림자가 진다)
-      const d = new THREE.DirectionalLight(0xa8b4cc, 1.3);
+      const d = new THREE.DirectionalLight(dawnK > 1.5 ? 0xd8d0c4 : 0xa8b4cc, 1.3 * dawnK);
       d.position.set(1.2, 4.5, -7); d.target.position.set(1.9, 0.6, 2.5);
       d.castShadow = true; d.shadow.mapSize.set(2048, 2048); d.shadow.bias = -0.0008;
       Object.assign(d.shadow.camera, { left: -6, right: 6, top: 6, bottom: -6, near: 1, far: 26 });
@@ -284,7 +287,7 @@ export function build(state) {
     s.add(bl);
   }
   // 블라인드 틈으로 들어오는 가로등 (아래 길에서 위로 비춘다)
-  if (!lit && !dawn) {
+  if (!lit && dawnK < 0.5) {
     const sl = new THREE.SpotLight(0xffa850, 130, 13.5, 0.3, 0.4, 2);
     sl.position.set(0.6, -1.6, -6.0); sl.target.position.set(2.4, 1.7, 1.4);
     sl.castShadow = true; sl.shadow.mapSize.set(2048, 2048); sl.shadow.bias = -0.0005;
