@@ -46,3 +46,15 @@ GODOT=/path/to/godot ./shot.sh out "V2 light=off" "V5 light=off car=juwon" "V4 h
 ```
 
 `hs=1`은 클릭 자리를 빨간 동그라미로 보여 준다. `go=V4`는 이동 중간을 찍는다. `look=0.8,0.2`는 둘러본 상태를 찍는다.
+
+## 글꼴
+
+`fonts/`의 **갈무리(Galmuri) 2.40.3** (quiple, SIL Open Font License 1.1, 라이선스 전문은 `fonts/OFL.md`). 게임에 넣어 팔아도 되며, 글꼴 파일만 따로 팔 수는 없다.
+
+| 파일 | 쓰는 곳 | 크기 |
+|---|---|---|
+| Galmuri11.ttf | 이름표, 기본 글꼴 | 12px |
+| Galmuri11-Bold.ttf | (메신저 이름 등에 쓸 예정) | 12px |
+| Galmuri9.ttf | 아래쪽 '돌아서기' 같은 작은 글씨 | 10px |
+
+픽셀 글꼴이라 정해진 크기(12px, 10px)나 그 정수배로만 쓴다. `main.gd`의 `pixel_font()`가 번짐(안티에일리어싱)과 힌팅을 끈다.

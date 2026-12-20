@@ -388,7 +388,24 @@ func _apply_cam() -> void:
 func get_theme_default_font() -> Font:
 	return ThemeDB.fallback_font
 
+# 갈무리(Galmuri) 픽셀 글꼴: 만든 크기(11은 12px, 9는 10px) 그대로, 번지지 않게
+const FONT_MAIN := "res://fonts/Galmuri11.ttf"
+const FONT_SMALL := "res://fonts/Galmuri9.ttf"
+
+static func pixel_font(path: String) -> FontFile:
+	var f := load(path) as FontFile
+	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
+	f.generate_mipmaps = false
+	f.multichannel_signed_distance_field = false
+	return f
+
 func _build_ui() -> void:
+	var font_main := pixel_font(FONT_MAIN)
+	var font_small := pixel_font(FONT_SMALL)
+	ThemeDB.fallback_font = font_main
+	ThemeDB.fallback_font_size = 12
 	var cl := CanvasLayer.new()
 	add_child(cl)
 	post = ColorRect.new()
@@ -402,17 +419,22 @@ func _build_ui() -> void:
 	cl2.layer = 2
 	add_child(cl2)
 	label = Label.new()
-	label.add_theme_font_size_override("font_size", 10)
+	label.add_theme_font_override("font", font_main)
+	label.add_theme_font_size_override("font_size", 12)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 3)
+	label.add_theme_constant_override("outline_size", 2)
 	label.visible = false
 	cl2.add_child(label)
 	back_label = Label.new()
-	back_label.add_theme_font_size_override("font_size", 9)
-	back_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.55))
+	back_label.add_theme_font_override("font", font_small)
+	back_label.add_theme_font_size_override("font_size", 10)
+	back_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	back_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	back_label.add_theme_constant_override("outline_size", 3)
-	back_label.position = Vector2(132, 226)
+	back_label.add_theme_constant_override("outline_size", 2)
+	back_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	back_label.position = Vector2(0, 226)
+	back_label.size = Vector2(320, 12)
+	back_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cl2.add_child(back_label)
 
 func _process(delta: float) -> void:
@@ -425,6 +447,8 @@ func _process(delta: float) -> void:
 		target = target.sign() * (target.abs() - Vector2(0.2, 0.2)).max(Vector2.ZERO) / 0.8
 		look = look.lerp(target, 1.0 - exp(-delta * 4.0))
 		_update_hover(m)
+	elif _fake_mouse.x >= 0:
+		_update_hover(_fake_mouse)
 	_apply_cam()
 	# 경찰차 경광등: 붉은빛과 푸른빛이 번갈아
 	if state["car"] == "police":
@@ -461,7 +485,7 @@ func _update_hover(m: Vector2) -> void:
 			hover = i
 	if hover >= 0:
 		label.text = hs[hover][3]
-		label.position = (m + Vector2(6, -12)).clamp(Vector2.ZERO, Vector2(260, 225))
+		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(250, 222))
 		label.visible = true
 	else:
 		label.visible = false
@@ -496,6 +520,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 var _shot_path := ""
 var _go_to := ""
 var _show_hs := false
+var _fake_mouse := Vector2(-1, -1)   # 확인용: 이 자리에 마우스가 있는 것처럼
 
 func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -507,6 +532,9 @@ func _parse_args() -> void:
 			"shot": _shot_path = kv[1]
 			"go": _go_to = kv[1]
 			"hs": _show_hs = true
+			"mouse":
+				var mp := kv[1].split(",")
+				_fake_mouse = Vector2(float(mp[0]), float(mp[1]))
 			"look":
 				var p := kv[1].split(",")
 				look = Vector2(float(p[0]), float(p[1]))
@@ -536,7 +564,7 @@ func _take_shot() -> void:
 				var sp := cam.unproject_position(p)
 				var r := maxf(sp.distance_to(cam.unproject_position(p + cam.global_transform.basis.x * float(h[1]))), 6.0)
 				c.draw_arc(sp, r, 0, TAU, 24, Color(1, 0.3, 0.2), 1.0)
-				c.draw_string(get_theme_default_font(), sp + Vector2(-r, -r - 2), h[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 9)
+				c.draw_string(get_theme_default_font(), sp + Vector2(-r, -r - 2), h[3], HORIZONTAL_ALIGNMENT_LEFT, -1, 12)
 		)
 		c.queue_redraw()
 		for i in 2:
