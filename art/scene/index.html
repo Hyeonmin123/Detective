@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<script type="importmap">{"imports":{"three":"/node_modules/three/build/three.module.js"}}</script>
+<style>body{margin:0;background:#000}canvas{image-rendering:pixelated}</style>
+</head><body>
+<script type="module">
+import * as THREE from 'three';
+import { RES } from './ps1.js';
+import { build, VIEWS } from './room.js';
+const q = Object.fromEntries(new URLSearchParams(location.search));
+const view = VIEWS[q.view];
+const state = { light: q.light || 'on', latch: q.latch || 'off', intercom: q.intercom === '1' };
+const r = new THREE.WebGLRenderer({ antialias: false, preserveDrawingBuffer: true });
+r.setPixelRatio(1); r.setSize(RES.w, RES.h);
+r.outputColorSpace = THREE.SRGBColorSpace;
+r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
+document.body.appendChild(r.domElement);
+const cam = new THREE.PerspectiveCamera(view.fov, RES.w / RES.h, 0.05, 30);
+cam.position.set(...view.pos); cam.lookAt(...view.look);
+const scene = build(state);
+scene.background = new THREE.Color(0x000000);
+r.render(scene, cam);
+window.__png = r.domElement.toDataURL('image/png');
+window.__done = true;
+</script></body></html>
