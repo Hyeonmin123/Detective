@@ -439,7 +439,7 @@ func _build_ui() -> void:
 	cl2.layer = 2
 	add_child(cl2)
 	ui = PhoneUI.new()
-	ui.setup(story, font_small, font_main, pixel_font("res://fonts/Galmuri11-Bold.ttf"))
+	ui.setup(story, pixel_font("res://fonts/Galmuri7.ttf"), font_small, font_main, pixel_font("res://fonts/Galmuri11-Bold.ttf"))
 	cl.add_child(ui)
 	cl.move_child(ui, 0)   # 휴대폰 화면도 방과 같은 색 줄이기, 디더링을 거친다
 	label = Label.new()
@@ -626,6 +626,10 @@ func _run_ui(cmds: String) -> void:
 					story.tick(1.0)
 			"scroll": ui.nav[ui.up]["scroll"] = float(a)
 			"sleep": await get_tree().create_timer(float(a)).timeout
+			"cscroll":
+				await RenderingServer.frame_post_draw
+				var cm: Dictionary = ui.nav[ui.up]["cmp"]
+				cm["scroll"] = minf(float(a), cm.get("max", 0.0))
 			"click":
 				ui.queue_redraw()
 				await RenderingServer.frame_post_draw
