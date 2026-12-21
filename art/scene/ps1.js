@@ -258,6 +258,13 @@ export const TEX = {
       g.fillStyle = '#c8d0c4'; g.beginPath(); g.moveTo(n * 0.45, h * 0.45); g.lineTo(n * 0.49, h * 0.45); g.lineTo(n * 0.47, h * 0.62); g.fill();   // 셔츠
       g.strokeStyle = '#0a0e0c'; g.lineWidth = 2; g.beginPath(); g.moveTo(n * 0.36, h * 0.47); g.lineTo(n * 0.62, h * 0.85); g.stroke();      // 가방 끈
       g.fillStyle = '#0c100e'; g.fillRect(n * 0.58, h * 0.74, 12, 9);
+    } else if (kind === 'det') {           // 점퍼 차림 형사 한 사람, 신분증을 렌즈에 들어 보인다 (2막)
+      g.fillStyle = '#161c18';
+      g.beginPath(); g.ellipse(n * 0.5, h * 0.27, 5, 5.5, 0, 0, 7); g.fill();
+      g.fillStyle = '#20281f';
+      g.beginPath(); g.moveTo(n * 0.3, h); g.quadraticCurveTo(n * 0.3, h * 0.42, n * 0.5, h * 0.4); g.quadraticCurveTo(n * 0.7, h * 0.42, n * 0.7, h); g.fill();
+      g.fillStyle = '#d8dccc'; g.fillRect(n * 0.56, h * 0.5, 11, 8);                 // 신분증 (글자는 번져 안 보인다)
+      g.fillStyle = '#5a6a8a'; g.fillRect(n * 0.56 + 2, h * 0.5 + 2, 3, 4);
     } else if (kind === 'police') {        // 경찰 두 사람
       for (const [x, s] of [[0.4, 1], [0.62, 0.85]]) {
         g.fillStyle = '#1a2230';

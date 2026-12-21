@@ -5,8 +5,8 @@ extends Node3D
 # ---------- 상태 ----------
 # light: on | off | blue(05:30) | dawn(06:30) | morning(06:50)
 var state := {
-	"light": "on", "latch": "off", "door": "closed", "car": "none",
-	"intercom": "0", "closet": "closed", "phone": "desk", "drawer_side": "front",
+	"light": "on", "latch": "off", "door": "closed", "car": "none", "police": "off",
+	"intercom": "0", "closet": "closed", "phone": "desk", "drawer_side": "front", "at": "V2",
 }
 
 const DRAWER_OFS := Vector3(100, 0, 0)   # 서랍 클로즈업은 따로 지은 작은 장면이라 멀리 둔다
@@ -22,6 +22,9 @@ const HOTSPOTS := {
 		[Vector3(1.42, 1.5, 6.45), 0.12, "C3", "인터폰"],
 		[Vector3(3.05, 1.0, 5.1), 0.2, "V3", "부엌"],
 		[Vector3(1.42, 1.1, 5.45), 0.25, "V6", "욕실"],
+		[Vector3(2.3, 1.05, 6.95), 0.32, "!door", "문"],
+		[Vector3(2.82, 1.72, 6.9), 0.07, "!latch", "걸쇠"],
+		[Vector3(1.41, 1.2, 6.86), 0.06, "!light", "불 스위치"],
 	],
 	"V2": [
 		[Vector3(3.0, 0.85, 1.0), 0.35, "V4", "책상"],
@@ -89,7 +92,7 @@ func _ready() -> void:
 	for k in lights_data["views"]:
 		var v: Dictionary = lights_data["views"][k]
 		views[k] = {"pos": _v3(v["pos"]), "look": _v3(v["look"]), "fov": float(v["fov"])}
-	for k in ["empty", "tall", "suit", "police"]:
+	for k in ["empty", "tall", "suit", "police", "det"]:
 		tex["intercom_" + k] = load("res://assets/tex/intercom_%s.png" % k)
 	tex["dog_front"] = load("res://assets/tex/dog_front.png")
 	tex["dog_back"] = load("res://assets/tex/dog_back.png")
@@ -135,6 +138,8 @@ func _ready() -> void:
 	# 책상 위 클로즈업에서 언니 휴대폰을 집는다
 	hotspots["C9"] = [[_find(room, "DeskPhone").global_position + Vector3(0, 0.02, 0), 0.07, "!phone", "언니 휴대폰"]]
 	story = Story.new()
+	story.world = state
+	story.world_changed.connect(_on_world)
 	_build_ui()
 	_parse_args()
 	if _ff != "":
@@ -192,7 +197,7 @@ func apply_state() -> void:
 		streets[t].visible = t == time
 	var st: Node3D = streets[time]
 	_find(st, "CarJuwon").visible = state["car"] == "juwon"
-	_find(st, "CarPolice").visible = state["car"] == "police"
+	_find(st, "CarPolice").visible = state["police"] == "on"
 
 	# 빛 다시 만들기
 	if light_root:
@@ -212,7 +217,7 @@ func apply_state() -> void:
 		var tag: String = d["tag"]
 		if tag == "juwon" and state["car"] != "juwon":
 			continue
-		if tag.begins_with("police") and state["car"] != "police":
+		if tag.begins_with("police") and state["police"] != "on":
 			continue
 		var l := _make_light(d, Vector3.ZERO)
 		l.set_meta("tag", tag)
@@ -347,6 +352,9 @@ func go(k: String) -> void:
 	if k == "!phone":
 		pick_up_phone()
 		return
+	if k.begins_with("!"):
+		_act(k)
+		return
 	if moving or k == view or not views.has(k):
 		return
 	moving = true
@@ -380,6 +388,7 @@ func go(k: String) -> void:
 	)
 
 func _after_move() -> void:
+	state["at"] = view
 	_update_phone_light()
 	var cd := _find(room, "ClosetDoorR")
 	if cd and state["closet"] != "open":
@@ -482,7 +491,7 @@ func _process(delta: float) -> void:
 		_update_hover(_fake_mouse)
 	_apply_cam()
 	# 경찰차 경광등: 붉은빛과 푸른빛이 번갈아
-	if state["car"] == "police":
+	if state["police"] == "on":
 		police_t += delta
 		var ph := fmod(police_t * 2.2, 1.0) < 0.5
 		for l in light_root.get_children():
@@ -515,7 +524,7 @@ func _update_hover(m: Vector2) -> void:
 			best = dd
 			hover = i
 	if hover >= 0:
-		label.text = hs[hover][3]
+		label.text = _hs_label(hs[hover])
 		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(250, 222))
 		label.visible = true
 	else:
@@ -537,7 +546,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
 			ui.back()
 			return
-		if ev.keycode == KEY_TAB:
+		if ev.keycode == KEY_TAB and not ui.talking():
 			if ui.up != "":
 				ui.down()
 			else:
@@ -570,10 +579,43 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_5: set_state({"light": "morning"})
 			KEY_D: set_state({"door": "closed" if state["door"] == "crack" else "crack"})
 			KEY_G: set_state({"latch": "off" if state["latch"] == "on" else "on"})
-			KEY_C: set_state({"car": {"none": "juwon", "juwon": "police", "police": "none"}[state["car"]]})
-			KEY_I: set_state({"intercom": {"0": "empty", "empty": "tall", "tall": "suit", "suit": "police", "police": "0"}[state["intercom"]]})
+			KEY_C: set_state({"car": "none" if state["car"] == "juwon" else "juwon"})
+			KEY_P: set_state({"police": "off" if state["police"] == "on" else "on"})
+			KEY_I: set_state({"intercom": {"0": "empty", "empty": "tall", "tall": "suit", "suit": "police", "police": "det", "det": "0"}[state["intercom"]]})
 			KEY_O: set_state({"closet": "closed" if state["closet"] == "open" else "open"})
 			KEY_F: set_state({"drawer_side": "back" if state["drawer_side"] == "front" else "front"})
+
+# 이야기가 방을 바꾼다 (차, 인터폰, 문, 경찰차)
+func _on_world(_w: Dictionary) -> void:
+	apply_state()
+
+func _hs_label(h: Array) -> String:
+	match h[2]:
+		"!latch": return "걸쇠 풀기" if state["latch"] == "on" else "걸쇠 걸기"
+		"!light": return "불 켜기" if state["light"] == "off" else "불 끄기"
+	return h[3]
+
+# 현관에서 하는 일: 문 열기, 걸쇠, 불
+func _act(k: String) -> void:
+	match k:
+		"!latch":
+			var on: bool = state["latch"] != "on"
+			set_state({"latch": "on" if on else "off"})
+			story.hear("철컥. 걸쇠를 걸었다." if on else "걸쇠를 풀었다.")
+		"!light":
+			if state["light"] in ["on", "off"]:
+				set_state({"light": "off" if state["light"] == "on" else "on"})
+				story.hear("딸깍.")
+		"!door":
+			if story.flags.has("det_waiting"):
+				ui.down()
+				story.talk_start("det")
+			elif story.flags.has("mj_door") and not story.flags.has("met_mj"):
+				ui.down()
+				story.talk_start("mj")
+			else:
+				story.say("문 밖은 조용하다. 지금 열 이유는 없어.")
+	ui.queue_redraw()
 
 func pick_up_phone() -> void:
 	if state["phone"] != "desk":
@@ -622,7 +664,7 @@ func _run_ui(cmds: String) -> void:
 				ui.book_tab = int(a)
 			"wait":
 				var target := story.t + float(a)
-				while story.t < target:
+				while story.t < target and story.talk.is_empty():
 					story.tick(1.0)
 			"scroll": ui.nav[ui.up]["scroll"] = float(a)
 			"sleep": await get_tree().create_timer(float(a)).timeout
@@ -639,6 +681,26 @@ func _run_ui(cmds: String) -> void:
 			"back": ui.back()
 			"down": ui.down()
 			"spot": story.spot(a)
+			"act": _act("!" + a)
+			"talk": story.talk_start(a)
+			"tnext": story.talk_next()
+			"topt": story.talk_opt(int(a))
+			"tshow": story.talk_show(a)
+			"tshowdone": story.talk_show_done()
+			"tpick": story.talk_pick(a)
+			"tpickdone": story.talk_pick_done()
+			"report":
+				var rp := a.split(":")
+				story.do_report(rp[0], Array(rp[1].split(",", false)) if rp.size() > 1 else [], rp.size() > 2 and rp[2] == "quiet")
+			"ded":
+				var dp := a.split(":")
+				story.deduce(dp[0], int(dp[1]), Array(dp[2].split(",", false)))
+			"clue": story.clue(a)
+			"smsth": ui._goto_sms(ui.up, a)
+			"photo": story.photo_tap(int(a))
+			"world":
+				var wv := a.split("=")
+				set_state({wv[0]: wv[1]})
 		await get_tree().process_frame
 	if ui.up != "":
 		ui.rise = 1.0
@@ -662,6 +724,7 @@ func _parse_args() -> void:
 				var mp := kv[1].split(",")
 				_fake_mouse = Vector2(float(mp[0]), float(mp[1]))
 			"t": _ff = kv[1]
+			"mode": story.mode = kv[1]
 			"ui": _ui_cmds = kv[1]
 			"look":
 				var p := kv[1].split(",")

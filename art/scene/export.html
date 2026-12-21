@@ -150,7 +150,7 @@ for (const time of ['night', 'blue', 'dawn', 'morning']) {
   out.files['drawer.glb'] = await glb(root);
 }
 // ---------- 바꿔 끼울 텍스처 ----------
-for (const k of ['empty', 'tall', 'suit', 'police']) out.files[`tex/intercom_${k}.png`] = png(TEX.intercom(k));
+for (const k of ['empty', 'tall', 'suit', 'police', 'det']) out.files[`tex/intercom_${k}.png`] = png(TEX.intercom(k));
 out.files['tex/phone_lock.png'] = png(TEX.phoneLock());
 out.files['tex/dog_front.png'] = png(TEX.dogPhoto('front'));
 out.files['tex/dog_back.png'] = png(TEX.dogPhoto('back'));

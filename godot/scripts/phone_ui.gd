@@ -67,6 +67,7 @@ const IC_DEL := [".###.", "#..##", "#.#.#", "##..#", ".###."]
 const IC_DOWN := ["#.......#", ".#.....#.", "..#...#..", "...#.#...", "....#...."]
 const IC_BOOK := ["#########", "#.......#", "#.#####.#", "#.......#", "#.####..#", "#.......#", "#.#####.#", "#.......#", "#########"]
 const IC_PHONE := ["######", "#....#", "#....#", "#....#", "#....#", "#....#", "######", "##..##", "######"]
+const IC_SOUND := ["...#....", "..##..#.", "####...#", "####.#.#", "####.#.#", "####...#", "..##..#.", "...#...."]
 
 # ---------- 상태 ----------
 var hits: Array = []          # [Rect2, Callable]
@@ -89,6 +90,9 @@ var thought_until := 0.0
 var clock := 0.0
 var _regions := {}            # 휠로 굴릴 자리: 이름 → Rect2
 var _last_up := "choa"
+var sound := {}               # [소리] 자막 {t, until}
+var rep := {"how": "", "facts": [], "quiet": false}   # 112 신고 화면에서 고르는 중인 것
+var ded_sel := {}             # 추리: id → {a, c}
 
 func setup(story: Story, f7: Font, f9: Font, f11: Font, f11b: Font) -> void:
 	S = story
@@ -102,9 +106,13 @@ func setup(story: Story, f7: Font, f9: Font, f11: Font, f11b: Font) -> void:
 	S.thought.connect(_on_thought)
 	S.flashed.connect(_on_flash)
 	S.notified.connect(_on_notify)
+	S.heard.connect(_on_heard)
+
+func talking() -> bool:
+	return not S.talk.is_empty()
 
 func blocking() -> bool:
-	return up != "" or book
+	return up != "" or book or talking()
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -275,6 +283,8 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 			var s: String = seg[0]
 			var id: String = seg[1]
 			var w := tw(s)
+			if id != "" and not S.can_collect(id):
+				id = ""
 			if id != "":
 				var have: bool = S.got.has(id)
 				if have:
@@ -301,6 +311,8 @@ func _draw() -> void:
 		_draw_hud()
 	if book:
 		_draw_book()
+	if talking():
+		_draw_talk()
 	_draw_toast()
 
 # 꽉 찬 상자에 글 (방 위에 올리는 글은 모두 이걸로)
@@ -352,8 +364,17 @@ func _draw_hud() -> void:
 		var bc: String = banner["chat"]
 		if bp == "choa" or have_unni:
 			hit(r, open.bind(bp, bc))
-	# 초아의 생각 (자막처럼)
-	if clock < thought_until and S.thoughts.size():
+	# [소리] 자막: 위쪽 가운데
+	if _sound_on():
+		var st: String = sound["t"]
+		var lines := wrapt(st, 250)
+		var h := lines.size() * LH + 7
+		var w := wrap_w(lines) + 26
+		rr(Rect2(160 - w / 2, 36, w, h), 2, PANEL)
+		icon(IC_SOUND, 160 - w / 2 + 6, 36 + h / 2 - 4, C(20, 23, 27))
+		draw_lines(lines, 160 - w / 2 + 19, 40, C(24, 27, 30), TH["unni"])
+	# 초아의 생각 (자막처럼). 문 앞 대화 중에는 대화 상자가 대신한다
+	if clock < thought_until and S.thoughts.size() and not talking():
 		var t: String = S.thoughts[-1]["t"]
 		var lines := wrapt(t, 276)
 		var h := lines.size() * LH + 7
@@ -370,26 +391,43 @@ func _draw_toast() -> void:
 	else:
 		var w := minf(tw(s) + 12, 300)
 		var y := 36.0 if not book else 222.0
+		if not book and _sound_on():
+			y = 58.0
 		rr(Rect2(160 - w / 2, y, w, 15), 2, PANEL)
 		tx(166 - w / 2, y + 3, clip(s, 288), YELLOW)
 
 # 휴대폰을 들고 있을 때 오른쪽: 지금 떠오른 생각 하나, 다른 휴대폰 알림, 버튼
 func _draw_side() -> void:
+	# 위에서부터 쌓는다: 알림 토스트(_draw_toast가 그린다) → 소리 → 지금 생각
+	var y := 6.0
+	if not toast.is_empty() and clock < toast["until"]:
+		y += wrapt(String(toast["t"]), SIDE_W - 8).size() * LH + 9
+	if _sound_on():
+		var sl := wrapt(String(sound["t"]), SIDE_W - 20)
+		var sh := sl.size() * LH + 6
+		rr(Rect2(SIDE, y, SIDE_W, sh), 2, PANEL)
+		icon(IC_SOUND, SIDE + 4, y + 4, C(20, 23, 27))
+		draw_lines(sl, SIDE + 15, y + 3, C(24, 27, 30), TH["unni"])
+		y += sh + 4
+	y = maxf(y, 50.0)
+	var thought_bottom := y
 	if S.thoughts.size():
 		var t: Dictionary = S.thoughts[-1]
 		var lines := wrapt(t["t"], SIDE_W - 10)
 		var h := lines.size() * LH + 19
-		var y := 50.0
 		rr(Rect2(SIDE, y, SIDE_W, h), 2, PANEL)
 		tx(SIDE + 5, y + 4, "초아 · " + String(t["w"]), C(14, 14, 13), 7)
 		draw_lines(lines, SIDE + 5, y + 15, PANEL_T, TH["unni"])
+		thought_bottom = y + h
 	# 다른 휴대폰에 온 알림
 	var other := "choa" if up == "unni" else "unni"
 	if not banner.is_empty() and clock < banner["until"] and banner["phone"] == other and (other == "choa" or have_unni):
-		var r := Rect2(SIDE, 170, SIDE_W, 30)
+		# 생각과 겹치면 생각 아래로 (자리가 없으면 아래 버튼 바로 위까지)
+		var by := clampf(thought_bottom + 4, 170.0, 174.0)
+		var r := Rect2(SIDE, by, SIDE_W, 30)
 		rr(r, 3, TH[other]["body"])
-		tx(SIDE + 5, 174, ("초아 폰 · " if other == "choa" else "언니 폰 · ") + banner["who"], TH[other]["edge"], 7)
-		tx(SIDE + 5, 185, clip(banner["text"], SIDE_W - 10), Color.WHITE)
+		tx(SIDE + 5, by + 4, ("초아 폰 · " if other == "choa" else "언니 폰 · ") + banner["who"], TH[other]["edge"], 7)
+		tx(SIDE + 5, by + 15, clip(banner["text"], SIDE_W - 10), Color.WHITE)
 		var bc: String = banner["chat"]
 		hit(r, open.bind(other, bc))
 	# 버튼: 아이콘 + 작은 이름
@@ -423,6 +461,8 @@ func _draw_phone(ph: String, oy: float) -> void:
 		"chats": _v_chats(ph, sy)
 		"chat": _v_chat(ph, sy)
 		"sms": _v_sms(ph, sy)
+		"smsth": _v_smsth(ph, sy)
+		"report": _v_report(ph, sy)
 		"calls": _v_calls(ph, sy)
 		"photos": _v_photos(ph, sy)
 		"settings": _v_settings(ph, sy)
@@ -444,7 +484,8 @@ func _draw_phone(ph: String, oy: float) -> void:
 	fill(Rect2(PX + 1, oy + 9, 1, 3), th["edge"])
 	fill(Rect2(PX + PW - 2, oy + 9, 1, 3), th["edge"])
 	# 같은 휴대폰에 온 알림은 화면 위에 잠깐
-	if not banner.is_empty() and banner["phone"] == ph and clock < banner["until"] and not (view == "chat" and v["chat"] == banner["chat"]) and view != "lock":
+	var here: bool = (view == "chat" and v["chat"] == banner.get("chat", "")) or (view == "smsth" and "sms:" + String(v.get("sms", "")) == banner.get("chat", "")) or (view == "calls" and banner.get("chat", "") == "calls")
+	if not banner.is_empty() and banner["phone"] == ph and clock < banner["until"] and not here and view != "lock":
 		var r := Rect2(SX + 4, sy + BAR + 2, SW - 8, 28)
 		rr(r, 3, PANEL)
 		tx(r.position.x + 6, r.position.y + 4, banner["who"], C(17, 20, 22), 7)
@@ -491,9 +532,13 @@ func _v_lock(ph: String, sy: float) -> void:
 	for id in ids:
 		var ms: Array = S.chats[ph][id]["msgs"]
 		cards.append(["말풍선 · %s · %d" % [S.chat_name(ph, id), S.unread(ph, id)], plain(ms[-1]["t"])])
+	for th in S.sms:
+		var su := S.sms_unread(th)
+		if su > 0:
+			cards.insert(0, ["문자 · %s · %d" % [S.sms[th]["name"], su], plain(S.sms[th]["msgs"][-1]["t"])])
 	var miss := 0
 	var who: Array = []
-	for c in S.D["calls"]:
+	for c in S.calls:
 		miss += int(c[2])
 		who.append("%s %d" % [c[0], c[2]])
 	cards.insert(mini(1, cards.size()), ["부재중 전화 · %d" % miss, ", ".join(who)])
@@ -515,8 +560,8 @@ func _v_home(ph: String, sy: float) -> void:
 	var t := S.now()
 	tx(SX + SW / 2 - tw(t, 24) / 2, sy + 24, t, C(30, 30, 30), 24)
 	tx(SX + SW / 2 - tw("금요일") / 2, sy + 51, "금요일", C(19, 21, 23))
-	var apps: Array = [["chats", "말풍선", IC_CHAT, C(6, 18, 16), S.unread_all(ph)], ["sms", "문자", IC_SMS, C(8, 17, 8), 0],
-		["calls", "전화", IC_CALL, C(7, 13, 20), 8], ["photos", "사진", IC_PHOTO, C(24, 16, 10), 0], ["settings", "설정", IC_GEAR, C(13, 14, 16), 0]]
+	var apps: Array = [["chats", "말풍선", IC_CHAT, C(6, 18, 16), S.unread_all(ph)], ["sms", "문자", IC_SMS, C(8, 17, 8), S.sms_unread()],
+		["calls", "전화", IC_CALL, C(7, 13, 20), S.missed_total()], ["photos", "사진", IC_PHOTO, C(24, 16, 10), 0], ["settings", "설정", IC_GEAR, C(13, 14, 16), 0]]
 	for i in apps.size():
 		var a: Array = apps[i]
 		var cx := SX + 3 + (i % 4) * 46
@@ -536,10 +581,11 @@ func _v_chats(ph: String, sy: float) -> void:
 	var th: Dictionary = TH[ph]
 	var ct := _content_top(sy)
 	var region := Rect2(SX, ct, SW, 240 - ct)
-	var ids: Array = S.chats[ph].keys()
+	var ids: Array = S.chats[ph].keys().filter(func(id): return not (S.D[ph]["chats"][id].get("hidden", false) and S.chats[ph][id]["msgs"].is_empty()))
 	ids.sort_custom(func(a, b): return S.chats[ph][a]["last"] > S.chats[ph][b]["last"])
 	var v: Dictionary = nav[ph]
-	var total := ids.size() * ROW + 4
+	var can_report: bool = ph == "choa" and S.report.is_empty()
+	var total := ids.size() * ROW + 4 + (30.0 if can_report else 0.0)
 	v["max"] = maxf(0.0, total - region.size.y)
 	v["scroll"] = clampf(v["scroll"], 0.0, v["max"])
 	_regions["content"] = region
@@ -563,9 +609,16 @@ func _v_chats(ph: String, sy: float) -> void:
 			badge(SX + SW - 6, y + 17, u)
 		hit(Rect2(SX, y, SW, ROW), _goto_chat.bind(ph, id), region)
 		y += ROW
+	# 초아 휴대폰: 112 신고 (언제든 할 수 있다)
+	if can_report:
+		var r := Rect2(SX + 6, y + 6, SW - 12, 19)
+		frame(r, RED)
+		var s := "112 신고하기"
+		tx(SX + SW / 2 - tw(s) / 2, y + 10, s, RED)
+		hit(r, _go.bind(ph, "report"), region)
 	_header(ph, sy, "말풍선", "home" if ph == "unni" else "")
 
-const AV_COL := {"mj": [8, 12, 20], "mom": [20, 12, 14], "cho": [24, 16, 8], "hn": [8, 17, 12], "di": [18, 10, 20],
+const AV_COL := {"police": [24, 6, 6], "det": [8, 10, 18], "mj": [8, 12, 20], "mom": [20, 12, 14], "cho": [24, 16, 8], "hn": [8, 17, 12], "di": [18, 10, 20],
 	"dg": [12, 12, 12], "bt": [10, 9, 6], "sh": [6, 9, 12], "tk": [14, 8, 8], "team": [6, 14, 18], "unni": [12, 15, 20]}
 
 func _avatar(id: String, name: String, x: float, y: float) -> void:
@@ -661,7 +714,7 @@ func _draw_msgs(ph: String, list: Array, ct: float, cb: float, group: bool) -> v
 				else:
 					rr(Rect2(SX + 6, yy, bw, bh), 4, th["them"])
 					draw_lines(lines, SX + 6 + PAD_X, yy + PAD_Y, th["them_t"], th, region)
-				if _show_time(list, i):
+				if _show_time(list, i) or int(m.get("n", 0)) > 0:
 					_time(ph, m, SX + 6 + bw + 4, yy + bh - 9, false, region)
 			"me":
 				var yy: float = y + mm["gap"]
@@ -671,7 +724,7 @@ func _draw_msgs(ph: String, list: Array, ct: float, cb: float, group: bool) -> v
 				var bx := SX + SW - 6 - bw
 				rr(Rect2(bx, yy, bw, bh), 4, th["me"])
 				draw_lines(lines, bx + PAD_X, yy + PAD_Y, th["me_t"], th, region)
-				var one: bool = not m.get("read", true)
+				var one: bool = not m.get("read", true) or int(m.get("n", 0)) > 0
 				if _show_time(list, i) or one:
 					_time(ph, m, bx - 4, yy + bh - 9, true, region)
 		y += mm["h"]
@@ -681,6 +734,8 @@ func _time(ph: String, m: Dictionary, x: float, y: float, right: bool, region: R
 	var th: Dictionary = TH[ph]
 	var w: String = m.get("w", "")
 	var one: bool = m["f"] == "me" and not m.get("read", true)
+	var cnt := int(m.get("n", 0))
+	var mark := str(cnt) if cnt > 0 else ("1" if one else "")
 	var ww := tw(w, 7)
 	var x0 := x - ww if right else x
 	tx(x0, y, w, th["dim"], 7)
@@ -691,8 +746,8 @@ func _time(ph: String, m: Dictionary, x: float, y: float, right: bool, region: R
 			if have or k % 2 == 0:
 				draw_rect(Rect2(x0 + k, y + 9, 1, 1), th["pick"])
 		hit(Rect2(x0 - 2, y - 3, ww + 4, 14), S.collect.bind(id), region)
-	if one:
-		tx(x0 - tw("1", 7) - 3 if right else x0 + ww + 3, y, "1", YELLOW, 7)
+	if mark != "":
+		tx(x0 - tw(mark, 7) - 3 if right else x0 + ww + 3, y, mark, YELLOW, 7)
 
 func _v_chat(ph: String, sy: float) -> void:
 	var v: Dictionary = nav[ph]
@@ -815,7 +870,11 @@ func _composer(ph: String, py: float, id: String) -> void:
 					x += chip(x, y, label, cm["s"][slot] == o, th, _pick_slot.bind(cm, slot, o), region) + 3
 				y += 22
 			if rows == 0:
-				var lines := wrapt("수첩에 모은 말투가 없다. 예전 대화에서 밑줄 친 말을 눌러 모으자.", SW - 14)
+				var all_no: bool = not k.is_empty() and Story.SLOTS.all(func(sl): return not S.slot_applies(sl, k))
+				var msg := "수첩에 모은 말투가 없다. 예전 대화에서 밑줄 친 말을 눌러 모으자."
+				if all_no:
+					msg = "말투를 고를 것 없이 그대로 보낸다." + (" 문자라서 메신저에는 남지 않는다." if k.get("sms", false) else "")
+				var lines := wrapt(msg, SW - 14)
 				draw_lines(lines, SX + 7, y, th["dim"], th, region)
 				y += lines.size() * LH
 	_clip_top = -999.0
@@ -880,19 +939,111 @@ func _choices(ph: String, py: float, id: String, ch: Dictionary) -> void:
 		hit(r, _choose.bind(ph, id, i))
 		y += h + 4
 
+# 문자: 상대별 목록 → 대화. 문자는 메신저 계정에 남지 않는다
 func _v_sms(ph: String, sy: float) -> void:
 	var th: Dictionary = TH[ph]
-	_draw_msgs(ph, S.D["sms"], _content_top(sy), 216, false)
+	var y := _content_top(sy) + 2
+	var ids: Array = S.sms.keys().filter(func(k): return S.sms[k]["msgs"].size() > 0)
+	ids.sort_custom(func(a, b): return _sms_last(a) > _sms_last(b))
+	for id in ids:
+		var ms: Array = S.sms[id]["msgs"]
+		var last: Dictionary = {}
+		for m in ms:
+			if m["f"] in ["me", "them"]:
+				last = m
+		var name: String = S.sms[id]["name"]
+		var u := S.sms_unread(id)
+		_avatar(id if id != "cho" else "cho", name, SX + 6, y + 5)
+		var w: String = last.get("w", "")
+		tx(SX + 32, y + 3, clip(name, SW - 50 - tw(w, 7), 11), th["text"], 11)
+		tx(SX + SW - 6 - tw(w, 7), y + 5, w, th["dim"], 7)
+		tx(SX + 32, y + 17, clip(plain(last.get("t", "")), SW - 40 - (18.0 if u > 0 else 0.0)), th["text"] if u > 0 else th["dim"])
+		if u > 0:
+			badge(SX + SW - 6, y + 17, u)
+		hit(Rect2(SX, y, SW, ROW), _goto_sms.bind(ph, id))
+		y += ROW
+	_header(ph, sy, "문자", "home")
+
+func _sms_last(id: String) -> float:
+	var ms: Array = S.sms[id]["msgs"]
+	if id == "cho":
+		return -1.0   # 막내 문자는 오늘 밤 22:40이 마지막
+	for i in range(ms.size() - 1, -1, -1):
+		if ms[i].has("w"):
+			return Story.sec(ms[i]["w"]) + (0.0 if Story.sec(ms[i]["w"]) < 12 * 3600 else -86400.0)
+	return -2.0
+
+func _v_smsth(ph: String, sy: float) -> void:
+	var th: Dictionary = TH[ph]
+	var id: String = nav[ph]["sms"]
+	_draw_msgs(ph, S.sms[id]["msgs"], _content_top(sy), 216, false)
 	fill(Rect2(SX, 216, SW, 24), th["head"])
 	fill(Rect2(SX, 216, SW, 1), th["line"])
 	var s := "문자는 메신저에 남지 않는다"
 	tx(SX + SW / 2 - tw(s, 7) / 2, 225, s, th["dim"], 7)
-	_header(ph, sy, "막내 · 문자", "home")
+	_header(ph, sy, String(S.sms[id]["name"]) + " · 문자", "sms")
+
+# ---------- 112 신고 (초아 휴대폰) ----------
+func _v_report(ph: String, sy: float) -> void:
+	var th: Dictionary = TH[ph]
+	var v: Dictionary = nav[ph]
+	var ct := _content_top(sy)
+	var region := Rect2(SX, ct, SW, 214 - ct)
+	_regions["content"] = region
+	var y: float = ct + 6 - v["scroll"]
+	_clip_top = ct - 17
+	var x := SX + 6
+	if y >= _clip_top:
+		tx(SX + 7, y, "어떻게", th["dim"], 7)
+	y += 11
+	for o in [["call", "전화"], ["sms", "문자"]]:
+		x += chip(x, y, o[1], rep["how"] == o[0], th, _rep_how.bind(o[0]), region) + 4
+	y += 20
+	var note2 := ""
+	if rep["how"] == "call":
+		note2 = "바로 접수된다. 목소리가 복도로 샐 수 있다."
+	elif rep["how"] == "sms":
+		note2 = "소리가 나지 않는다. 접수까지 5분 더 걸린다."
+	if note2 != "":
+		var nl := wrapt(note2, SW - 14)
+		if y >= _clip_top:
+			draw_lines(nl, SX + 7, y, th["dim"], th, region)
+		y += nl.size() * LH + 2
+	y += 4
+	if y >= _clip_top:
+		tx(SX + 7, y, "무엇을 말할까 · 둘 이상이면 좋다", th["dim"], 7)
+	y += 11
+	var opts := S.report_options()
+	if opts.is_empty() and y >= _clip_top:
+		tx(SX + 7, y, "아직 말할 게 없다. 방을 더 둘러보자.", th["dim"])
+		y += 14
+	for c in opts:
+		var label: String = S.D["clues"][c]["name"]
+		x = SX + 6
+		chip(x, y, clip(label, SW - 24), c in rep["facts"], th, _rep_fact.bind(c), region)
+		y += 20
+	y += 4
+	chip(SX + 6, y, "경찰차 없이 와 주세요", rep["quiet"], th, _rep_quiet, region)
+	y += 22
+	_clip_top = -999.0
+	v["max"] = maxf(0.0, y + v["scroll"] - ct - region.size.y + 6)
+	v["scroll"] = clampf(v["scroll"], 0.0, v["max"])
+	# 아래: 보내기
+	fill(Rect2(SX, 214, SW, 26), th["head"])
+	fill(Rect2(SX, 214, SW, 1), th["line"])
+	var ok: bool = rep["how"] != ""
+	var r := Rect2(SX + 6, 218, SW - 12, 18)
+	rr(r, 4, RED if ok else th["line"])
+	var s := "신고하기" if ok else "어떻게 할지 고르자"
+	tx(SX + SW / 2 - tw(s) / 2, 221, s, Color.WHITE if ok else th["dim"])
+	if ok:
+		hit(r, _rep_send.bind(ph))
+	_header(ph, sy, "112 신고", "chats")
 
 func _v_calls(ph: String, sy: float) -> void:
 	var th: Dictionary = TH[ph]
 	var y := _content_top(sy) + 4
-	for c in S.D["calls"]:
+	for c in S.calls:
 		icon(IC_CALL, SX + 8, y + 6, RED)
 		tx(SX + 28, y + 2, String(c[0]), th["text"], 11)
 		tx(SX + 28 + tw(String(c[0]), 11) + 4, y + 5, "×%d" % c[2], RED, 7)
@@ -903,10 +1054,19 @@ func _v_calls(ph: String, sy: float) -> void:
 func _v_photos(ph: String, sy: float) -> void:
 	var th: Dictionary = TH[ph]
 	var ps: Array = S.D["photos"]
-	for i in ps.size():
+	var order: Array = range(ps.size()).filter(func(k): return not ps[k].get("lock", false))
+	order.append_array(range(ps.size()).filter(func(k): return ps[k].get("lock", false)))
+	var v: Dictionary = nav[ph]
+	var ct := _content_top(sy)
+	var region := Rect2(SX, ct, SW, 240 - ct)
+	_regions["content"] = region
+	v["max"] = maxf(0.0, ceilf(ps.size() / 2.0) * 70 + 8 - region.size.y)
+	v["scroll"] = clampf(v["scroll"], 0.0, v["max"])
+	for slot_i in order.size():
+		var i: int = order[slot_i]
 		var p: Dictionary = ps[i]
-		var x := SX + 6 + (i % 2) * 91
-		var y := _content_top(sy) + 6 + int(i / 2) * 70
+		var x := SX + 6 + (slot_i % 2) * 91
+		var y: float = ct + 6 + int(slot_i / 2) * 70 - v["scroll"]
 		var r := Rect2(x, y, 87, 54)
 		if p.get("lock", false):
 			fill(r, C(6, 7, 9))
@@ -917,11 +1077,21 @@ func _v_photos(ph: String, sy: float) -> void:
 				fill(Rect2(x, y + j * 6, 87, 6), c.lerp(Color.BLACK, j / 14.0))
 			# 사람은 흐리게만: 얼굴이 보이지 않는 색 덩어리
 			var n := 4 if i == 2 else 2
+			if p.get("car", false):
+				# 짙은 회색 승용차 앞의 두 사람
+				fill(Rect2(x + 4, y + 30, 79, 16), C(7, 7, 8))
+				fill(Rect2(x + 14, y + 23, 50, 8), C(8, 8, 9))
+				fill(Rect2(x + 18, y + 25, 18, 5), C(12, 14, 16))
+				fill(Rect2(x + 40, y + 25, 18, 5), C(12, 14, 16))
+				fill(Rect2(x + 10, y + 44, 9, 6), C(2, 2, 2))
+				fill(Rect2(x + 66, y + 44, 9, 6), C(2, 2, 2))
+				n = 2
 			for k in n:
 				var bx := x + 16 + k * (56 / n)
 				fill(Rect2(bx, y + 18, 10, 9), c.lerp(Color(0.95, 0.82, 0.7), 0.45))
 				fill(Rect2(bx - 3, y + 27, 16, 27), c.lerp(Color.BLACK, 0.35))
 		tx(x + 1, y + 57, clip(p["cap"], 86, 7), th["dim"], 7)
+		hit(r, _photo.bind(i), region)
 	_header(ph, sy, "사진", "home")
 
 func _v_settings(ph: String, sy: float) -> void:
@@ -935,7 +1105,7 @@ func _v_settings(ph: String, sy: float) -> void:
 		var ic: Array = icons[i]
 		icon(ic, SX + 8 + (12 - ic[0].length()) / 2, y + 6, th["text"])
 		tx(SX + 28, y + 2, d[0], th["text"])
-		tx(SX + 28, y + 16, String(d[1]).replace("{laptop}", S.laptop_at), th["acc"] if i == 0 else th["dim"], 7)
+		tx(SX + 28, y + 16, String(d[1]).replace("{laptop}", S.laptop_at).replace("{pc}", S.pc_at), th["acc"] if i == 0 else th["dim"], 7)
 		y += 30
 	y += 4
 	var lines := wrapt("기기 종류와 마지막 활동 시각만 보인다. 누구 것인지, 어디 있는지는 안 보인다.", SW - 14)
@@ -966,21 +1136,28 @@ func _confirm_box(ph: String, sy: float) -> void:
 	hit(b2, _close_confirm)
 
 # ---------- 수첩 ----------
-const BOOK_ROWS := ["cho", "mom", "mj", "hn", "di", "dg", "bt", "dg_self"]
+const BOOK_ROWS := ["cho", "mom", "mj", "hn", "di", "dg", "bt", "dg_self", "fake"]
+const PAPER_TH := {"acc": Color(5 / 31.0, 5 / 31.0, 6 / 31.0), "acc_t": Color(29 / 31.0, 27 / 31.0, 22 / 31.0),
+	"line": Color(14 / 31.0, 13 / 31.0, 11 / 31.0), "bg": Color(29 / 31.0, 27 / 31.0, 22 / 31.0), "text": Color(5 / 31.0, 5 / 31.0, 6 / 31.0),
+	"got": Color(31 / 31.0, 27 / 31.0, 14 / 31.0), "pick": Color(23 / 31.0, 12 / 31.0, 2 / 31.0)}
 
 func _draw_book() -> void:
 	fill(Rect2(0, 0, 320, 240), C(0, 0, 0))
 	rr(Rect2(5, 4, 310, 232), 3, C(20, 15, 9))
 	rr(Rect2(7, 6, 306, 228), 2, PAPER)
 	tx(15, 11, "초아의 수첩", INK, 12)
-	var tabs: Array = ["말투", "단서", "생각"]
-	var x := 116.0
-	for i in 3:
+	var tabs: Array = ["말투", "단서", "생각", "추리"]
+	var x := 100.0
+	for i in 4:
 		var on := book_tab == i
 		var w := tw(tabs[i]) + 14
 		rr(Rect2(x, 9, w, 17), 3, INK if on else PAPER2)
 		tx(x + 7, 12, tabs[i], PAPER if on else INK)
 		hit(Rect2(x, 9, w, 17), _pick_tab.bind(i))
+		if i == 3:
+			var open_n := S.deductions().filter(func(d): return not S.solved(d)).size()
+			if open_n > 0:
+				badge(x + w + 3, 5, open_n)
 		x += w + 4
 	var cr := Rect2(266, 9, 42, 17)
 	rr(cr, 3, PAPER2)
@@ -994,8 +1171,8 @@ func _draw_book() -> void:
 	match book_tab:
 		0:
 			var cats: Array = S.D["cats"]
-			var cw2 := 50.0
-			var x0 := 64.0
+			var cw2 := 46.0
+			var x0 := 74.0
 			for j in cats.size():
 				tx(x0 + j * cw2, y, cats[j], INK_DIM, 7)
 			y += 13
@@ -1003,6 +1180,8 @@ func _draw_book() -> void:
 			if up == "unni" and nav["unni"]["view"] == "chat":
 				cur = nav["unni"]["chat"]
 			for p in BOOK_ROWS:
+				if p == "fake" and not S.flags.has("solved_d1"):
+					continue
 				if p == cur:
 					fill(Rect2(11, y - 2, 298, 17), C(31, 29, 18))
 				tx(15, y + 1, S.D["pairs"][p], INK)
@@ -1038,6 +1217,8 @@ func _draw_book() -> void:
 				var lines := wrapt(c["text"], 284)
 				draw_lines(lines, 21, y, C(10, 10, 10), TH["choa"], region)
 				y += lines.size() * LH + 9
+		3:
+			y = _book_deduce(y, region)
 		2:
 			for i in range(S.thoughts.size() - 1, -1, -1):
 				var t: Dictionary = S.thoughts[i]
@@ -1047,10 +1228,224 @@ func _draw_book() -> void:
 				y += lines.size() * LH + 7
 	book_max = maxf(0.0, y + book_scroll - start - region.size.y + 8)
 
+
+# 추리 정리: 물음, (답 고르기), 단서 조각 고르기, 정리하기
+func _book_deduce(y: float, region: Rect2) -> float:
+	var ids := S.deductions()
+	if ids.is_empty():
+		tx(15, y, "아직 정리할 것이 없다.", INK_DIM)
+		return y + 14
+	for id in ids:
+		var d: Dictionary = S.D["deduce"][id]
+		var lines := wrapt(d["q"], 286)
+		for li in lines.size():
+			var seg := ""
+			for sg in lines[li][0]:
+				seg += sg[0]
+			tx(15, y + li * LH, seg, INK, 12)
+		y += lines.size() * LH + 6
+		if S.solved(id):
+			if d.has("answers"):
+				tx(21, y, "→ " + String(d["answers"][int(d["correct"])]), C(4, 12, 8))
+				y += 14
+			var ol := wrapt(d["ok"], 280)
+			draw_lines(ol, 21, y, C(10, 10, 10), PAPER_TH, region)
+			y += ol.size() * LH + 2
+			if d.has("rule"):
+				var rl := wrapt("규칙 · " + String(d["rule"]), 270)
+				rr(Rect2(17, y, 290, rl.size() * LH + 6), 2, PAPER2)
+				draw_lines(rl, 23, y + 3, INK, PAPER_TH, region)
+				y += rl.size() * LH + 10
+			fill(Rect2(13, y + 2, 294, 1), PAPER2)
+			y += 10
+			continue
+		var sel: Dictionary = ded_sel.get(id, {"a": -1, "c": []})
+		ded_sel[id] = sel
+		var x := 17.0
+		if d.has("answers"):
+			tx(17, y, "답", INK_DIM, 7)
+			y += 11
+			for i in d["answers"].size():
+				var lab: String = d["answers"][i]
+				if x + tw(lab) + 12 > 305:
+					x = 17.0
+					y += 20
+				x += chip(x, y, lab, int(sel["a"]) == i, PAPER_TH, _ded_ans.bind(id, i), region) + 4
+			y += 24
+		tx(17, y, "조각 · 단서에서 고른다", INK_DIM, 7)
+		y += 11
+		x = 17.0
+		for c in S.clues:
+			var lab: String = S.D["clues"][c]["name"]
+			var w := tw(lab) + 12
+			if x + w > 305:
+				x = 17.0
+				y += 20
+			x += chip(x, y, lab, c in sel["c"], PAPER_TH, _ded_clue.bind(id, c), region) + 4
+		y += 24
+		var br := Rect2(17, y, 70, 17)
+		rr(br, 3, INK)
+		tx(br.position.x + 35 - tw("정리하기") / 2, y + 3, "정리하기", PAPER)
+		hit(br, _ded_go.bind(id), region)
+		var msg: String = S.ded.get(id, {}).get("msg", "")
+		if msg != "":
+			var ml := wrapt(msg, 210)
+			draw_lines(ml, 94, y + 2, RED, PAPER_TH, region)
+			y += maxf(0.0, ml.size() * LH - 17)
+		y += 26
+		fill(Rect2(13, y, 294, 1), PAPER2)
+		y += 8
+	return y
+
+# 문 앞의 대화: 아래쪽 꽉 찬 상자. 한 줄씩 눌러 넘기고, 고를 때는 버튼
+func _draw_talk() -> void:
+	var c: Dictionary = S.talk.get("cur", {})
+	if c.is_empty():
+		return
+	var who := ""
+	var col := PANEL_T
+	var text := ""
+	if c.has("say"):
+		who = c["say"]
+		text = c["t"]
+	elif c.has("me"):
+		who = "초아"
+		text = c["me"]
+	elif c.has("think"):
+		who = "초아 · 생각"
+		text = c["think"]
+		col = C(22, 22, 20)
+	var lines: Array = []
+	if text != "":
+		lines = wrapt(text, 292)
+	var h := 22.0 + lines.size() * LH
+	var opts: Array = []    # [글, Callable, 켜짐]
+	var q := ""
+	if c.has("opts"):
+		for i in c["opts"].size():
+			opts.append([String(c["opts"][i]["t"]), S.talk_opt.bind(i), false])
+		# 바로 앞의 말을 위에 다시 보여 주고, 그 아래에서 고른다
+		var pv: Dictionary = S.talk.get("prev", {})
+		if pv.has("say"):
+			who = pv["say"]
+			lines = wrapt(String(pv["t"]), 292)
+			h = 22.0 + lines.size() * LH
+		q = "뭐라고 할까"
+	elif c.has("show"):
+		q = c["show"]["q"]
+		for cid in S.show_left():
+			opts.append([String(S.D["clues"][cid]["name"]), S.talk_show.bind(cid), false])
+		opts.append(["그만 보여 준다", S.talk_show_done, false])
+	elif c.has("pick"):
+		q = c["pick"]["q"]
+	var pick_names: Array = c["pick"]["names"] if c.has("pick") else []
+	if q != "":
+		h += 12
+	for o in opts:
+		h += wrapt(o[0], 280).size() * LH + PAD_Y * 2 + 3
+	if pick_names.size():
+		h += ceilf(pick_names.size() / 4.0) * 20 + 24
+	var y := 236.0 - h
+	fill(Rect2(0, y - 4, 320, 244 - y), C(0, 0, 0))
+	rr(Rect2(6, y, 308, h), 3, PANEL)
+	fill(Rect2(6, y, 308, 1), C(9, 10, 11))
+	var yy := y + 5
+	if who != "":
+		var is_other: bool = c.has("say") or (c.has("opts") and who != "")
+		var wc: Color = YELLOW if is_other else C(31, 22, 22)
+		tx(12, yy, who, wc, 12 if is_other else 11)
+		yy += 15
+	if lines.size():
+		draw_lines(lines, 12, yy, col, TH["unni"])
+		yy += lines.size() * LH
+	if c.has("say") or c.has("me") or c.has("think"):
+		hits.clear()
+		hit(Rect2(0, 0, 320, 240), S.talk_next)
+		if int(clock * 2) % 2 == 0:
+			tx(300, 236 - 12, "▼", C(20, 22, 24), 7)
+		return
+	hits.clear()
+	if q != "":
+		tx(12, yy, q, C(18, 19, 20), 7)
+		yy += 12
+	for o in opts:
+		var ol := wrapt(o[0], 280)
+		var bh := ol.size() * LH + PAD_Y * 2
+		var r := Rect2(12, yy, 296, bh)
+		rr(r, 3, C(6, 19, 17))
+		draw_lines(ol, 18, yy + PAD_Y, Color.WHITE, TH["unni"])
+		hit(r, o[1])
+		yy += bh + 3
+	if pick_names.size():
+		var x := 12.0
+		var sel: Array = S.talk.get("sel", [])
+		for i in pick_names.size():
+			var id: String = pick_names[i]
+			if i > 0 and i % 4 == 0:
+				x = 12.0
+				yy += 20
+			x += chip(x, yy, S.D["names"][id], id in sel, TH["unni"], S.talk_pick.bind(id), Rect2(0, 0, 320, 240)) + 4
+		yy += 22
+		var r := Rect2(12, yy, 296, 17)
+		var any: bool = sel.size() > 0
+		rr(r, 3, C(6, 19, 17) if any else C(7, 9, 12))
+		var lab := "이 사람들" if any else "모르겠다 (고르지 않는다)"
+		tx(160 - tw(lab) / 2, yy + 3, lab, Color.WHITE)
+		hit(r, S.talk_pick_done)
+
 # ---------- 버튼이 하는 일 ----------
 func _on_thought(_t: String) -> void:
 	thought_until = clock + 7.0
 	queue_redraw()
+
+func _on_heard(t: String) -> void:
+	sound = {"t": t, "until": clock + 6.0}
+	queue_redraw()
+
+func _sound_on() -> bool:
+	return not sound.is_empty() and clock < sound["until"]
+
+func _photo(i: int) -> void:
+	S.photo_tap(i)
+
+func _goto_sms(ph: String, id: String) -> void:
+	if banner.get("chat", "") == "sms:" + id:
+		banner = {}
+	nav[ph]["view"] = "smsth"
+	nav[ph]["sms"] = id
+	nav[ph]["scroll"] = 0.0
+	S.open_sms(id)
+
+func _rep_how(h: String) -> void:
+	rep["how"] = h
+
+func _rep_fact(c: String) -> void:
+	var f: Array = rep["facts"]
+	if c in f:
+		f.erase(c)
+	else:
+		f.append(c)
+
+func _rep_quiet() -> void:
+	rep["quiet"] = not rep["quiet"]
+
+func _rep_send(ph: String) -> void:
+	S.do_report(rep["how"], rep["facts"], rep["quiet"])
+	_goto_chat(ph, "police")
+
+func _ded_ans(id: String, i: int) -> void:
+	ded_sel[id]["a"] = i
+
+func _ded_clue(id: String, c: String) -> void:
+	var a: Array = ded_sel[id]["c"]
+	if c in a:
+		a.erase(c)
+	else:
+		a.append(c)
+
+func _ded_go(id: String) -> void:
+	var sel: Dictionary = ded_sel.get(id, {"a": -1, "c": []})
+	S.deduce(id, int(sel["a"]), sel["c"])
 
 func _on_flash(t: String) -> void:
 	toast = {"t": t, "until": clock + 3.5}
@@ -1149,10 +1544,18 @@ func _go(ph: String, view: String) -> void:
 	nav[ph]["view"] = view
 	nav[ph]["scroll"] = 0.0
 	nav[ph]["cmp"] = {}
-	if view in ["sms", "calls", "settings"]:
+	if view in ["calls", "settings"]:
 		S.app_opened(view)
 
 func _goto_chat(ph: String, chat: String) -> void:
+	if chat.begins_with("sms:"):
+		_goto_sms(ph, chat.substr(4))
+		if banner.get("chat", "") == chat:
+			banner = {}
+		return
+	if chat == "calls":
+		_go(ph, "calls")
+		return
 	nav[ph]["view"] = "chat"
 	nav[ph]["chat"] = chat
 	nav[ph]["scroll"] = 0.0
@@ -1162,6 +1565,8 @@ func _goto_chat(ph: String, chat: String) -> void:
 		banner = {}
 
 func back() -> void:
+	if talking():
+		return
 	if confirm != "":
 		confirm = ""
 	elif book:
@@ -1170,8 +1575,10 @@ func back() -> void:
 		var v: Dictionary = nav[up]
 		if not v["cmp"].is_empty():
 			v["cmp"] = {}
-		elif v["view"] == "chat":
+		elif v["view"] == "chat" or v["view"] == "report":
 			_go(up, "chats")
+		elif v["view"] == "smsth":
+			_go(up, "sms")
 		elif up == "unni" and v["view"] not in ["home", "lock"]:
 			_go(up, "home")
 		else:
@@ -1181,6 +1588,9 @@ func _on_notify(ph: String, chat: String, who: String, text: String) -> void:
 	# 지금 보고 있는 대화방이면 바로 읽음
 	if up == ph and nav[ph]["view"] == "chat" and nav[ph]["chat"] == chat:
 		S.open_chat(ph, chat)
+		return
+	if up == ph and chat.begins_with("sms:") and nav[ph]["view"] == "smsth" and nav[ph].get("sms", "") == chat.substr(4):
+		S.open_sms(chat.substr(4))
 		return
 	if ph == "unni" and not have_unni:
 		return   # 책상 위 휴대폰은 화면만 잠깐 켜진다 (아직 집지 않았다)
@@ -1204,6 +1614,8 @@ func over_button(p: Vector2) -> bool:
 	return false
 
 func wheel(p: Vector2, d: float) -> bool:
+	if talking():
+		return true
 	if book:
 		book_scroll = clampf(book_scroll + d * 14.0, 0.0, book_max)
 		return true
@@ -1212,7 +1624,7 @@ func wheel(p: Vector2, d: float) -> bool:
 	var v: Dictionary = nav[up]
 	if _regions.has("cmp") and (_regions["cmp"] as Rect2).has_point(p) and not v["cmp"].is_empty():
 		v["cmp"]["scroll"] = clampf(v["cmp"]["scroll"] + d * 14.0, 0.0, v["cmp"].get("max", 0.0))
-	elif v["view"] in ["chat", "sms"]:
+	elif v["view"] in ["chat", "smsth"]:
 		v["scroll"] = clampf(v["scroll"] - d * 14.0, 0.0, v["max"])   # 대화방은 아래에서부터
 	else:
 		v["scroll"] = clampf(v["scroll"] + d * 14.0, 0.0, v["max"])
