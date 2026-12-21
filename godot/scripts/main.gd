@@ -620,6 +620,12 @@ func _act(k: String) -> void:
 			if story.flags.has("det_waiting"):
 				ui.down()
 				story.talk_start("det")
+			elif story.flags.has("dg_door") and not story.flags.has("dg_gone"):
+				if story.flags.has("dg_talked"):
+					story.say("문 너머에서 기다리고 있어. 열면 안 돼.")
+				else:
+					ui.down()
+					story.talk_start("dg")
 			elif story.flags.has("mj_door") and not story.flags.has("met_mj"):
 				ui.down()
 				story.talk_start("mj")
@@ -725,6 +731,8 @@ func _run_ui(cmds: String) -> void:
 			"memo": ui._goto_memo(ui.up, int(a))
 			"flag": story.flags[a] = story.minute()
 			"bm": story._bm(int(a), "(확인용)")
+			"enext": story.ending_next()
+			"ending": story.start_ending(a)
 			"photo": story.photo_tap(int(a))
 			"world":
 				var wv := a.split("=")

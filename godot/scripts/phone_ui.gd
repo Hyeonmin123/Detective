@@ -117,10 +117,14 @@ func talking() -> bool:
 	return not S.talk.is_empty()
 
 func blocking() -> bool:
-	return up != "" or book or talking() or laptop
+	return up != "" or book or talking() or laptop or not S.ending.is_empty()
 
 func _process(delta: float) -> void:
 	clock += delta
+	if have_unni and S.flags.has("gave_phone"):
+		have_unni = false   # 언니 휴대폰을 도겸에게 건넸다
+		if up == "unni":
+			down()
 	var target := 1.0 if up != "" else 0.0
 	if rise != target:
 		rise = move_toward(rise, target, delta / 0.18)
@@ -320,6 +324,9 @@ func _draw() -> void:
 		_draw_talk()
 	if laptop:
 		_draw_laptop()
+	if not S.ending.is_empty():
+		_draw_ending()
+		return
 	_draw_toast()
 
 # 꽉 찬 상자에 글 (방 위에 올리는 글은 모두 이걸로)
@@ -402,6 +409,9 @@ func _draw_toast() -> void:
 			y = 58.0
 		if laptop:
 			y = 200.0   # 노트북 화면 아래 테두리 위 (화면 글자를 가리지 않게)
+		if talking():
+			y = 224.0   # 문 앞 대화: 선택지 아래
+
 		rr(Rect2(160 - w / 2, y, w, 15), 2, PANEL)
 		tx(166 - w / 2, y + 3, clip(s, 288), YELLOW)
 
@@ -1464,7 +1474,7 @@ func _draw_talk() -> void:
 	var opts: Array = []    # [글, Callable, 켜짐]
 	var q := ""
 	if c.has("opts"):
-		for i in c["opts"].size():
+		for i in S.talk_opts():
 			opts.append([String(c["opts"][i]["t"]), S.talk_opt.bind(i), false])
 		# 바로 앞의 말을 위에 다시 보여 주고, 그 아래에서 고른다
 		var pv: Dictionary = S.talk.get("prev", {})
@@ -1710,7 +1720,7 @@ func _goto_chat(ph: String, chat: String) -> void:
 		banner = {}
 
 func back() -> void:
-	if talking():
+	if talking() or not S.ending.is_empty():
 		return
 	if laptop:
 		close_laptop()
@@ -1764,7 +1774,7 @@ func over_button(p: Vector2) -> bool:
 	return false
 
 func wheel(p: Vector2, d: float) -> bool:
-	if talking() or laptop:
+	if talking() or laptop or not S.ending.is_empty():
 		return true
 	if book:
 		book_scroll = clampf(book_scroll + d * 14.0, 0.0, book_max)
@@ -1785,6 +1795,9 @@ func wheel(p: Vector2, d: float) -> bool:
 const LAP := Rect2(22, 12, 276, 186)
 
 func open_laptop() -> void:
+	if S.flags.has("gave_laptop"):
+		S.say("노트북은 이제 없다. 도겸이 가져갔어.")
+		return
 	if up != "":
 		down()
 	book = false
@@ -1956,3 +1969,154 @@ func _lap_send_on() -> void:
 func _lap_mail(to: String) -> void:
 	S.send_evidence(to)
 	lap_send = false
+
+# ---------- 엔딩 (17장) ----------
+var _end_seen := -1          # 지금 단계를 처음 그린 때 (엄마의 '1', 두 시계)
+var _end_clock := 0.0
+var _epi_at := 0             # 에필로그: 이 쪽의 첫 줄
+var _epi_more := -1          # 다음 쪽의 첫 줄 (없으면 -1)
+
+func _epi_next() -> void:
+	if _epi_more >= 0:
+		_epi_at = _epi_more
+	else:
+		S.ending_next()
+
+func _end_block(st: Dictionary, h_only: bool, y: float, fresh: bool) -> float:
+	# 한 단계를 그린다 (h_only면 높이만 잰다)
+	var text := ""
+	var who := ""
+	var col := PANEL_T
+	var w := 292.0
+	if st.has("note"):
+		text = st["note"]
+		col = C(17, 17, 16)
+	elif st.has("say"):
+		who = st["say"]
+		text = st["t"]
+	elif st.has("me"):
+		who = "초아"
+		text = st["me"]
+	elif st.has("think"):
+		who = "초아 · 생각"
+		text = st["think"]
+		col = C(22, 22, 20)
+	if text != "":
+		var ls := wrapt(text, w)
+		var h := ls.size() * LH + (14.0 if who != "" else 0.0) + 6
+		if not h_only:
+			if who != "":
+				tx(14, y, who, YELLOW if st.has("say") else C(31, 22, 22), 7)
+			draw_lines(ls, 14, y + (12.0 if who != "" else 0.0), col, TH["unni"])
+		return h
+	if st.has("msg") or st.has("sms") or st.has("mom"):
+		var mine: bool = st.has("mom")
+		var body: String = st.get("msg", st.get("sms", st.get("mom", "")))
+		var lab: String = "초아 폰 · 언니" if st.has("msg") else ("문자 · " + String(st.get("who", "")) if st.has("sms") else "초아 폰 · 엄마")
+		var ls2 := wrapt(body, BUB_W + 40)
+		var bw := wrap_w(ls2) + PAD_X * 2
+		var bh := ls2.size() * LH + PAD_Y * 2
+		if not h_only:
+			var th: Dictionary = TH["choa"] if not st.has("sms") else TH["unni"]
+			tx(14, y, lab, C(16, 17, 18), 7)
+			var bx := 306.0 - bw if mine else 14.0
+			rr(Rect2(bx, y + 11, bw, bh), 4, th["me"] if mine else th["them"])
+			draw_lines(ls2, bx + PAD_X, y + 11 + PAD_Y, th["me_t"] if mine else th["them_t"], th)
+			if mine:
+				# '1'이 붙었다가, 몇 초 뒤 엄마가 읽어서 사라진다
+				if not fresh or clock - _end_clock < 3.5:
+					tx(bx - 9, y + 11 + bh - 9, "1", YELLOW, 7)
+				else:
+					tx(bx - 22, y + 11 + bh - 9, "읽음", C(16, 17, 18), 7)
+		return bh + 17
+	if st.has("call"):
+		if not h_only:
+			tx(14, y, "초아 폰 · " + String(st["call"]) + " · 전화가 온다", C(24, 25, 26))
+			var r := Rect2(110, y + 16, 100, 20)
+			rr(r, 8, C(6, 20, 10))
+			tx(160 - tw("받는다") / 2, y + 20, "받는다", Color.WHITE)
+			if fresh:
+				hit(r, S.ending_next)
+		return 44.0
+	if st.has("mirror"):
+		if not h_only:
+			# 두 개의 시계가 나란히 떠 있다가 겹쳐진다
+			var k := clampf((clock - _end_clock) / 3.0, 0.0, 1.0) if fresh else 1.0
+			var gap := 70.0 * (1.0 - k)
+			tx(160 - gap - tw("06:52", 24) / 2, y + 4, "06:52", Color(1, 0.86, 0.86, 0.6 + 0.4 * (1.0 - k)), 24)
+			tx(160 + gap - tw("06:52", 24) / 2, y + 4, "06:52", Color(0.86, 0.9, 1, 0.6 + 0.4 * (1.0 - k)), 24)
+			if k < 1.0:
+				tx(160 - gap - tw("초아", 7) / 2, y + 30, "초아", C(18, 18, 18), 7)
+				tx(160 + gap - tw("언니", 7) / 2, y + 30, "언니", C(18, 18, 18), 7)
+		return 44.0
+	return 0.0
+
+func _draw_ending() -> void:
+	hits.clear()
+	var E: Dictionary = S.ending
+	fill(Rect2(0, 0, 320, 240), C(1, 1, 2))
+	var page := int(E["page"])
+	if page == 0:
+		var i := int(E["i"])
+		if _end_seen != i:
+			_end_seen = i
+			_end_clock = clock
+		var steps: Array = E["steps"]
+		# 아래에서 위로 쌓는다: 맨 아래가 지금 단계
+		var y := 222.0
+		var k := i
+		while k >= 0 and y > 12:
+			var h := _end_block(steps[k], true, 0, k == i)
+			y -= h
+			if y < 8 and k != i:
+				break
+			_end_block(steps[k], false, y, k == i)
+			k -= 1
+		fill(Rect2(0, 0, 320, 10), C(1, 1, 2))
+		if not steps[i].has("call"):
+			hit(Rect2(0, 0, 320, 240), S.ending_next)
+			if int(clock * 2) % 2 == 0:
+				tx(300, 228, "▼", C(20, 22, 24), 7)
+		return
+	tx(14, 10, "엔딩", C(16, 16, 16), 7)
+	tx(14, 20, String(E["title"]), C(30, 30, 29), 24)
+	var y2 := 52.0
+	if page == 1:
+		# 한 쪽에 들어가는 만큼만, 나머지는 다음 쪽
+		var epi: Array = E["epi"]
+		_epi_more = -1
+		for k in range(_epi_at, epi.size()):
+			var ls := wrapt("· " + String(epi[k]["t"]), 292)
+			if y2 + ls.size() * LH > 222 and k > _epi_at:
+				_epi_more = k
+				break
+			draw_lines(ls, 14, y2, PANEL_T, TH["unni"])
+			y2 += ls.size() * LH + 3
+		hit(Rect2(0, 0, 320, 240), _epi_next)
+		if int(clock * 2) % 2 == 0:
+			tx(300, 228, "▼", C(20, 22, 24), 7)
+		return
+	var R: Dictionary = S.record()
+	if String(E["hint"]) != "":
+		tx(14, y2, "다음 회차 힌트", C(16, 16, 16), 7)
+		y2 += 11
+		var hl := wrapt("\"" + String(E["hint"]) + "\"", 292)
+		draw_lines(hl, 14, y2, YELLOW, TH["unni"])
+		y2 += hl.size() * LH + 8
+	tx(14, y2, "말투 수집  %d / %d" % [R["got"], R["all"]], PANEL_T)
+	y2 += 18
+	tx(14, y2, "추리 정리", C(16, 16, 16), 7)
+	y2 += 11
+	for d in R["ded"]:
+		var at: int = d[1]
+		var res := ("%02d:%02d 정리 · 틀림 %d" % [at / 60, at % 60, d[2]]) if at >= 0 else "정리 못 함"
+		tx(14, y2, clip(String(d[0]).split(" (")[0], 196, 7), C(22, 22, 21), 7)
+		tx(306 - tw(res, 7), y2, res, PANEL_T if at >= 0 else C(16, 14, 13), 7)
+		y2 += 11
+	var r := Rect2(110, 214, 100, 18)
+	rr(r, 4, C(8, 10, 14))
+	tx(160 - tw("처음부터 다시") / 2, 217, "처음부터 다시", Color.WHITE)
+	hit(r, _restart)
+
+func _restart() -> void:
+	get_tree().reload_current_scene()
