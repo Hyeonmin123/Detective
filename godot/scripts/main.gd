@@ -77,6 +77,12 @@ var label: Label
 var back_label: Label
 var hover := -1
 
+# 이야기와 휴대폰
+var story: Story
+var ui: PhoneUI
+var hotspots := {}
+var time_scale := 6.0        # 현실 1초 = 게임 6초 (게임 1분 = 10초)
+
 func _ready() -> void:
 	var f := FileAccess.open("res://assets/lights.json", FileAccess.READ)
 	lights_data = JSON.parse_string(f.get_as_text())
@@ -125,8 +131,16 @@ func _ready() -> void:
 	env.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
 	add_child(env)
 
+	hotspots = HOTSPOTS.duplicate(true)
+	# 책상 위 클로즈업에서 언니 휴대폰을 집는다
+	hotspots["C9"] = [[_find(room, "DeskPhone").global_position + Vector3(0, 0.02, 0), 0.07, "!phone", "언니 휴대폰"]]
+	story = Story.new()
 	_build_ui()
 	_parse_args()
+	if _ff != "":
+		var target := Story.sec(_ff)
+		while story.t < target:
+			story.tick(1.0)
 	apply_state()
 	_jump(view)
 	if _shot_path != "":
@@ -330,6 +344,9 @@ func _jump(k: String) -> void:
 	_after_move()
 
 func go(k: String) -> void:
+	if k == "!phone":
+		pick_up_phone()
+		return
 	if moving or k == view or not views.has(k):
 		return
 	moving = true
@@ -357,7 +374,10 @@ func go(k: String) -> void:
 			base_basis = Basis(q0.slerp(q1, e))
 			base_fov = lerp(f0, float(x[2]), e)
 		, 0.0, 1.0, MOVE_TIME)
-	tw.tween_callback(func(): moving = false)
+	tw.tween_callback(func():
+		moving = false
+		story.spot(view)
+	)
 
 func _after_move() -> void:
 	_update_phone_light()
@@ -418,6 +438,10 @@ func _build_ui() -> void:
 	var cl2 := CanvasLayer.new()
 	cl2.layer = 2
 	add_child(cl2)
+	ui = PhoneUI.new()
+	ui.setup(story, font_small, font_main, pixel_font("res://fonts/Galmuri11-Bold.ttf"))
+	cl.add_child(ui)
+	cl.move_child(ui, 0)   # 휴대폰 화면도 방과 같은 색 줄이기, 디더링을 거친다
 	label = Label.new()
 	label.add_theme_font_override("font", font_main)
 	label.add_theme_font_size_override("font_size", 12)
@@ -440,7 +464,14 @@ func _build_ui() -> void:
 func _process(delta: float) -> void:
 	var vp := get_viewport()
 	var size := vp.get_visible_rect().size
-	if _shot_path == "":
+	story.tick(delta * time_scale)
+	back_label.visible = not ui.blocking()
+	if ui.blocking():
+		label.visible = false
+		hover = -1
+		look = look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 4.0))
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.over_button(vp.get_mouse_position()) else Input.CURSOR_ARROW)
+	elif _shot_path == "":
 		var m := vp.get_mouse_position()
 		var target := Vector2(clampf(m.x / size.x * 2.0 - 1.0, -1, 1), clampf(m.y / size.y * 2.0 - 1.0, -1, 1))
 		# 가운데 근처는 움직이지 않게 (가만히 볼 때 화면이 흔들리지 않도록)
@@ -467,7 +498,7 @@ func _update_hover(m: Vector2) -> void:
 	if moving:
 		label.visible = false
 		return
-	var hs: Array = HOTSPOTS.get(view, [])
+	var hs: Array = hotspots.get(view, [])
 	var best := 1e9
 	for i in hs.size():
 		var h: Array = hs[i]
@@ -489,13 +520,41 @@ func _update_hover(m: Vector2) -> void:
 		label.visible = true
 	else:
 		label.visible = false
-	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hover >= 0 or m.y > 220 else Input.CURSOR_ARROW)
+	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hover >= 0 or m.y > 220 or ui.over_button(m) else Input.CURSOR_ARROW)
 
 func _unhandled_input(ev: InputEvent) -> void:
+	var mp := get_viewport().get_mouse_position()
+	# 휴대폰, 수첩, 화면 위 버튼이 먼저 받는다
+	if ev is InputEventMouseButton and ev.pressed:
+		if ev.button_index == MOUSE_BUTTON_LEFT and ui.click(mp):
+			return
+		if ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and ui.wheel(mp, -1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0):
+			return
+		if ev.button_index == MOUSE_BUTTON_RIGHT and ui.blocking():
+			ui.back()
+			return
+	if ev is InputEventKey and ev.pressed and not ev.echo:
+		if ev.keycode == KEY_ESCAPE and ui.blocking():
+			ui.back()
+			return
+		if ev.keycode == KEY_TAB:
+			if ui.up != "":
+				ui.down()
+			else:
+				ui.open("unni" if ui.have_unni else "choa")
+			return
+		if ev.keycode == KEY_N:
+			ui.book = not ui.book
+			return
+		if ev.keycode == KEY_T:
+			time_scale = {6.0: 30.0, 30.0: 120.0, 120.0: 6.0}[time_scale]
+			return
+	if ui.blocking():
+		return
 	if ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if hover >= 0:
-				go(HOTSPOTS[view][hover][2])
+				go(hotspots[view][hover][2])
 			elif get_viewport().get_mouse_position().y > 220:
 				go(BACK[view])
 		elif ev.button_index == MOUSE_BUTTON_RIGHT:
@@ -516,11 +575,74 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_O: set_state({"closet": "closed" if state["closet"] == "open" else "open"})
 			KEY_F: set_state({"drawer_side": "back" if state["drawer_side"] == "front" else "front"})
 
+func pick_up_phone() -> void:
+	if state["phone"] != "desk":
+		return
+	set_state({"phone": "hand"})
+	ui.have_unni = true
+	story.clue("phone")
+	story.say("주원 오빠가 아홉 통? 무슨 일이야.")
+	ui.open("unni")
+
 # ---------- 자동 확인용: godot -- --view=V2 --light=off --shot=out.png ----------
 var _shot_path := ""
 var _go_to := ""
 var _show_hs := false
 var _fake_mouse := Vector2(-1, -1)   # 확인용: 이 자리에 마우스가 있는 것처럼
+var _ff := ""                        # 확인용: 이 시각까지 이야기를 빨리 돌린다
+var _ui_cmds := ""                   # 확인용: 휴대폰 조작 순서 (README 참고)
+
+func _run_ui(cmds: String) -> void:
+	for c in cmds.split(";", false):
+		var kv := c.strip_edges().split(":", true, 1)
+		var a: String = kv[1] if kv.size() > 1 else ""
+		match kv[0]:
+			"phone": pick_up_phone()
+			"up": ui.open(a)
+			"unlock": ui._unlock(ui.up)
+			"go": ui._go(ui.up, a)
+			"chat": ui._goto_chat(ui.up, a)
+			"cmp": ui._open_cmp(ui.up)
+			"intent": ui._pick_intent(ui.nav[ui.up]["cmp"], a)
+			"card": ui._pick_card(ui.nav[ui.up]["cmp"], a)
+			"slot":
+				var sv := a.split("=")
+				ui._pick_slot(ui.nav[ui.up]["cmp"], sv[0], sv[1])
+			"step": ui._pick_step(ui.nav[ui.up]["cmp"], int(a))
+			"send":
+				var cm: Dictionary = ui.nav[ui.up]["cmp"]
+				ui._send(ui.up, ui.nav[ui.up]["chat"], story.card(cm["card"]), cm)
+			"choose": ui._choose(ui.up, ui.nav[ui.up]["chat"], int(a))
+			"gotall":
+				for id in story.D["exprs"]:
+					story.got[id] = 0
+			"collect": story.collect(a)
+			"book":
+				ui.book = true
+				ui.book_tab = int(a)
+			"wait":
+				var target := story.t + float(a)
+				while story.t < target:
+					story.tick(1.0)
+			"scroll": ui.nav[ui.up]["scroll"] = float(a)
+			"sleep": await get_tree().create_timer(float(a)).timeout
+			"click":
+				ui.queue_redraw()
+				await RenderingServer.frame_post_draw
+				var p := a.split(",")
+				if not ui.click(Vector2(float(p[0]), float(p[1]))):
+					_unhandled_input_click(Vector2(float(p[0]), float(p[1])))
+			"back": ui.back()
+			"down": ui.down()
+			"spot": story.spot(a)
+		await get_tree().process_frame
+	if ui.up != "":
+		ui.rise = 1.0
+
+func _unhandled_input_click(p: Vector2) -> void:
+	_update_hover(p)
+	if hover >= 0:
+		go(hotspots[view][hover][2])
 
 func _parse_args() -> void:
 	for a in OS.get_cmdline_user_args():
@@ -535,6 +657,8 @@ func _parse_args() -> void:
 			"mouse":
 				var mp := kv[1].split(",")
 				_fake_mouse = Vector2(float(mp[0]), float(mp[1]))
+			"t": _ff = kv[1]
+			"ui": _ui_cmds = kv[1]
 			"look":
 				var p := kv[1].split(",")
 				look = Vector2(float(p[0]), float(p[1]))
@@ -546,6 +670,11 @@ func _take_shot() -> void:
 	if _go_to != "":
 		go(_go_to)
 		await get_tree().create_timer(MOVE_TIME * 0.5).timeout
+	if _ui_cmds != "":
+		await _run_ui(_ui_cmds)
+		ui.clock += 0.0
+		for i in 3:
+			await get_tree().process_frame
 	if _show_hs:
 		# 클릭 자리를 동그라미로 그려 본다 (확인용)
 		var c := Control.new()
@@ -555,7 +684,7 @@ func _take_shot() -> void:
 		add_child(cl)
 		cl.add_child(c)
 		c.draw.connect(func():
-			for h in HOTSPOTS.get(view, []):
+			for h in hotspots.get(view, []):
 				var p: Vector3 = h[0]
 				if view == "C6":
 					p += DRAWER_OFS
