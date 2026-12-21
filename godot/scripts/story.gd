@@ -306,6 +306,10 @@ func _do_pending(p: Dictionary) -> void:
 			_det_clue(p["id"], false, p.get("name", ""))
 		"think":
 			say(p["t"])
+		"relogin":
+			if not flags.has("locked"):
+				say("…다시 들어왔어. 1분도 안 돼서. 비밀번호가 저장돼 있었던 거야.")
+				_lockout()
 		"end_open":
 			flags["end"] = true
 			start_ending("open")
@@ -1197,6 +1201,17 @@ func _counter() -> bool:
 		return true
 	return false
 
+# 초아가 설정에서 '다른 기기 모두 로그아웃'을 눌렀다 (15-1).
+# 노트북은 쫓겨나지만, 노트북에 저장된 비밀번호로 1분도 안 돼 다시 들어와 비밀번호를 바꾼다.
+func logout_all() -> void:
+	if flags.has("logout_self") or flags.has("locked"):
+		return
+	flags["logout_self"] = minute()
+	_log("(로그아웃) 초아가 다른 기기를 모두 로그아웃시켰다")
+	say("됐다. 노트북도, 회사 PC도 쫓아냈어.")
+	pending.append({"at": t + 50.0, "k": "relogin"})
+	changed.emit()
+
 func _lockout() -> void:
 	flags["locked"] = minute()
 	pending = pending.filter(func(p): return p["k"] != "sundol")
@@ -1346,6 +1361,12 @@ func album_tap() -> void:
 		if not seen_think.has("album_locked"):
 			seen_think["album_locked"] = true
 			say(D["album_locked_think"])
+		return
+	album_unlock()
+
+# '자료' 앨범: 잠금 번호를 맞히면 연다 (번호 칸은 phone_ui가 그린다)
+func album_unlock() -> void:
+	if album_open():
 		return
 	flags["jaryo_open"] = minute()
 	for th in D["album_open_think"]:

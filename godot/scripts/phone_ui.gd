@@ -85,6 +85,9 @@ var nav := {
 	"choa": {"view": "chats", "chat": "", "scroll": 0.0, "max": 0.0, "cmp": {}},
 }
 var confirm := ""
+var pad := {}
+var title := false            # 시작 화면
+var title_mode := "story"                 # 번호 칸: {"for": "lock"|"album", "in": "", "msg": ""}
 var toast := {}               # {t, until}
 var banner := {}              # {phone, chat, who, text, until}
 var thought_until := 0.0
@@ -117,7 +120,7 @@ func talking() -> bool:
 	return not S.talk.is_empty()
 
 func blocking() -> bool:
-	return up != "" or book or talking() or laptop or not S.ending.is_empty()
+	return title or up != "" or book or talking() or laptop or not S.ending.is_empty()
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -309,6 +312,9 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 func _draw() -> void:
 	hits.clear()
 	_regions.clear()
+	if title:
+		_draw_title()
+		return
 	if rise > 0.0:
 		fill(Rect2(0, 0, 320, 240), Color(0, 0, 0, 0.82 * rise))
 		var ph := up if up != "" else _last_up
@@ -515,6 +521,8 @@ func _draw_phone(ph: String, oy: float) -> void:
 		hit(r, _goto_chat.bind(ph, bc))
 	if confirm != "":
 		_confirm_box(ph, sy)
+	if not pad.is_empty() and ph == "unni":
+		_draw_pad(ph, sy)
 
 func _content_top(sy: float) -> float:
 	return sy + BAR + HEAD + 1
@@ -574,7 +582,7 @@ func _v_lock(ph: String, sy: float) -> void:
 		tx(SX + SW / 2 - tw(more, 7) / 2, y + 1, more, C(17, 20, 23), 7)
 	if int(clock * 2) % 2 == 0:
 		tx(SX + SW / 2 - tw("눌러서 잠금 해제", 7) / 2, 228, "눌러서 잠금 해제", C(17, 20, 23), 7)
-	hit(Rect2(SX, sy + BAR, SW, 240), _unlock.bind(ph))
+	hit(Rect2(SX, sy + BAR, SW, 240), _pad_open.bind("lock"))
 
 func _v_home(ph: String, sy: float) -> void:
 	_wall(sy)
@@ -1241,6 +1249,10 @@ func _v_photos(ph: String, sy: float) -> void:
 
 func _v_settings(ph: String, sy: float) -> void:
 	var th: Dictionary = TH[ph]
+	if S.flags.has("locked"):
+		_v_logged_out(ph, sy)
+		_header(ph, sy, "설정", "home")
+		return
 	var y := _content_top(sy) + 6
 	tx(SX + 7, y, "말풍선 · 로그인된 기기", th["dim"], 7)
 	y += 14
@@ -1269,6 +1281,9 @@ func _confirm_box(ph: String, sy: float) -> void:
 	var r := Rect2(SX + 10, 78, SW - 20, 84)
 	rr(r, 4, th["head"])
 	var lines := wrapt("다른 기기에서 모두 로그아웃합니다. 로그아웃된 기기에는 알림이 뜹니다.", r.size.x - 16)
+	# 초아의 생각: 고르기 전에 알 수 있게
+	var hl := wrapt("쫓아낼 수는 있어. 근데 그 사람도 바로 알아.", SW - 20)
+	draw_lines(hl, SX + 10, r.end.y + 8, C(29, 24, 23), th)
 	draw_lines(lines, r.position.x + 8, r.position.y + 8, th["text"], th)
 	var b1 := Rect2(r.position.x + 8, r.end.y - 25, 70, 18)
 	var b2 := Rect2(r.end.x - 78, r.end.y - 25, 70, 18)
@@ -1277,7 +1292,7 @@ func _confirm_box(ph: String, sy: float) -> void:
 	rr(b2, 3, th["line"])
 	tx(b2.position.x + 35 - tw("취소") / 2, b2.position.y + 4, "취소", th["text"])
 	hits.clear()   # 확인 창이 떠 있는 동안 다른 곳은 누를 수 없다
-	hit(b1, _logout_refused)
+	hit(b1, _logout_do)
 	hit(b2, _close_confirm)
 
 # ---------- 수첩 ----------
@@ -1558,7 +1573,95 @@ func _sound_on() -> bool:
 	return not sound.is_empty() and clock < sound["until"]
 
 func _photo(i: int) -> void:
+	var p: Dictionary = S.D["photos"][i]
+	if p.get("lock", false) and S.flags.has("act3") and not S.album_open():
+		_pad_open("album")
+		return
 	S.photo_tap(i)
+
+# ---------- 번호 칸 (잠금 화면, '자료' 앨범) ----------
+func _pad_open(what: String) -> void:
+	pad = {"for": what, "in": "", "msg": ""}
+	var k := "pad_" + what
+	if not S.seen_think.has(k):
+		S.seen_think[k] = true
+		S.say(S.D["lock"]["think"] if what == "lock" else S.D["album_pad_think"])
+	queue_redraw()
+
+func _pad_close() -> void:
+	pad = {}
+	queue_redraw()
+
+func _pad_digit(d: String) -> void:
+	if pad.is_empty() or String(pad["in"]).length() >= 4:
+		return
+	pad["in"] = String(pad["in"]) + d
+	pad["msg"] = ""
+	if String(pad["in"]).length() == 4:
+		if pad["in"] == String(S.D["lock"]["code"]):
+			var what: String = pad["for"]
+			pad = {}
+			if what == "lock":
+				_unlock("unni")
+			else:
+				S.album_unlock()
+		else:
+			pad["in"] = ""
+			pad["msg"] = "번호가 틀렸다"
+			if not S.seen_think.has("pad_wrong"):
+				S.seen_think["pad_wrong"] = true
+				S.say(S.D["lock"]["wrong"])
+	queue_redraw()
+
+func _pad_del() -> void:
+	if not pad.is_empty():
+		pad["in"] = String(pad["in"]).substr(0, maxi(0, String(pad["in"]).length() - 1))
+		queue_redraw()
+
+func pad_key(ev: InputEventKey) -> bool:
+	if pad.is_empty() or up != "unni":
+		return false
+	var u := ev.unicode
+	if u >= 48 and u <= 57:
+		_pad_digit(String.chr(u))
+	elif ev.keycode == KEY_BACKSPACE:
+		_pad_del()
+	elif ev.keycode == KEY_ESCAPE:
+		_pad_close()
+	else:
+		return false
+	return true
+
+func _draw_pad(ph: String, sy: float) -> void:
+	var th: Dictionary = TH[ph]
+	fill(Rect2(SX, sy + BAR, SW, 240 - sy - BAR), C(2, 3, 5))
+	hits.clear()   # 번호 칸이 떠 있는 동안 다른 곳은 누를 수 없다
+	var title := "잠금 번호" if pad["for"] == "lock" else "'자료' 앨범 · 잠금 번호"
+	tx(SX + SW / 2 - tw(title) / 2, sy + 18, title, C(26, 27, 28))
+	var n := String(pad["in"]).length()
+	for i in 4:
+		var cx := SX + SW / 2 - 27 + i * 18
+		if i < n:
+			rr(Rect2(cx, sy + 36, 8, 8), 4, C(30, 30, 30))
+		else:
+			frame(Rect2(cx, sy + 36, 8, 8), C(18, 19, 21))
+	if String(pad["msg"]) != "":
+		tx(SX + SW / 2 - tw(pad["msg"], 7) / 2, sy + 50, pad["msg"], RED, 7)
+	var keys := ["1", "2", "3", "4", "5", "6", "7", "8", "9", "취소", "0", "지움"]
+	for i in keys.size():
+		var bx := SX + 23 + (i % 3) * 50
+		var by := sy + 62 + int(i / 3) * 34
+		var r := Rect2(bx, by, 44, 28)
+		var k: String = keys[i]
+		var dig := k.length() == 1
+		rr(r, 14 if dig else 4, C(8, 10, 13) if dig else C(2, 3, 5))
+		tx(bx + 22 - tw(k, 11 if dig else 9) / 2, by + (7 if dig else 9), k, C(29, 30, 30) if dig else C(20, 21, 23), 11 if dig else 9)
+		if dig:
+			hit(r, _pad_digit.bind(k))
+		elif k == "취소":
+			hit(r, _pad_close)
+		else:
+			hit(r, _pad_del)
 
 func _goto_sms(ph: String, id: String) -> void:
 	if banner.get("chat", "") == "sms:" + id:
@@ -1659,9 +1762,9 @@ func _ask_logout() -> void:
 func _close_confirm() -> void:
 	confirm = ""
 
-func _logout_refused() -> void:
+func _logout_do() -> void:
 	confirm = ""
-	S.say("…아니. 지금 누르면 그 사람이 바로 안다. 누가 쓰는지부터 알아내야 해.")
+	S.logout_all()
 
 # ---------- 이동 ----------
 func open(ph: String, chat := "") -> void:
@@ -1725,7 +1828,9 @@ func back() -> void:
 	if laptop:
 		close_laptop()
 		return
-	if confirm != "":
+	if not pad.is_empty():
+		pad = {}
+	elif confirm != "":
 		confirm = ""
 	elif book:
 		book = false
@@ -2113,6 +2218,9 @@ func _draw_ending() -> void:
 		tx(14, y2, clip(String(d[0]).split(" (")[0], 196, 7), C(22, 22, 21), 7)
 		tx(306 - tw(res, 7), y2, res, PANEL_T if at >= 0 else C(16, 14, 13), 7)
 		y2 += 11
+	# 도움 받을 곳 (출시 전에 다시 확인)
+	var help := "도움이 필요하면 · 긴급 112 · 실종 182 · 공익신고 상담 1398"
+	tx(160 - tw(help, 7) / 2, 200, help, C(16, 17, 18), 7)
 	var r := Rect2(110, 214, 100, 18)
 	rr(r, 4, C(8, 10, 14))
 	tx(160 - tw("처음부터 다시") / 2, 217, "처음부터 다시", Color.WHITE)
@@ -2120,3 +2228,39 @@ func _draw_ending() -> void:
 
 func _restart() -> void:
 	get_tree().reload_current_scene()
+
+# ---------- 시작 화면 ----------
+func _draw_title() -> void:
+	fill(Rect2(0, 0, 320, 240), C(1, 1, 2))
+	# 어두운 방에서 휴대폰 하나만 빛난다
+	rr(Rect2(150, 26, 20, 34), 3, C(4, 5, 8))
+	rr(Rect2(152, 29, 16, 26), 1, C(7, 11, 18).lerp(C(10, 15, 24), 0.5 + 0.5 * sin(clock * 1.3)))
+	tx(160 - tw("1", 24) / 2, 30, "1", Color.WHITE, 24)
+	var sub := "언니가 나에게 메시지를 보냈다"
+	tx(160 - tw(sub) / 2, 68, sub, C(22, 23, 25))
+	var note := wrapt("이 이야기에는 실종과 감금(장면으로 보여 주지 않습니다), 직장 내 부정이 나옵니다.", 260)
+	draw_lines(note, 30, 88, C(17, 18, 19), TH["unni"])
+	var y := 124.0
+	for m in [["story", "이야기 모드", "초아의 생각이 길을 짚어 준다"], ["basic", "기본 모드", "스스로 알아챈다. 힌트가 적다"]]:
+		var on: bool = title_mode == m[0]
+		var r := Rect2(60, y, 200, 24)
+		rr(r, 3, C(7, 9, 13) if on else C(2, 3, 5))
+		if on:
+			frame(r, C(20, 22, 25))
+		tx(70, y + 3, m[1], Color.WHITE if on else C(18, 19, 21))
+		tx(70, y + 14, m[2], C(17, 18, 20) if on else C(12, 13, 14), 7)
+		hit(r, _title_pick.bind(m[0]))
+		y += 28
+	var b := Rect2(120, 190, 80, 20)
+	rr(b, 4, C(6, 20, 10))
+	tx(160 - tw("시작") / 2, 194, "시작", Color.WHITE)
+	hit(b, _title_start)
+	tx(160 - tw("금요일 새벽 1시, 언니의 원룸", 7) / 2, 222, "금요일 새벽 1시, 언니의 원룸", C(12, 13, 14), 7)
+
+func _title_pick(m: String) -> void:
+	title_mode = m
+
+func _title_start() -> void:
+	S.mode = title_mode
+	title = false
+	queue_redraw()

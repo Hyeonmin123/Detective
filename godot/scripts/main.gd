@@ -162,6 +162,8 @@ func _ready() -> void:
 	story.notified.connect(func(ph, chat, _w, _t): sfx.notify(ph, String(chat)))
 	_build_ui()
 	_parse_args()
+	# 시작 화면: 확인용으로 찍을 때는 건너뛴다 (--title로 볼 수 있다)
+	ui.title = _force_title or (_shot_path == "" and _ui_cmds == "" and _ff == "")
 	if _ff != "":
 		var target := Story.sec(_ff)
 		while story.t < target:
@@ -579,7 +581,8 @@ func _build_ui() -> void:
 func _process(delta: float) -> void:
 	var vp := get_viewport()
 	var size := vp.get_visible_rect().size
-	story.tick(delta * time_scale)
+	if not ui.title:
+		story.tick(delta * time_scale)
 	if sky_force < 0.0:
 		var s := sky_at(story.t)
 		if absf(s - sky) > 0.0004:
@@ -656,6 +659,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 			ui.back()
 			return
 	if ev is InputEventKey and ev.pressed and ui.laptop and ui.lap_key(ev):
+		return
+	if ev is InputEventKey and ev.pressed and ui.up != "" and ui.pad_key(ev):
 		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
@@ -760,7 +765,8 @@ var _go_to := ""
 var _show_hs := false
 var _fake_mouse := Vector2(-1, -1)   # 확인용: 이 자리에 마우스가 있는 것처럼
 var _ff := ""                        # 확인용: 이 시각까지 이야기를 빨리 돌린다
-var _ui_cmds := ""                   # 확인용: 휴대폰 조작 순서 (README 참고)
+var _ui_cmds := ""
+var _force_title := false                   # 확인용: 휴대폰 조작 순서 (README 참고)
 
 func _run_ui(cmds: String) -> void:
 	for c in cmds.split(";", false):
@@ -833,6 +839,11 @@ func _run_ui(cmds: String) -> void:
 					story.sms_pick(sp[0], int(os[int(sp[1])]))
 				else:
 					print("[ui] spick 없음 ", a, " 보이는 답 ", os)
+			"pad":
+				for ch in a:
+					ui._pad_digit(ch)
+			"padopen": ui._pad_open(a)
+			"logout": ui._logout_do()
 			"laptop": ui.open_laptop()
 			"pw":
 				ui.lap_in = a
@@ -868,6 +879,7 @@ func _parse_args() -> void:
 			"shot": _shot_path = kv[1]
 			"go": _go_to = kv[1]
 			"hs": _show_hs = true
+			"title": _force_title = true
 			"sfxdump": sfx.dump(kv[1])
 			"mouse":
 				var mp := kv[1].split(",")
