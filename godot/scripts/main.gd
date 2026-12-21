@@ -137,6 +137,9 @@ func _ready() -> void:
 	hotspots = HOTSPOTS.duplicate(true)
 	# 책상 위 클로즈업에서 언니 휴대폰을 집는다
 	hotspots["C9"] = [[_find(room, "DeskPhone").global_position + Vector3(0, 0.02, 0), 0.07, "!phone", "언니 휴대폰"]]
+	# 노트북: 책상 묶음 안에서 휴대폰 옆 (art/scene/props_room.js의 desk()와 같은 자리)
+	var desk_g: Node3D = _find(room, "DeskPhone").get_parent()
+	hotspots["C9"].append([desk_g.to_global(Vector3(0.02, 0.75, 0.34)), 0.13, "!laptop", "노트북"])
 	story = Story.new()
 	story.world = state
 	story.world_changed.connect(_on_world)
@@ -542,6 +545,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.button_index == MOUSE_BUTTON_RIGHT and ui.blocking():
 			ui.back()
 			return
+	if ev is InputEventKey and ev.pressed and ui.laptop and ui.lap_key(ev):
+		return
 	if ev is InputEventKey and ev.pressed and not ev.echo:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
 			ui.back()
@@ -606,6 +611,11 @@ func _act(k: String) -> void:
 			if state["light"] in ["on", "off"]:
 				set_state({"light": "off" if state["light"] == "on" else "on"})
 				story.hear("딸깍.")
+		"!laptop":
+			if story.flags.has("act3") or story.lap["open"]:
+				ui.open_laptop()
+			else:
+				story.say("언니 노트북. 지금은 언니 휴대폰이 먼저야.")
 		"!door":
 			if story.flags.has("det_waiting"):
 				ui.down()
@@ -697,6 +707,24 @@ func _run_ui(cmds: String) -> void:
 				story.deduce(dp[0], int(dp[1]), Array(dp[2].split(",", false)))
 			"clue": story.clue(a)
 			"smsth": ui._goto_sms(ui.up, a)
+			"spick":
+				# 문자 대화: 지금 보이는 답 가운데 n번째 (0부터)
+				var sp := a.split(":")
+				var os: Array = story.sms_opts(sp[0])
+				if int(sp[1]) < os.size():
+					story.sms_pick(sp[0], int(os[int(sp[1])]))
+				else:
+					print("[ui] spick 없음 ", a, " 보이는 답 ", os)
+			"laptop": ui.open_laptop()
+			"pw":
+				ui.lap_in = a
+				ui._lap_enter()
+			"lapfile": ui._lap_pick(a)
+			"lapsend": ui._lap_send_on()
+			"mail": ui._lap_mail(a)
+			"memo": ui._goto_memo(ui.up, int(a))
+			"flag": story.flags[a] = story.minute()
+			"bm": story._bm(int(a), "(확인용)")
 			"photo": story.photo_tap(int(a))
 			"world":
 				var wv := a.split("=")
