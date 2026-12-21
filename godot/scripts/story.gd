@@ -9,6 +9,7 @@ signal thought(text: String)
 signal flashed(text: String)
 signal notified(phone: String, chat: String, who: String, text: String)
 signal heard(text: String)                 # [소리] 자막
+signal sfx(text: String)                   # 소리만 (문 앞 대화의 '소리' 줄도)
 signal world_changed(changes: Dictionary)  # 방을 바꾼다 (main.gd가 받는다)
 
 const SLOTS := ["대답", "호칭", "말끝", "웃음", "하트", "맞춤법", "마침표"]
@@ -326,6 +327,7 @@ func set_world(w: Dictionary) -> void:
 func hear(text: String) -> void:
 	_log("[소리] " + text)
 	heard.emit(text)
+	sfx.emit(text)
 
 func _pc(at: String) -> void:
 	pc_at = at
@@ -854,6 +856,8 @@ func _talk_step() -> void:
 			say(st["think"])
 		elif st.has("say"):
 			_log("(%s) %s" % [st["say"], st["t"]])
+			if st["say"] == "소리":
+				sfx.emit(String(st["t"]))
 		elif st.has("me"):
 			_log("(초아) " + String(st["me"]))
 		var prev: Dictionary = talk.get("cur", {})

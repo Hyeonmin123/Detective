@@ -233,11 +233,8 @@
     { "at": "05:30", "do": "dg_visit" },
     { "at": "05:52", "do": "msg", "phone": "unni", "chat": "mom", "t": "초롱아 일어났니? 저녁에 전화해", "cond": { "noflag": "gave_phone" } },
     { "at": "06:00", "do": "det_clue", "id": "loclog" },
-    { "at": "06:20", "do": "light", "v": "blue" },
     { "at": "06:30", "do": "smsin", "th": "hn", "t": "나 지금 그쪽으로 가는 중임. 기사는 멈춰 뒀음. 초롱이 오면 그때.", "cond": { "flag": "hn_ally", "noflag": "gave_phone" } },
-    { "at": "06:35", "do": "light", "v": "dawn" },
     { "at": "06:40", "do": "smsin", "th": "mj", "t": "나 아직 앞에 있어. 같이 기다릴게.", "cond": { "flag": "mj_ally3", "noflag": "gave_phone" } },
-    { "at": "06:50", "do": "light", "v": "morning" },
     { "at": "06:52", "do": "sisters_call" }
   ]
 }

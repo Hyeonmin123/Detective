@@ -3,7 +3,8 @@
 extends Node3D
 
 # ---------- 상태 ----------
-# light: on | off | blue(05:30) | dawn(06:30) | morning(06:50)
+# light: on | off (방의 스위치). 창밖 하늘은 게임 시계를 따라 이어서 바뀐다(sky_at).
+# 확인용으로 light=blue|dawn|morning을 주면 불을 끄고 하늘을 그 단계에 고정한다.
 var state := {
 	"light": "on", "latch": "off", "door": "closed", "car": "none", "police": "off",
 	"intercom": "0", "closet": "closed", "phone": "desk", "drawer_side": "front", "at": "V2",
@@ -68,6 +69,18 @@ var cam: Camera3D
 var mats := {}               # 재질 이름 → [ShaderMaterial]
 var tex := {}
 var police_t := 0.0
+
+# 하늘: 0 밤 · 1 푸른빛 · 2 새벽 · 3 아침. 단계 사이는 섞는다
+const SKY := ["off", "blue", "dawn", "morning"]
+const STREET := ["night", "blue", "dawn", "morning"]
+var sky := 0.0
+var sky_force := -1.0          # 확인용: 하늘을 이 단계로 고정
+var sky_lights := []           # [Light3D, [[색, 세기] × 4]]
+var sky_hemi := []             # 단계별 [하늘, 땅]
+var room_hemi := [Vector3.ZERO, Vector3.ZERO]   # 불을 켰을 때 더하는 반구광
+var street_i := -1
+const SfxScript := preload("res://scripts/sound.gd")
+var sfx
 
 # 이동/둘러보기
 var base_pos := Vector3.ZERO
@@ -143,6 +156,10 @@ func _ready() -> void:
 	story = Story.new()
 	story.world = state
 	story.world_changed.connect(_on_world)
+	sfx = SfxScript.new()
+	add_child(sfx)
+	story.sfx.connect(sfx.play_text)
+	story.notified.connect(func(ph, chat, _w, _t): sfx.notify(ph, String(chat)))
 	_build_ui()
 	_parse_args()
 	if _ff != "":
@@ -192,43 +209,96 @@ func set_state(changes: Dictionary) -> void:
 	state.merge(changes, true)
 	apply_state()
 
+# 하늘 단계: 05:40부터 06:20까지 푸른빛, 06:35 새벽, 06:50 아침
+static func sky_at(tt: float) -> float:
+	var pts := [[Story.sec("05:40"), 0.0], [Story.sec("06:20"), 1.0], [Story.sec("06:35"), 2.0], [Story.sec("06:50"), 3.0]]
+	if tt <= pts[0][0]:
+		return 0.0
+	for i in range(1, pts.size()):
+		if tt <= pts[i][0]:
+			return lerpf(pts[i - 1][1], pts[i][1], (tt - pts[i - 1][0]) / (pts[i][0] - pts[i - 1][0]))
+	return 3.0
+
+func _hemi_of(hs: Array) -> Array:
+	var sk := Vector3.ZERO
+	var gr := Vector3.ZERO
+	for d in hs:
+		var c := Color.html(d["color"]).srgb_to_linear()
+		var g := Color.html(d["ground"]).srgb_to_linear()
+		sk += Vector3(c.r, c.g, c.b) * float(d["energy"])
+		gr += Vector3(g.r, g.g, g.b) * float(d["energy"])
+	return [sk, gr]
+
 func apply_state() -> void:
-	var light: String = state["light"]
-	var time: String = light if light in ["blue", "dawn", "morning"] else "night"
-	var lit := light == "on"
-	for t in streets:
-		streets[t].visible = t == time
-	var st: Node3D = streets[time]
-	_find(st, "CarJuwon").visible = state["car"] == "juwon"
-	_find(st, "CarPolice").visible = state["police"] == "on"
+	if state["light"] in ["blue", "dawn", "morning"]:
+		sky_force = float(SKY.find(state["light"]))
+		state["light"] = "off"
+	var lit: bool = state["light"] == "on"
+	sky = sky_force if sky_force >= 0.0 else sky_at(story.t)
 
 	# 빛 다시 만들기
 	if light_root:
 		light_root.queue_free()
 	light_root = Node3D.new()
 	add_child(light_root)
-	var hemi := []
-	for d in lights_data["states"][light]:
-		var tag: String = d["tag"]
-		if tag == "hall" and state["door"] != "crack":
-			continue
-		if d["type"] == "hemi":
-			hemi.append(d)
-			continue
-		light_root.add_child(_make_light(d, Vector3.ZERO))
-	for d in lights_data["street"][time]:
-		var tag: String = d["tag"]
-		if tag == "juwon" and state["car"] != "juwon":
-			continue
-		if tag.begins_with("police") and state["police"] != "on":
-			continue
-		var l := _make_light(d, Vector3.ZERO)
-		l.set_meta("tag", tag)
+	sky_lights.clear()
+	# 방의 불(천장, 스탠드)은 스위치를 따른다
+	if lit:
+		for d in lights_data["states"]["on"]:
+			if d["tag"] in ["ceil", "fill", "lamp"]:
+				light_root.add_child(_make_light(d, Vector3.ZERO))
+	var on_h := _hemi_of(lights_data["states"]["on"].filter(func(d): return d["type"] == "hemi"))
+	var off_h := _hemi_of(lights_data["states"]["off"].filter(func(d): return d["type"] == "hemi"))
+	room_hemi = [on_h[0] - off_h[0], on_h[1] - off_h[1]] if lit else [Vector3.ZERO, Vector3.ZERO]
+	# 하늘을 따라 바뀌는 빛: 단계마다 같은 자리의 빛을 짝지어 세기와 색을 섞는다
+	var groups := {}
+	var order := []
+	sky_hemi.clear()
+	for si in 4:
+		var lists := [["s", lights_data["states"][SKY[si]]], ["t", lights_data["street"][STREET[si]]]]
+		var seen := {}
+		for pair in lists:
+			for d in pair[1]:
+				if d["type"] == "hemi":
+					continue
+				var tag: String = d["tag"]
+				if tag == "hall" and state["door"] != "crack":
+					continue
+				if tag == "window_street" and lit:
+					continue   # 불 켠 방에서는 창밖 가로등 빛이 묻힌다
+				if tag == "juwon" and state["car"] != "juwon":
+					continue
+				if tag.begins_with("police") and state["police"] != "on":
+					continue
+				var base := "%s:%s:%s" % [pair[0], d["type"], tag]
+				var key := "%s:%d" % [base, int(seen.get(base, 0))]
+				seen[base] = int(seen.get(base, 0)) + 1
+				if not groups.has(key):
+					groups[key] = {"d": d, "st": [null, null, null, null]}
+					order.append(key)
+				groups[key]["st"][si] = [Color.html(d["color"]), float(d["energy"])]
+		sky_hemi.append(_hemi_of(lights_data["states"][SKY[si]].filter(func(d): return d["type"] == "hemi")))
+	for key in order:
+		var g: Dictionary = groups[key]
+		var st: Array = g["st"]
+		# 빠진 단계는 세기 0, 색은 가까운 단계의 것
+		for si in 4:
+			if st[si] == null:
+				for dd in [1, -1, 2, -2, 3, -3]:
+					var j: int = si + dd
+					if j >= 0 and j < 4 and st[j] != null:
+						st[si] = [st[j][0], 0.0]
+						break
+		var l := _make_light(g["d"], Vector3.ZERO)
+		if String(g["d"]["tag"]) != "":
+			l.set_meta("tag", g["d"]["tag"])
 		light_root.add_child(l)
+		sky_lights.append([l, st])
 	for d in lights_data["drawer"]:
 		if d["type"] != "hemi":
 			light_root.add_child(_make_light(d, DRAWER_OFS))
-	_set_hemi(hemi)
+	street_i = -1
+	_apply_sky()
 
 	# 빛나는 면
 	_glow("GLOW_CEIL", lit)
@@ -275,6 +345,39 @@ func _screen(name: String, on: bool, t: Texture2D) -> void:
 		m.set_shader_parameter("emission_color", Color.WHITE)
 		if t:
 			m.set_shader_parameter("emission_tex", t)
+
+# 하늘 단계를 빛에 옮긴다 (매 프레임 조금씩)
+func _apply_sky() -> void:
+	var i0 := clampi(int(floor(sky)), 0, 2)
+	var k := clampf(sky - i0, 0.0, 1.0)
+	for e in sky_lights:
+		var l: Light3D = e[0]
+		var a: Array = e[1][i0]
+		var b: Array = e[1][i0 + 1]
+		var en := lerpf(a[1], b[1], k)
+		l.light_color = (a[0] as Color).lerp(b[0], k)
+		l.light_energy = _e(en)
+		if en <= 0.001:
+			l.visible = false
+		elif not String(l.get_meta("tag", "")).begins_with("police"):
+			l.visible = true
+	var ha: Array = sky_hemi[i0]
+	var hb: Array = sky_hemi[i0 + 1]
+	if view != "C6":
+		RenderingServer.global_shader_parameter_set("hemi_sky", (ha[0] as Vector3).lerp(hb[0], k) + room_hemi[0])
+		RenderingServer.global_shader_parameter_set("hemi_ground", (ha[1] as Vector3).lerp(hb[1], k) + room_hemi[1])
+	# 창밖 거리 모형은 가까운 단계의 것을 보인다
+	var si := clampi(int(round(sky)), 0, 3)
+	if si != street_i:
+		street_i = si
+		var time: String = STREET[si]
+		for t in streets:
+			streets[t].visible = t == time
+		var st: Node3D = streets[time]
+		_find(st, "CarJuwon").visible = state["car"] == "juwon"
+		_find(st, "CarPolice").visible = state["police"] == "on"
+	if phone_light:
+		phone_light.light_energy = _e(lerpf(0.75, 0.45, clampf(sky, 0.0, 1.0)))
 
 func _set_hemi(hs: Array) -> void:
 	var sky := Vector3.ZERO
@@ -328,7 +431,7 @@ func _update_phone_light() -> void:
 	var light: String = state["light"]
 	var on := light != "on" and not view.begins_with("C") and view != "V5" and view != "V7G"
 	phone_light.visible = on
-	phone_light.light_energy = _e(0.45 if light in ["blue", "dawn", "morning"] else 0.75)
+	phone_light.light_energy = _e(lerpf(0.75, 0.45, clampf(sky, 0.0, 1.0)))
 
 # ---------- 이동 ----------
 func _view_xform(k: String) -> Array:
@@ -401,7 +504,7 @@ func _after_move() -> void:
 	if view == "C6":
 		_set_hemi(lights_data["drawer"].filter(func(d): return d["type"] == "hemi"))
 	else:
-		_set_hemi(lights_data["states"][state["light"]].filter(func(d): return d["type"] == "hemi"))
+		_apply_sky()
 
 func _apply_cam() -> void:
 	var yaw := -look.x * deg_to_rad(LOOK_YAW) * (0.3 if view.begins_with("C") else 1.0)
@@ -477,6 +580,13 @@ func _process(delta: float) -> void:
 	var vp := get_viewport()
 	var size := vp.get_visible_rect().size
 	story.tick(delta * time_scale)
+	if sky_force < 0.0:
+		var s := sky_at(story.t)
+		if absf(s - sky) > 0.0004:
+			sky = s
+			_apply_sky()
+	sfx.sky = sky
+	sfx.car_idle = state["car"] == "juwon"
 	back_label.visible = not ui.blocking()
 	if ui.blocking():
 		label.visible = false
@@ -578,7 +688,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		match ev.keycode:
 			KEY_ESCAPE: go(BACK[view])
 			KEY_1: set_state({"light": "on"})
-			KEY_2: set_state({"light": "off"})
+			KEY_2:
+				sky_force = -1.0
+				set_state({"light": "off"})
 			KEY_3: set_state({"light": "blue"})
 			KEY_4: set_state({"light": "dawn"})
 			KEY_5: set_state({"light": "morning"})
@@ -756,6 +868,7 @@ func _parse_args() -> void:
 			"shot": _shot_path = kv[1]
 			"go": _go_to = kv[1]
 			"hs": _show_hs = true
+			"sfxdump": sfx.dump(kv[1])
 			"mouse":
 				var mp := kv[1].split(",")
 				_fake_mouse = Vector2(float(mp[0]), float(mp[1]))
