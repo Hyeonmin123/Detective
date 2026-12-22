@@ -43,6 +43,9 @@ const HOTSPOTS := {
 		[Vector3(2.69, 0.6, 0.5), 0.12, "C6", "서랍"],
 		[Vector3(2.3, 1.6, 0.02), 0.3, "V5", "창"],
 	],
+	"C6": [
+		[Vector3(0, 0, 0), 0.07, "!flip", "사진 뒤집기"],
+	],
 	"V6": [
 		[Vector3(0.02, 1.7, 5.61), 0.06, "C8", "포스트잇"],
 	],
@@ -172,6 +175,13 @@ func _ready() -> void:
 	_jump(view)
 	if _shot_path != "":
 		_take_shot()
+	# 클릭 점검: '처음부터 다시'로 장면이 새로 떠도 이어지게 바깥에 둔다
+	if _play != "" and not get_tree().root.has_node("Playtest"):
+		var pt: Node = load("res://scripts/playtest.gd").new()
+		pt.name = "Playtest"
+		pt.path = _play
+		pt.out_dir = _play_out
+		get_tree().root.add_child.call_deferred(pt)
 
 # ---------- 불러오기 ----------
 func _load_glb(path: String) -> Node3D:
@@ -639,9 +649,12 @@ func _update_hover(m: Vector2) -> void:
 		if dd < r and dd < best:
 			best = dd
 			hover = i
-	if hover >= 0:
-		label.text = _hs_label(hs[hover])
-		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(250, 222))
+	var hn: String = ui.hud_name(m)
+	if hn != "":
+		hover = -1
+	if hover >= 0 or hn != "":
+		label.text = hn if hn != "" else _hs_label(hs[hover])
+		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(316 - label.get_minimum_size().x, 222))
 		label.visible = true
 	else:
 		label.visible = false
@@ -666,7 +679,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
 			ui.back()
 			return
-		if ev.keycode == KEY_TAB and not ui.talking():
+		if ui.title or ui.talking() or ui.laptop or not story.ending.is_empty():
+			return   # 시작 화면, 문 앞 대화, 노트북, 엔딩에서는 휴대폰·수첩·시간 키가 듣지 않는다
+		if ev.keycode == KEY_TAB:
 			if ui.up != "":
 				ui.down()
 			else:
@@ -688,10 +703,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 				go(BACK[view])
 		elif ev.button_index == MOUSE_BUTTON_RIGHT:
 			go(BACK[view])
-	elif ev is InputEventKey and ev.pressed and not ev.echo:
-		# 개발용 단축키: 1~5 빛, D 문틈, G 걸쇠, C 차, I 인터폰, O 옷장, F 서랍 사진 뒤집기
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
+		go(BACK[view])
+	elif ev is InputEventKey and ev.pressed and not ev.echo and OS.is_debug_build():
+		# 내보낸 게임에서는 꺼진다. 개발용 단축키: 1~5 빛, D 문틈, G 걸쇠, C 차, I 인터폰, O 옷장, F 서랍 사진 뒤집기
 		match ev.keycode:
-			KEY_ESCAPE: go(BACK[view])
 			KEY_1: set_state({"light": "on"})
 			KEY_2:
 				sky_force = -1.0
@@ -728,6 +744,11 @@ func _act(k: String) -> void:
 			if state["light"] in ["on", "off"]:
 				set_state({"light": "off" if state["light"] == "on" else "on"})
 				story.hear("딸깍.")
+		"!flip":
+			var back: bool = state["drawer_side"] == "front"
+			set_state({"drawer_side": "back" if back else "front"})
+			if back:
+				story.spot("C6B")   # 뒷면의 날짜: 노트북 비밀번호의 반쪽
 		"!laptop":
 			if story.flags.has("act3") or story.lap["open"]:
 				ui.open_laptop()
@@ -765,8 +786,10 @@ var _go_to := ""
 var _show_hs := false
 var _fake_mouse := Vector2(-1, -1)   # 확인용: 이 자리에 마우스가 있는 것처럼
 var _ff := ""                        # 확인용: 이 시각까지 이야기를 빨리 돌린다
-var _ui_cmds := ""
-var _force_title := false                   # 확인용: 휴대폰 조작 순서 (README 참고)
+var _ui_cmds := ""                   # 확인용: 휴대폰 조작 순서 (README 참고)
+var _force_title := false            # 확인용: 찍을 때도 시작 화면을 보인다
+var _play := ""                      # 클릭 점검 대본 (playtest.gd)
+var _play_out := ""
 
 func _run_ui(cmds: String) -> void:
 	for c in cmds.split(";", false):
@@ -887,6 +910,8 @@ func _parse_args() -> void:
 			"t": _ff = kv[1]
 			"mode": story.mode = kv[1]
 			"ui": _ui_cmds = kv[1]
+			"play": _play = kv[1]
+			"playout": _play_out = kv[1]
 			"look":
 				var p := kv[1].split(",")
 				look = Vector2(float(p[0]), float(p[1]))

@@ -1,0 +1,435 @@
+# 클릭 점검: 사람처럼 마우스와 키보드만으로 놀아 보는 자동 플레이어 (개발용).
+#   godot -- --play=play/자매.txt --playout=/어딘가
+# 이야기나 화면의 함수를 직접 부르지 않는다. 화면에 보이는 글자를 찾아 그 자리를 누르고, 방에서는
+# 클릭 자리로 마우스를 옮겨 이름이 뜨는지 보고 누른다. 상태는 읽기만 한다(맞게 됐는지 확인할 때).
+#
+# 대본 한 줄에 하나. '#'으로 시작하면 설명.
+#   tap 글자        글자가 보이는 자리를 누른다 (안 보이면 휠을 굴려 찾는다). tap? 는 없어도 넘어간다
+#   see 글자        글자가 보이는지만 확인한다 (nosee: 안 보여야 한다)
+#   spot 이름       방의 클릭 자리로 마우스를 옮겨 누른다
+#   hud 초아 폰      방에 있을 때 오른쪽 아래 그림을 누른다 (언니 폰, 초아 폰, 수첩)
+#   turn            화면 아래를 눌러 돌아선다        back  오른쪽 클릭
+#   type 글자       키보드로 친다      enter / esc
+#   say             문 앞 대화를 고를 것이 나올 때까지 눌러 넘긴다
+#   until 05:30     T 키로 빨리 돌려 그 시각까지      pass 3  게임 시간 3분
+#   await 글자      글자가 보일 때까지 기다린다 (게임 시간 40분까지)
+#   ending          엔딩을 끝 쪽(처음부터 다시)까지 눌러 넘긴다
+#   have clue|got|flag|noflag|view 이름    상태 확인
+#   shot 이름       화면을 찍는다
+extends Node
+
+var out_dir := ""
+var path := ""
+var fails: Array = []
+var warns := {}
+var n_tap := 0
+var n_wheel := 0
+var line_no := 0
+var t0 := 0
+
+func _ready() -> void:
+	t0 = Time.get_ticks_msec()
+	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	_run()
+
+var _keep3d := false
+var _skip3d := false
+
+# 방이 가려져 있거나 시간을 돌리는 동안은 방을 그리지 않아 빨리 돈다 (찍을 때만 켠다)
+func _process(_d: float) -> void:
+	if m() and ui():
+		ui().rec_on = true   # '처음부터 다시' 뒤에도
+		get_viewport().disable_3d = not _keep3d and (_skip3d or ui().blocking())
+
+func secs(t: float) -> int:
+	return Time.get_ticks_msec() + int(t * 1000)
+
+func m() -> Node:
+	return get_tree().current_scene
+
+func ui() -> PhoneUI:
+	return m().ui
+
+func S() -> Story:
+	return m().story
+
+func frames(n := 1) -> void:
+	for i in n:
+		await get_tree().process_frame
+	while m() == null or ui() == null:   # 장면을 새로 여는 중
+		await get_tree().process_frame
+
+func say(s: String) -> void:
+	print("[play] %d초 %s %s" % [(Time.get_ticks_msec() - t0) / 1000, S().now(), s])
+
+func fail(s: String) -> void:
+	fails.append("%d줄 %s · %s" % [line_no, S().now(), s])
+	print("[play] !! 실패 %s" % fails[-1])
+	await shot("fail_%d" % line_no)
+	print("[play]    보이는 글: ", ", ".join(visible_labels().map(func(l): return l[1])).substr(0, 700))
+	if fails.size() >= 6:
+		print("[play] 실패가 많아 멈춘다")
+		get_tree().quit(1)
+		await get_tree().create_timer(60).timeout
+
+func shot(name: String) -> void:
+	if out_dir == "":
+		return
+	_keep3d = true
+	await frames(3)
+	await RenderingServer.frame_post_draw
+	_keep3d = false
+	get_viewport().get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
+
+# ---------- 보기 ----------
+# 그린 순서대로 적힌 글자와 상자. 뒤에 그린 상자가 가운데를 덮은 글자는 안 보인다.
+func visible_labels() -> Array:
+	var rec: Array = ui().rec
+	var out: Array = []
+	for i in rec.size():
+		if rec[i][1] == "":
+			continue
+		var r: Rect2 = rec[i][0]
+		var c := r.get_center()
+		if not Rect2(0, 0, 320, 240).has_point(c) and not (r.end.y > 2 and r.position.y < 0):
+			continue
+		var hid := false
+		for j in range(i + 1, rec.size()):
+			if rec[j][1] == "" and (rec[j][0] as Rect2).has_point(c):
+				hid = true
+				break
+		if not hid:
+			out.append([r, rec[i][1]])
+	return out
+
+# 꼭 같은 글자 → 그 글자로 시작 → 그 글자가 든 것. 같은 급이면 눌리는 것, 그다음 맨 나중에 그린 것
+func find(s: String, exact := false) -> Array:
+	var best: Array = []
+	var score := -1
+	for l in visible_labels():
+		var t: String = l[1]
+		var sc := -1
+		if t.strip_edges() == s:
+			sc = 6
+		elif not exact and t.begins_with(s):
+			sc = 4
+		elif not exact and t.contains(s):
+			sc = 2
+		if sc < 0:
+			continue
+		if ui().over_button((l[0] as Rect2).get_center()):
+			sc += 1
+		if sc >= score:
+			score = sc
+			best = l
+	return best
+
+# 글이 겹치거나 화면 밖으로 나가는지 살핀다
+func check_layout() -> void:
+	var u := ui()
+	if u.rise > 0.0 and u.rise < 1.0:
+		return
+	var ls := visible_labels()
+	for i in ls.size():
+		var a: Rect2 = ls[i][0]
+		var s: String = ls[i][1]
+		if s.strip_edges() == "":
+			continue
+		if a.position.x < 0 or a.end.x > 320.5:
+			warn("화면 밖으로 나간 글: '%s' x=%d~%d" % [s, a.position.x, a.end.x])
+		elif a.position.y < -1 and u.up == "" and not u.book:
+			warn("위로 잘린 글: '%s'" % s)
+		elif u.book and a.end.x > 309:
+			warn("수첩 밖으로 나간 글: '%s'" % s)
+		elif u.rise == 1.0 and u.up != "" and not u.book and not u.talking() and S().ending.is_empty() and a.position.x < 200 and a.end.x > PhoneUI.SX + PhoneUI.SW + 0.5:
+			warn("휴대폰 밖으로 나간 글: '%s' ~%d" % [s, a.end.x])
+		for j in range(i + 1, ls.size()):
+			if ls[j][1] == s or String(ls[j][1]).strip_edges() == "":
+				continue
+			var x := a.grow(-1.5).intersection((ls[j][0] as Rect2).grow(-1.5))
+			if x.size.x > 1.5 and x.size.y > 1.5:
+				warn("겹친 글: '%s' × '%s'" % [s, ls[j][1]])
+
+func warn(s: String) -> void:
+	# 시각만 다른 같은 겹침은 한 번만
+	var k := RegEx.create_from_string("[0-9]+").sub(s, "0", true)
+	if warns.has(k):
+		return
+	warns[k] = s
+	print("[play] ?? %d줄 %s · %s" % [line_no, S().now(), s])
+	await shot("warn_%d" % warns.size())
+
+# ---------- 손 ----------
+func move(p: Vector2) -> void:
+	get_viewport().warp_mouse(p)
+	await frames(2)
+
+func button(b: int) -> void:
+	var p := get_viewport().get_final_transform() * get_viewport().get_mouse_position()
+	for down in [true, false]:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = b
+		ev.pressed = down
+		ev.position = p
+		ev.global_position = p
+		Input.parse_input_event(ev)
+		await frames(1)
+	await frames(1)
+
+func click(p: Vector2) -> void:
+	await move(p)
+	await button(MOUSE_BUTTON_LEFT)
+	await RenderingServer.frame_post_draw
+	check_layout()
+
+func wheel(d: int) -> void:
+	n_wheel += 1
+	await button(MOUSE_BUTTON_WHEEL_DOWN if d > 0 else MOUSE_BUTTON_WHEEL_UP)
+	await RenderingServer.frame_post_draw
+
+func key(code: int, uni := 0) -> void:
+	for down in [true, false]:
+		var ev := InputEventKey.new()
+		ev.keycode = code
+		ev.unicode = uni if down else 0
+		ev.pressed = down
+		Input.parse_input_event(ev)
+		await frames(1)
+	await frames(1)
+
+func _wheel_at() -> Vector2:
+	if ui()._regions.has("cmp"):
+		return (ui()._regions["cmp"] as Rect2).get_center()
+	if ui()._regions.has("content") and not ui().book:
+		return (ui()._regions["content"] as Rect2).get_center()
+	return Vector2(160, 130)
+
+func _sig() -> String:
+	return str(visible_labels().map(func(l): return [l[0].position, l[1]]))
+
+func seek(s: String, exact := false, need_hit := true) -> Array:
+	await RenderingServer.frame_post_draw
+	var l := find(s, exact)
+	if l.size() and (not need_hit or ui().over_button(l[0].get_center()) or not ui()._regions.size()):
+		return l
+	if ui()._regions.is_empty():
+		var lim := secs(0.8)   # 깜빡이는 글자는 켜질 때까지
+		while l.is_empty() and Time.get_ticks_msec() < lim:
+			await RenderingServer.frame_post_draw
+			l = find(s, exact)
+		return l
+	# 휠: 한쪽 끝까지, 그다음 반대쪽 끝까지
+	await move(_wheel_at())
+	for d in [1, -1]:
+		for i in 90:
+			var before := _sig()
+			await wheel(d)
+			var l2 := find(s, exact)
+			if l2.size() and (not need_hit or ui().over_button(l2[0].get_center())):
+				return l2
+			if _sig() == before:
+				break
+	return find(s, exact)
+
+func tap(s: String, opt := false) -> bool:
+	var exact := s.begins_with("=")
+	if exact:
+		s = s.substr(1)
+	var l := await seek(s, exact)
+	if l.is_empty():
+		if not opt:
+			await fail("'%s'가 화면에 없다" % s)
+		return false
+	var p: Vector2 = (l[0] as Rect2).get_center()
+	if not ui().over_button(p):
+		await fail("'%s'는 보이지만 눌리지 않는다" % s)
+		return false
+	n_tap += 1
+	say("누름 '%s'" % l[1])
+	await click(p)
+	return true
+
+func spot(name: String) -> void:
+	# 휴대폰을 막 내린 뒤나 걷는 중이면 멈출 때까지 기다린다
+	var lim := secs(3)
+	while Time.get_ticks_msec() < lim and (m().moving or ui().rise > 0.0):
+		await frames(1)
+	if ui().blocking():
+		await fail("'%s': 방이 가려져 있다" % name)
+		return
+	var idx := -1
+	var hs: Array = m().hotspots.get(m().view, [])
+	for i in hs.size():
+		if m()._hs_label(hs[i]) == name or hs[i][3] == name:
+			idx = i
+	if idx < 0:
+		await fail("%s에 '%s' 자리가 없다" % [m().view, name])
+		return
+	# 마우스를 옮기면 시선도 따라가므로, 이름이 뜰 때까지 따라간다
+	var hit_ok := false
+	lim = secs(3)
+	var on := 0
+	while Time.get_ticks_msec() < lim:
+		var p: Vector3 = hs[idx][0]
+		if m().view == "C6":
+			p += m().DRAWER_OFS
+		var sp: Vector2 = m().cam.unproject_position(p)
+		await move(sp.clamp(Vector2(1, 1), Vector2(318, 238)))
+		on = on + 1 if m().hover == idx else 0
+		if on > 5:
+			hit_ok = true
+			break
+	if not hit_ok:
+		var h: int = m().hover
+		await fail("%s의 '%s' 위에 마우스를 올려도 이름이 뜨지 않는다 (대신 '%s')" % [m().view, name, hs[h][3] if h >= 0 else "없음"])
+		return
+	if ui().over_button(get_viewport().get_mouse_position()):
+		await fail("%s의 '%s' 자리를 화면 버튼이 가린다" % [m().view, name])
+		return
+	n_tap += 1
+	say("방 '%s'" % name)
+	await button(MOUSE_BUTTON_LEFT)
+	await _still()
+
+func _still() -> void:
+	var lim := secs(3)
+	await frames(1)
+	while Time.get_ticks_msec() < lim and m().moving:
+		await frames(1)
+	await RenderingServer.frame_post_draw
+	check_layout()
+
+func speed(v: float) -> void:
+	for i in 3:
+		if m().time_scale == v:
+			return
+		await key(KEY_T)
+
+func until(target: float) -> void:
+	await speed(120.0)
+	_skip3d = true
+	Engine.time_scale = 4.0
+	var last := -1.0
+	var stuck := 0
+	while S().t < target and S().ending.is_empty():
+		if target - S().t < 90.0:
+			await speed(30.0)
+		await frames(1)
+		stuck = stuck + 1 if S().t == last else 0
+		last = S().t
+		if stuck > 2000:
+			await fail("시간이 흐르지 않는다")
+			break
+		if Engine.get_process_frames() % 60 == 0:
+			await RenderingServer.frame_post_draw
+			check_layout()
+	_skip3d = false
+	Engine.time_scale = 1.0
+	await speed(6.0)
+
+func _run() -> void:
+	await frames(5)
+	ui().rec_on = true
+	await frames(3)
+	var lines := FileAccess.get_file_as_string(path).split("\n")
+	for i in lines.size():
+		line_no = i + 1
+		var ln := lines[i].strip_edges()
+		if ln == "" or ln.begins_with("#"):
+			continue
+		var sp := ln.split(" ", true, 1)
+		var a: String = sp[1].strip_edges() if sp.size() > 1 else ""
+		await step(sp[0], a)
+	print("[play] ===== 끝 %s · %s · 누름 %d · 휠 %d · 실패 %d · 살필 것 %d · %d초" % [path.get_file(), S().now(), n_tap, n_wheel, fails.size(), warns.size(), (Time.get_ticks_msec() - t0) / 1000])
+	for f in fails:
+		print("[play] 실패 ", f)
+	for k in warns:
+		print("[play] 살필 것 ", warns[k])
+	get_tree().quit(1 if fails.size() else 0)
+
+func step(c: String, a: String) -> void:
+	match c:
+		"tap": await tap(a)
+		"tap?": await tap(a, true)
+		"see":
+			if (await seek(a, false, false)).is_empty():
+				await fail("'%s'가 보이지 않는다" % a)
+		"nosee":
+			await RenderingServer.frame_post_draw
+			if not find(a).is_empty():
+				await fail("'%s'가 아직 보인다" % a)
+		"spot": await spot(a)
+		"hud":
+			var lim := secs(3)
+			while Time.get_ticks_msec() < lim and (m().moving or ui().rise > 0.0):
+				await frames(1)
+			var items := ["언니 폰", "초아 폰", "수첩"] if ui().have_unni else ["초아 폰", "수첩"]
+			if ui().blocking() or not a in items:
+				await fail("'%s' 그림이 없다" % a)
+				return
+			n_tap += 1
+			say("그림 '%s'" % a)
+			await move(Vector2(316 - (items.size() - items.find(a)) * 19 + 8, 224))
+			await frames(3)
+			if not m().label.visible or m().label.text != a:
+				await fail("'%s' 그림 위에 이름이 뜨지 않는다" % a)
+			await click(Vector2(316 - (items.size() - items.find(a)) * 19 + 8, 224))
+			lim = secs(3)
+			while Time.get_ticks_msec() < lim and ui().up != "" and ui().rise < 1.0:
+				await frames(1)
+		"turn":
+			await move(Vector2(160, 234))
+			await button(MOUSE_BUTTON_LEFT)
+			await _still()
+		"back":
+			await button(MOUSE_BUTTON_RIGHT)
+			await _still()
+		"type":
+			for ch in a:
+				await key(ch.to_upper().unicode_at(0), ch.unicode_at(0))
+		"enter": await key(KEY_ENTER)
+		"esc": await key(KEY_ESCAPE)
+		"key": await key(OS.find_keycode_from_string(a))
+		"say":
+			for i in 80:
+				var cur: Dictionary = S().talk.get("cur", {})
+				if not (cur.has("say") or cur.has("me") or cur.has("think")):
+					break
+				await click(Vector2(160, 120))
+		"until": await until(Story.sec(a))
+		"pass": await until(S().t + float(a) * 60.0)
+		"await":
+			var lim2 := S().t + 2400.0
+			await speed(120.0)
+			while find(a).is_empty() and (S().t < lim2 or ui().title) and S().ending.is_empty():
+				await RenderingServer.frame_post_draw
+			await speed(6.0)
+			if find(a).is_empty():
+				await fail("기다려도 '%s'가 나오지 않는다" % a)
+		"ending":
+			if S().ending.is_empty():
+				await fail("엔딩이 아니다")
+				return
+			if a != "" and String(S().ending["title"]) != a:
+				await fail("엔딩이 '%s'이다 (기대 '%s')" % [S().ending["title"], a])
+			for i in 80:
+				await RenderingServer.frame_post_draw
+				check_layout()
+				if find("처음부터 다시").size():
+					break
+				var l := find("받는다", true)
+				await click(l[0].get_center() if l.size() else Vector2(160, 120))
+			say("엔딩 '%s'" % S().ending["title"])
+		"have":
+			var kv := a.split(" ")
+			var ok := false
+			match kv[0]:
+				"clue": ok = S().clues.has(kv[1])
+				"got": ok = S().got.has(kv[1])
+				"flag": ok = S().flags.has(kv[1])
+				"noflag": ok = not S().flags.has(kv[1])
+				"view": ok = m().view == kv[1]
+			if not ok:
+				await fail("확인: %s" % a)
+		"shot": await shot(a)
+		_: await fail("모르는 명령 " + c)

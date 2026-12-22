@@ -1,0 +1,60 @@
+# 잠긴 계정: 설정에서 다른 기기를 모두 로그아웃시킨다
+tap 기본 모드
+tap 시작
+spot 책상
+spot 책상 위
+spot 언니 휴대폰
+tap 눌러서 잠금 해제
+type 1103
+tap 설정
+tap 다른 기기 모두
+shot 01_confirm
+tap 취소
+tap 다른 기기 모두
+tap 로그아웃
+have flag logout_self
+pass 2
+have flag locked
+shot 02_locked
+back
+tap 말풍선
+shot 03_locked
+back
+tap 문자
+tap 막내
+back
+back
+tap 메모
+back
+tap 내리기
+# 잠긴 뒤에도 신고는 할 수 있다
+until 01:55
+hud 초아 폰
+tap 112 신고하기
+tap =전화
+shot 04_report
+tap 신고하기
+back
+tap 내리기
+back
+until 02:30
+turn
+turn
+spot 문
+say
+tap 네. (걸쇠를
+say
+shot 05_show
+tap 그만 보여 준다
+say
+tap 언니인 척을 어떻게
+say
+tap 모르겠다
+say
+have flag det_done
+turn
+until 05:35
+have noflag dg_door
+until 07:00
+ending 잠긴 계정
+shot 06_stats

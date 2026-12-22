@@ -85,9 +85,11 @@ var nav := {
 	"choa": {"view": "chats", "chat": "", "scroll": 0.0, "max": 0.0, "cmp": {}},
 }
 var confirm := ""
-var pad := {}
+var pad := {}                 # 번호 칸: {"for": "lock"|"album", "in": "", "msg": ""}
 var title := false            # 시작 화면
-var title_mode := "story"                 # 번호 칸: {"for": "lock"|"album", "in": "", "msg": ""}
+var title_mode := "story"
+var rec_on := false           # 클릭 점검(playtest.gd): 그린 글자와 상자를 순서대로 적는다
+var rec: Array = []           # [Rect2, 글자] (상자는 글자가 "")
 var toast := {}               # {t, until}
 var banner := {}              # {phone, chat, who, text, until}
 var thought_until := 0.0
@@ -97,6 +99,7 @@ var _last_up := "choa"
 var sound := {}               # [소리] 자막 {t, until}
 var rep := {"how": "", "facts": [], "quiet": false}   # 112 신고 화면에서 고르는 중인 것
 var ded_sel := {}             # 추리: id → {a, c}
+var ded_at := ""              # 추리: 펼친 물음 (한 번에 하나만 펼친다)
 var laptop := false           # 언니 노트북 화면을 보는 중
 var lap_in := ""              # 노트북 비밀번호 입력
 var lap_sel := ""             # 노트북에서 고른 파일
@@ -135,10 +138,14 @@ func _process(delta: float) -> void:
 
 # ---------- 그리기 도구 ----------
 func fill(r: Rect2, c: Color) -> void:
+	if rec_on and c.a > 0.5:
+		rec.append([r, ""])
 	draw_rect(Rect2(r.position.round(), r.size.round()), c)
 
 # 픽셀 둥근 사각형
 func rr(r: Rect2, rad: int, c: Color) -> void:
+	if rec_on:
+		rec.append([r, ""])
 	var x := roundf(r.position.x)
 	var y := roundf(r.position.y)
 	var w := roundf(r.size.x)
@@ -172,6 +179,8 @@ func _size(k: int) -> int:
 func tx(x: float, y: float, s: String, c: Color, k := 9) -> void:
 	var f := _font(k)
 	var sz := _size(k)
+	if rec_on:
+		rec.append([Rect2(x, y, tw(s, k), sz), s])
 	draw_string(f, Vector2(roundf(x), roundf(y) + f.get_ascent(sz)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
 
 func tw(s: String, k := 9) -> float:
@@ -311,6 +320,7 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 # ---------- 전체 ----------
 func _draw() -> void:
 	hits.clear()
+	rec.clear()
 	_regions.clear()
 	if title:
 		_draw_title()
@@ -345,7 +355,7 @@ func note(x: float, y: float, w: float, text: String, c: Color, pad := 5.0) -> f
 
 # ---------- 방에 있을 때의 화면 ----------
 func _draw_hud() -> void:
-	tx_out(6, 5, S.now(), C(30, 30, 29), 11)
+	tx_out(6, 5, Story.hm(S.talk_now()), C(30, 30, 29), 11)   # 문 앞에서 시간을 끌면 시계도 간다
 	# 오른쪽 아래: 휴대폰들과 수첩
 	var items: Array = []
 	if have_unni:
@@ -410,16 +420,20 @@ func _draw_toast() -> void:
 		note(SIDE, 6, SIDE_W, s, YELLOW, 4)
 	else:
 		var w := minf(tw(s) + 12, 300)
-		var y := 36.0 if not book else 222.0
+		var y := 36.0 if not book else 219.0
 		if not book and _sound_on():
-			y = 58.0
+			y = 36.0 + wrapt(String(sound["t"]), 250).size() * LH + 9   # 소리 자막(한 줄이나 두 줄) 아래
 		if laptop:
 			y = 200.0   # 노트북 화면 아래 테두리 위 (화면 글자를 가리지 않게)
 		if talking():
-			y = 224.0   # 문 앞 대화: 선택지 아래
-
-		rr(Rect2(160 - w / 2, y, w, 15), 2, PANEL)
-		tx(166 - w / 2, y + 3, clip(s, 288), YELLOW)
+			y = maxf(2.0, talk_top - 20)   # 문 앞 대화 상자 바로 위 (선택지를 가리지 않게)
+		var cx := 160.0
+		if talking() and y < 34 and not banner.is_empty() and clock < banner["until"]:
+			# 위에 다른 휴대폰 알림이 떠 있으면 말하는 사람 이름 줄의 오른쪽에
+			y = talk_top + 3
+			cx = 308 - w / 2
+		rr(Rect2(cx - w / 2, y, w, 15), 2, PANEL)
+		tx(cx + 6 - w / 2, y + 3, clip(s, 288), YELLOW)
 
 # 휴대폰을 들고 있을 때 오른쪽: 지금 떠오른 생각 하나, 다른 휴대폰 알림, 버튼
 func _draw_side() -> void:
@@ -451,7 +465,7 @@ func _draw_side() -> void:
 		var by := clampf(thought_bottom + 4, 170.0, 174.0)
 		var r := Rect2(SIDE, by, SIDE_W, 30)
 		rr(r, 3, TH[other]["body"])
-		tx(SIDE + 5, by + 4, ("초아 폰 · " if other == "choa" else "언니 폰 · ") + banner["who"], TH[other]["edge"], 7)
+		tx(SIDE + 5, by + 4, clip(("초아 폰 · " if other == "choa" else "언니 폰 · ") + String(banner["who"]), SIDE_W - 10, 7), TH[other]["edge"], 7)
 		tx(SIDE + 5, by + 15, clip(banner["text"], SIDE_W - 10), Color.WHITE)
 		var bc: String = banner["chat"]
 		hit(r, open.bind(other, bc))
@@ -1244,7 +1258,7 @@ func _v_photos(ph: String, sy: float) -> void:
 				fill(Rect2(bx, y + 18, 10, 9), c.lerp(Color(0.95, 0.82, 0.7), 0.45))
 				fill(Rect2(bx - 3, y + 27, 16, 27), c.lerp(Color.BLACK, 0.35))
 		tx(x + 1, y + 57, clip(p["cap"], 86, 7), th["dim"], 7)
-		hit(r, _photo.bind(i), region)
+		hit(Rect2(x, y, 87, 68), _photo.bind(i), region)   # 사진 아래 이름을 눌러도 열린다
 	_header(ph, sy, "사진", "home")
 
 func _v_settings(ph: String, sy: float) -> void:
@@ -1305,26 +1319,7 @@ func _draw_book() -> void:
 	fill(Rect2(0, 0, 320, 240), C(0, 0, 0))
 	rr(Rect2(5, 4, 310, 232), 3, C(20, 15, 9))
 	rr(Rect2(7, 6, 306, 228), 2, PAPER)
-	tx(15, 11, "초아의 수첩", INK, 12)
-	var tabs: Array = ["말투", "단서", "생각", "추리"]
-	var x := 100.0
-	for i in 4:
-		var on := book_tab == i
-		var w := tw(tabs[i]) + 14
-		rr(Rect2(x, 9, w, 17), 3, INK if on else PAPER2)
-		tx(x + 7, 12, tabs[i], PAPER if on else INK)
-		hit(Rect2(x, 9, w, 17), _pick_tab.bind(i))
-		if i == 3:
-			var open_n := S.deductions().filter(func(d): return not S.solved(d)).size()
-			if open_n > 0:
-				badge(x + w + 3, 5, open_n)
-		x += w + 4
-	var cr := Rect2(266, 9, 42, 17)
-	rr(cr, 3, PAPER2)
-	tx(287 - tw("닫기") / 2, 12, "닫기", INK)
-	hit(cr, _close_book)
-	fill(Rect2(13, 31, 294, 1), INK_DIM)
-	var region := Rect2(7, 33, 306, 200)
+	var region := Rect2(7, 32, 306, 186)   # 맨 아래 줄은 알림과 '더 있다' 자리
 	_regions["book"] = region
 	var y: float = 38 - book_scroll
 	var start := y
@@ -1386,7 +1381,39 @@ func _draw_book() -> void:
 				var lines := wrapt(t["t"], 250)
 				draw_lines(lines, 50, y, INK, TH["choa"], region)
 				y += lines.size() * LH + 7
-	book_max = maxf(0.0, y + book_scroll - start - region.size.y + 8)
+	book_max = maxf(0.0, y - start - region.size.y + 12)
+	book_scroll = minf(book_scroll, book_max)
+	if _ded_down:        # 정리하기를 눌렀는데 틀렸다: 까닭이 보이게 끝까지 내린다
+		_ded_down = false
+		book_scroll = book_max
+	# 굴린 글이 머리줄과 종이 밖으로 나오지 않게 위아래를 덮고 머리줄을 그린다
+	fill(Rect2(0, 0, 320, 4), C(0, 0, 0))
+	fill(Rect2(5, 4, 310, 2), C(20, 15, 9))
+	fill(Rect2(7, 6, 306, 26), PAPER)
+	fill(Rect2(7, 218, 306, 16), PAPER)
+	if book_scroll < book_max - 1 and (toast.is_empty() or clock > toast["until"]):
+		tx(160 - tw("▼ 더 있다 (휠)", 7) / 2, 223, "▼ 더 있다 (휠)", INK_DIM, 7)
+	fill(Rect2(5, 234, 310, 2), C(20, 15, 9))
+	fill(Rect2(0, 236, 320, 4), C(0, 0, 0))
+	tx(15, 11, "초아의 수첩", INK, 12)
+	var tabs: Array = ["말투", "단서", "생각", "추리"]
+	var x := 100.0
+	for i in 4:
+		var on := book_tab == i
+		var w := tw(tabs[i]) + 14
+		rr(Rect2(x, 9, w, 17), 3, INK if on else PAPER2)
+		tx(x + 7, 12, tabs[i], PAPER if on else INK)
+		hit(Rect2(x, 9, w, 17), _pick_tab.bind(i))
+		if i == 3:
+			var open_n := S.deductions().filter(func(d): return not S.solved(d)).size()
+			if open_n > 0:
+				badge(x + w + 3, 5, open_n)
+		x += w + 4
+	var cr := Rect2(266, 9, 42, 17)
+	rr(cr, 3, PAPER2)
+	tx(287 - tw("닫기") / 2, 12, "닫기", INK)
+	hit(cr, _close_book)
+	fill(Rect2(13, 31, 294, 1), INK_DIM)
 
 
 # 추리 정리: 물음, (답 고르기), 단서 조각 고르기, 정리하기
@@ -1395,9 +1422,22 @@ func _book_deduce(y: float, region: Rect2) -> float:
 	if ids.is_empty():
 		tx(15, y, "아직 정리할 것이 없다.", INK_DIM)
 		return y + 14
+	# 한 번에 한 물음만 펼친다 (조각이 많아 두 벌이 깔리면 헷갈린다). 고르지 않았으면 아직 못 푼 첫 물음
+	if not ded_at in ids:
+		var left := ids.filter(func(i): return not S.solved(i))
+		ded_at = left[0] if left.size() else ids[-1]
 	for id in ids:
 		var d: Dictionary = S.D["deduce"][id]
-		var lines := wrapt(d["q"], 286)
+		if id != ded_at:
+			var done := S.solved(id)
+			var st := "정리함" if done else "아직"
+			tx(15, y + 2, clip(String(d["q"]), 246, 9), INK_DIM if done else INK)
+			tx(305 - tw(st, 7), y + 4, st, INK_DIM if done else RED, 7)
+			fill(Rect2(13, y + 17, 294, 1), PAPER2)
+			hit(Rect2(13, y - 1, 294, 18), _ded_show.bind(id), region)
+			y += 21
+			continue
+		var lines := wrapt(d["q"], 236)   # 굵은 12px 글씨는 본문보다 넓다
 		for li in lines.size():
 			var seg := ""
 			for sg in lines[li][0]:
@@ -1439,7 +1479,7 @@ func _book_deduce(y: float, region: Rect2) -> float:
 					y += 20
 				x += chip(x, y, lab, int(sel["a"]) == i, PAPER_TH, _ded_ans.bind(id, i), region) + 4
 			y += 24
-		tx(17, y, "조각 · 단서에서 고른다", INK_DIM, 7)
+		tx(17, y, "조각 · 단서에서 고른다 · 고른 것 %d" % sel["c"].size(), INK_DIM, 7)
 		y += 11
 		x = 17.0
 		for c in S.clues:
@@ -1465,6 +1505,8 @@ func _book_deduce(y: float, region: Rect2) -> float:
 	return y
 
 # 문 앞의 대화: 아래쪽 꽉 찬 상자. 한 줄씩 눌러 넘기고, 고를 때는 버튼
+var talk_top := 224.0       # 대화 상자의 위쪽
+
 func _draw_talk() -> void:
 	var c: Dictionary = S.talk.get("cur", {})
 	if c.is_empty():
@@ -1508,11 +1550,21 @@ func _draw_talk() -> void:
 	var pick_names: Array = c["pick"]["names"] if c.has("pick") else []
 	if q != "":
 		h += 12
+	# 고를 것이 많으면 버튼을 납작하게 (화면 위로 넘치지 않게)
+	var oh := 0.0
 	for o in opts:
-		h += wrapt(o[0], 280).size() * LH + PAD_Y * 2 + 3
+		oh += wrapt(o[0], 280).size() * LH + PAD_Y * 2 + 3
+	var op := PAD_Y
+	var gap := 3.0
+	if h + oh > 214:
+		op = 1.0
+		gap = 2.0
+		oh -= opts.size() * ((PAD_Y - op) * 2 + 3.0 - gap)
+	h += oh
 	if pick_names.size():
 		h += ceilf(pick_names.size() / 4.0) * 20 + 24
 	var y := 236.0 - h
+	talk_top = y
 	fill(Rect2(0, y - 4, 320, 244 - y), C(0, 0, 0))
 	rr(Rect2(6, y, 308, h), 3, PANEL)
 	fill(Rect2(6, y, 308, 1), C(9, 10, 11))
@@ -1537,12 +1589,12 @@ func _draw_talk() -> void:
 		yy += 12
 	for o in opts:
 		var ol := wrapt(o[0], 280)
-		var bh := ol.size() * LH + PAD_Y * 2
+		var bh := ol.size() * LH + op * 2
 		var r := Rect2(12, yy, 296, bh)
 		rr(r, 3, C(6, 19, 17))
-		draw_lines(ol, 18, yy + PAD_Y, Color.WHITE, TH["unni"])
+		draw_lines(ol, 18, yy + op, Color.WHITE, TH["unni"])
 		hit(r, o[1])
-		yy += bh + 3
+		yy += bh + gap
 	if pick_names.size():
 		var x := 12.0
 		var sel: Array = S.talk.get("sel", [])
@@ -1688,6 +1740,12 @@ func _rep_send(ph: String) -> void:
 	S.do_report(rep["how"], rep["facts"], rep["quiet"])
 	_goto_chat(ph, "police")
 
+var _ded_down := false
+
+func _ded_show(id: String) -> void:
+	ded_at = id
+	book_scroll = 0.0
+
 func _ded_ans(id: String, i: int) -> void:
 	ded_sel[id]["a"] = i
 
@@ -1700,7 +1758,10 @@ func _ded_clue(id: String, c: String) -> void:
 
 func _ded_go(id: String) -> void:
 	var sel: Dictionary = ded_sel.get(id, {"a": -1, "c": []})
-	S.deduce(id, int(sel["a"]), sel["c"])
+	if S.deduce(id, int(sel["a"]), sel["c"]):
+		book_scroll = 0.0
+	else:
+		_ded_down = true
 
 func _on_flash(t: String) -> void:
 	toast = {"t": t, "until": clock + 3.5}
@@ -1708,6 +1769,8 @@ func _on_flash(t: String) -> void:
 
 func _open_book() -> void:
 	book = true
+	if S.solved(ded_at):
+		ded_at = ""
 	book_scroll = 0.0
 
 func _close_book() -> void:
@@ -1715,6 +1778,8 @@ func _close_book() -> void:
 
 func _pick_tab(i: int) -> void:
 	book_tab = i
+	if S.solved(ded_at):
+		ded_at = ""      # 다시 열면 아직 못 푼 물음부터
 	book_scroll = 0.0
 
 func _unlock(ph: String) -> void:
@@ -1877,6 +1942,14 @@ func over_button(p: Vector2) -> bool:
 		if (h[0] as Rect2).has_point(p):
 			return true
 	return false
+
+# 방에 있을 때 오른쪽 아래 그림의 이름 (마우스를 올리면 뜬다)
+func hud_name(p: Vector2) -> String:
+	if blocking() or p.y < 208:
+		return ""
+	var names := ["언니 폰", "초아 폰", "수첩"] if have_unni else ["초아 폰", "수첩"]
+	var i := int(floorf((p.x - (316.0 - names.size() * 19.0)) / 19.0))
+	return names[i] if i >= 0 and i < names.size() and p.x < 316 else ""
 
 func wheel(p: Vector2, d: float) -> bool:
 	if talking() or laptop or not S.ending.is_empty():
