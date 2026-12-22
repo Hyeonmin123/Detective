@@ -3,6 +3,11 @@
 
     python3 art/sound/steel_door.py
 
+노크와 쾅쾅은 실제 철문을 반대편에서 두드린 녹음이 바탕이다(ffmpeg 필요).
+  art/sound/src/freesound_637480_kyles_cc0.mp3
+  "door metal knock heavy bang from other side.flac", kyles, https://freesound.org/s/637480/ (CC0 1.0)
+녹음에 모자란 낮은 '쿵'만 아래의 셈으로 받쳐 준다. 손이 닿는 소리는 셈만으로 만든다.
+
 북이나 나무판이 아니라 '속이 빈 두 겹 철판'이 떨리는 방식을 그대로 셈한다.
 1. 주먹이 닿는 짧은 힘(5~9ms)이 문짝의 여러 떨림(모드)을 한꺼번에 깨운다. 때린 자리에 따라 세기가 다르다.
 2. 낮은 떨림은 길게(쿵), 200~500Hz의 속 빈 울림은 중간(텅), 높은 떨림은 금세 사라진다.
@@ -105,6 +110,63 @@ def hits(plan, tail=1.4):
     return reverb(x, tail)
 
 
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'src', 'freesound_637480_kyles_cc0.mp3')
+
+
+def recording(slow=1.0):
+    """녹음을 읽는다. slow > 1이면 그만큼 느리고 낮게(더 무거운 문)"""
+    import subprocess
+    raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', SRC, '-ac', '1', '-ar', str(int(SR * slow)),
+                          '-af', 'afftdn=nr=10:nf=-45', '-f', 's16le', '-'], capture_output=True, check=True).stdout
+    return np.frombuffer(raw, np.int16) / 32768.0
+
+
+def onsets(x):
+    """때린 순간들(초). 1ms마다의 세기가 갑자기 커지는 곳"""
+    h = SR // 1000
+    n = len(x) // h
+    e = np.sqrt((band(x, 300)[:n * h].reshape(n, h) ** 2).mean(1))
+    fast = np.convolve(e, np.ones(6) / 6)[:n]
+    slow = np.concatenate([np.zeros(8), np.convolve(e, np.ones(40) / 40)[:n - 8]])
+    d = fast - slow * 1.25
+    out = []
+    while True:
+        i = int(np.argmax(d))
+        if d[i] < 0.22 * fast.max(): break
+        out.append(i)
+        d[max(0, i - 130):i + 130] = -1
+    # 앞머리가 잘리지 않게, 커지기 직전의 가장 조용한 곳까지 되돌아간다
+    return [max(0, i - 40 + int(np.argmin(fast[max(0, i - 40):i])) - 6) / 1000 for i in sorted(out)]
+
+
+def real_hits(plan, slow, tail=0.62):
+    """plan: [(때, 세기, 몇 번째 타격)]. 타격마다 앞머리는 저마다의 것, 끝울림은 마지막 타격의 것을 잇는다"""
+    x = recording(slow)
+    on = onsets(x)
+    n, cut, fade = int(tail * SR), int(.15 * SR), int(.05 * SR)
+    last = x[int(on[-1] * SR):][:n].copy()
+    last *= np.concatenate([np.ones(n - int(.2 * SR)), np.linspace(1, 0, int(.2 * SR)) ** 2])[:len(last)]
+    out = np.zeros(int((plan[-1][0] + tail + .1) * SR))
+    for at, amp, k in plan:
+        s = last.copy()
+        head = x[int(on[k] * SR):][:cut + fade]
+        w = np.concatenate([np.ones(cut), np.linspace(1, 0, fade)])
+        s[:cut + fade] = head * w + s[:cut + fade] * (1 - w)
+        s[:44] *= np.linspace(0, 1, 44)
+        i = int(at * SR)
+        out[i:i + len(s)] += amp * s / np.sqrt((s[:cut] ** 2).mean())
+    return out
+
+
+def under(x, plan, share):
+    """녹음 밑에 셈한 문짝의 낮은 울림을 받친다. share: 녹음에 견준 크기"""
+    low = band(hits(plan), None, 420, 3)
+    n = max(len(x), len(low))
+    x, low = np.pad(x, (0, n - len(x))), np.pad(low, (0, n - len(low)))
+    k = int(.15 * SR)
+    return x + low * share * np.sqrt((x[:k] ** 2).mean() / (low[:k] ** 2).mean())
+
+
 def save(name, x, peak_db, lead=0.0):
     import wave
     x = band(x, 34)
@@ -121,11 +183,19 @@ def save(name, x, peak_db, lead=0.0):
 
 if __name__ == '__main__':
     # 도겸의 노크: 느리고 무겁게 쿵, 쿵, 쿵
-    save('knock3', hits([(0, .86, .0042, .55), (.46, .95, .0039, .62), (.93, 1.0, .0040, .66)]), -1.0)
+    at = (0, .46, .93)
+    x = real_hits([(at[0], .86, -4), (at[1], .95, -2), (at[2], 1.0, -1)], 1.16)
+    save('knock3', under(x, [(t + .012, a, .0042, .3) for t, a in zip(at, (.86, .95, 1.0))], 1.25), -1.0)
     # 형사의 노크: 짧고 분명하게 쿵쿵
-    save('knock2', hits([(0, .95, .0034, .5), (.27, 1.0, .0032, .55)]), -1.5)
-    # 문을 열어 주지 않을 때: 쾅! 쾅! 쾅! 쾅!
-    save('pound', hits([(0, .80, .0030, 1.0), (.31, .92, .0027, 1.2), (.60, 1.0, .0026, 1.3), (.90, .97, .0026, 1.3)], 1.8), -0.3)
+    x = real_hits([(0, .95, -3), (.27, 1.0, -1)], 1.04)
+    save('knock2', under(x, [(.012, .95, .0036, .3), (.282, 1.0, .0036, .3)], .95), -1.5)
+    # 문을 열어 주지 않을 때: 녹음 끝의 연타를 그대로. 쾅쾅쾅쾅쾅!
+    x = recording(1.06)
+    on = onsets(x)[-5:]
+    x = x[int(on[0] * SR):int((on[-1] + .75) * SR)].copy()
+    x[-int(.25 * SR):] *= np.linspace(1, 0, int(.25 * SR)) ** 2
+    print('쾅쾅 때:', [round(t - on[0], 2) for t in on])
+    save('pound', under(x, [(t - on[0] + .012, 1.0, .003, .6) for t in on], .95), -0.3)
     # 손바닥이 문에 닿는다 (아주 작게)
     p = hits([(0, 1.0, .011, .0), (.19, .5, .014, .0)], .6)
     save('press', p, -9.0)

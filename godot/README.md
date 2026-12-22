@@ -268,7 +268,8 @@ GODOT=... xvfb-run godot --path . -- --view=C9 --t=01:14 "--ui=phone;unlock;chat
 
 **소리** (`scripts/sound.gd`)
 
-- 거의 모든 소리는 게임을 켤 때 코드로 한 번 합성한다(22050Hz 모노). 철문(노크, 쾅쾅, 손이 닿는 소리)과 두꺼비집은 셈이 무거워 미리 만든 파일을 쓴다: `assets/snd/*.wav`, 만드는 법은 `art/sound/steel_door.py`(numpy, scipy). 외부 음원은 없다.
+- 거의 모든 소리는 게임을 켤 때 코드로 한 번 합성한다(22050Hz 모노). 철문(노크, 쾅쾅, 손이 닿는 소리)과 두꺼비집은 셈이 무거워 미리 만든 파일을 쓴다: `assets/snd/*.wav`, 만드는 법은 `art/sound/steel_door.py`(numpy, scipy, ffmpeg).
+- 외부 음원은 하나뿐이다. 노크와 쾅쾅의 바탕: "door metal knock heavy bang from other side.flac", kyles, https://freesound.org/s/637480/ , CC0 1.0(출처를 적지 않아도 자유롭게 쓸 수 있다). 원본은 `art/sound/src/`.
 - 이야기의 [소리] 자막과 문 앞 대화의 '소리' 줄을 글자로 알아보고 소리를 낸다: 초인종, 도어락 번호와 오류음, 문고리, 걸쇠, 스위치, 노크(두 번 / 세 번, 복도 발소리 뒤), 발소리(다가온다 / 멀어진다 / 뛰어 내려간다 / 여러 사람), 문 닫힘, 차 문, 시동, 진동.
 - 소리의 자리: `play(이름, dB, 빠르기, 자리, 길)`의 자리는 `POS`의 이름(door · lever · bell · stair · front · window · alley · desk · fridge · bath …)이나 좌표다. 거리로는 줄이지 않고 방향만 준다(크기는 부르는 쪽이 정한다). 듣는 자리는 `main.gd`의 `_ear()`가 매 프레임 옮긴다.
 - 소리의 길(버스): `Room` ← `Out`(문밖: 먹먹하게 + 빈 복도 울림. 문이 열리면 또렷해진다), `Win`(창밖: 먹먹하게). 옷장 안에서는 `Room` 전체가 먹먹해진다.

@@ -162,9 +162,9 @@ func _on_cue(k: String) -> void:
 			jolt = 0.35
 		"back":
 			m.sfx.play("cut", -7.0, 1.08, Vector3(1.55, 1.5, 7.4), "Out")
-		"pound":                     # 쾅! 쾅! 쾅! 쾅!
+		"pound":                     # 쾅쾅쾅쾅쾅! (때는 steel_door.py가 찍어 준다)
 			m.sfx.play("pound", 1.0, 1.0, "door")
-			shakes = [[0.0, 1.0], [0.31, 1.2], [0.60, 1.5], [0.90, 1.4]]
+			shakes = [[0.0, 1.0], [0.23, 1.2], [0.48, 1.3], [0.70, 1.4], [0.94, 1.5]]
 			near_to = 1.0
 			foot_to = STAND
 			stir()
