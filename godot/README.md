@@ -12,6 +12,18 @@ cd art && node export.mjs
 
 `godot/assets/`에 `room.glb`, `street_{night,blue,dawn,morning}.glb`, `drawer.glb`, `lights.json`, `tex/*.png`가 새로 생긴다. Godot 편집기를 열면 다시 불러온다.
 
+## 실행 파일 만들기
+
+```
+cd art && npm install && cd ..
+GODOT=godot TPL=받은곳/templates godot/export/export.sh
+```
+
+`TPL`은 Godot 4.3-stable의 export templates(.tpz)를 푼 폴더다. 저장소 맨 위 `build/`(커밋하지 않는다)에 `1_windows.zip`, `1_macos.zip`, `1_linux.zip`이 생긴다. 안내문(`export/읽어보세요.txt`)과 Godot, 갈무리의 사용 조건이 함께 들어간다. 윈도우판의 아이콘은 `art/exe_icon.mjs`가 틀에 미리 넣는다. 서명은 하지 않아서 윈도우와 맥에서 처음 켤 때 경고가 뜬다.
+
+- 켜면 창을 화면에 들어가는 가장 큰 정수 배(320×240의 몇 배)로 맞춘다.
+- 나온 파일도 클릭 점검을 돌릴 수 있다: `1.x86_64 -- --play=/절대경로/play/자매.txt --playout=/절대경로`
+
 ## 조작
 
 | 입력 | 동작 |
@@ -28,6 +40,8 @@ cd art && node export.mjs
 | 오른쪽 아래 수첩, `N` | 초아의 수첩 |
 | 휴대폰을 든 채 오른쪽 클릭, Esc | 한 화면 뒤로 (처음 화면이면 내리기) |
 | 휠 | 대화방, 수첩 굴리기 |
+| `T` | 시간 빨리 (6배 → 30배 → 120배 → 6배) |
+| `F11`, `Alt+Enter` | 전체 화면 (시작 화면의 '끝내기'로 나간다) |
 
 `Tab`, `N`, `T`는 시작 화면, 문 앞 대화, 노트북, 엔딩에서는 듣지 않는다.
 

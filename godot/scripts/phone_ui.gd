@@ -2328,10 +2328,20 @@ func _draw_title() -> void:
 	rr(b, 4, C(6, 20, 10))
 	tx(160 - tw("시작") / 2, 194, "시작", Color.WHITE)
 	hit(b, _title_start)
-	tx(160 - tw("금요일 새벽 1시, 언니의 원룸", 7) / 2, 222, "금요일 새벽 1시, 언니의 원룸", C(12, 13, 14), 7)
+	tx(160 - tw("금요일 새벽 1시, 언니의 원룸", 7) / 2, 214, "금요일 새벽 1시, 언니의 원룸", C(12, 13, 14), 7)
+	var how := "왼쪽 클릭 보기 · 오른쪽 클릭 뒤로 · T 시간 빨리 · F11 전체 화면"
+	tx(160 - tw(how, 7) / 2, 227, how, C(17, 18, 20), 7)
+	# 끝내기: 전체 화면에서도 나갈 수 있게
+	var q := Rect2(274, 6, 40, 15)
+	rr(q, 3, C(5, 6, 9))
+	tx(294 - tw("끝내기", 7) / 2, 10, "끝내기", C(20, 21, 23), 7)
+	hit(q, _quit)
 
 func _title_pick(m: String) -> void:
 	title_mode = m
+
+func _quit() -> void:
+	get_tree().quit()
 
 func _title_start() -> void:
 	S.mode = title_mode

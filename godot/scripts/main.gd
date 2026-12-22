@@ -175,6 +175,8 @@ func _ready() -> void:
 	_jump(view)
 	if _shot_path != "":
 		_take_shot()
+	elif _play == "":
+		_fit_window()
 	# 클릭 점검: '처음부터 다시'로 장면이 새로 떠도 이어지게 바깥에 둔다
 	if _play != "" and not get_tree().root.has_node("Playtest"):
 		var pt: Node = load("res://scripts/playtest.gd").new()
@@ -182,6 +184,25 @@ func _ready() -> void:
 		pt.path = _play
 		pt.out_dir = _play_out
 		get_tree().root.add_child.call_deferred(pt)
+
+# 창을 화면에 들어가는 가장 큰 정수 배로 (작은 노트북에서 넘치지 않게, 큰 화면에서 작지 않게)
+func _fit_window() -> void:
+	var w := get_window()
+	if w.mode != Window.MODE_WINDOWED or DisplayServer.get_name() == "headless":
+		return
+	var r := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var k := maxi(1, mini(r.size.x / 320, (r.size.y - 40) / 240))   # 40: 창 제목 줄
+	w.min_size = Vector2i(320, 240)
+	w.size = Vector2i(320, 240) * k
+	w.position = r.position + Vector2i((r.size.x - w.size.x) / 2, maxi(32, (r.size.y - w.size.y) / 2))
+
+func _toggle_full() -> void:
+	var w := get_window()
+	if w.mode == Window.MODE_FULLSCREEN:
+		w.mode = Window.MODE_WINDOWED
+		_fit_window()
+	else:
+		w.mode = Window.MODE_FULLSCREEN
 
 # ---------- 불러오기 ----------
 func _load_glb(path: String) -> Node3D:
@@ -664,6 +685,9 @@ func _update_hover(m: Vector2) -> void:
 
 func _unhandled_input(ev: InputEvent) -> void:
 	var mp := get_viewport().get_mouse_position()
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
+		_toggle_full()
+		return
 	# 휴대폰, 수첩, 화면 위 버튼이 먼저 받는다
 	if ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_LEFT and ui.click(mp):
