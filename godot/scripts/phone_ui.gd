@@ -2893,8 +2893,8 @@ func _draw_pause() -> void:
 	at(Vector2(90, 90), 0.76)
 	tx(0, 0, "마우스 빠르기  %.1f" % sens, C(26, 27, 29))
 	at()
-	_btn(Rect2(166, 86, 30, 16), "느리게", _set_sens.bind(-0.1), true)
-	_btn(Rect2(200, 86, 30, 16), "빠르게", _set_sens.bind(0.1), true)
+	_btn(Rect2(158, 86, 34, 16), "느리게", _set_sens.bind(-0.1), true)
+	_btn(Rect2(196, 86, 34, 16), "빠르게", _set_sens.bind(0.1), true)
 	var keys := [["W A S D", "걷기"], ["마우스", "둘러보기"], ["클릭, E", "보기, 집기"], ["오른쪽 클릭", "뒤로"], ["Tab / Q / N", "언니 폰 / 초아 폰 / 수첩"], ["T", "시간 빨리"], ["F11", "전체 화면"]]
 	at(Vector2(90, 114), 0.72)
 	for i in keys.size():
