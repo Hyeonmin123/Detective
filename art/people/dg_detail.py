@@ -1,8 +1,10 @@
-import sys, os; sys.argv=[sys.argv[0]]+sys.argv[1:]
+import os
+import sys; sys.argv=[sys.argv[0]]+sys.argv[1:]
 from dg_rig import *
 import random
 from mathutils.bvhtree import BVHTree
 SPD=os.environ['OUT_DIR']+'/'
+import fc1, fc2; from fc1 import W as FW,ids as FIDS,headmesh,eyeball,tex,O_
 _rest=V.copy()
 bpy.ops.wm.open_mainfile(filepath=SPD+'dg_sim.blend'); sc=bpy.context.scene
 import dg_rig; dg_rig.sc=sc
@@ -14,7 +16,7 @@ for o in (JK,PT,SH,BODY):
     if o is JK: bmesh.ops.recalc_face_normals(b,faces=b.faces)
     b.to_mesh(o.data); b.free()
 TJ,TB,TS=bvh(JK),bvh(BODY),bvh(SH)
-SUIT=JK.data.materials[0]; PANT=PT.data.materials[0]; SHIRT=SH.data.materials[0]
+BODY.data.materials[0].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(.66,.42,.30,1); SUIT=JK.data.materials[0]; PANT=PT.data.materials[0]; SHIRT=SH.data.materials[0]
 def mt(n,*a,**k): return mat(n,*a,**k)
 TIE=mt('넥타이',(0.05,0.012,0.016),0.55,0.3); LEA=mt('구두',(0.012,0.010,0.010),0.32); SOLE=mt('밑창',(0.02,0.018,0.016),0.8); BAG=mt('가방',(0.014,0.015,0.017),0.72,0.1); STR=mt('끈',(0.018,0.019,0.021),0.8); HAIR=mt('머리',(0.010,0.0085,0.008),0.62,0,0.35); METAL=mt('쇠',(0.35,0.35,0.36),0.35); METAL.node_tree.nodes['Principled BSDF'].inputs['Metallic'].default_value=1
 FRAME=mt('안경테',(0.012,0.012,0.013),0.3); BUT=mt('단추',(0.03,0.028,0.026),0.4)
@@ -35,8 +37,21 @@ src=list(BODY['src']); hv=[k for k,i in enumerate(src) if _rest[i][2]>J['head___
 A0=np.array([_rest[src[k]] for k in hv]); A1=np.array([BODY.data.vertices[k].co for k in hv]); c0,c1=A0.mean(0),A1.mean(0)
 U,_,Vt=np.linalg.svd((A0-c0).T@(A1-c1)); D=np.diag([1,1,np.sign(np.linalg.det(Vt.T@U.T))]); RH=Vt.T@D@U.T
 HM=Matrix.Translation(Vector(c1))@Matrix(RH.tolist()).to_4x4()@Matrix.Translation(-Vector(c0))
+# 새 얼굴: 얼굴형의 차이만큼 옮긴다
+_p={i:k for k,i in enumerate(src)}; RM=Matrix(RH.tolist()); HX=np.array(FW)
+for i,k in _p.items(): HX[i]=np.array(BODY.data.vertices[k].co)+RH@(FW[i]-_rest[i])
+_cut=J['neck01____head'][2]-0.075; FK=[k for k in FIDS if all(_rest[i][2]>_cut and abs(_rest[i][0])<0.12 for i in F[k])]
+FACEM=tex('얼굴피부',O_+'dg_face.png',.5,.4,.15); EYEM=tex('눈알',O_+'dg_eye.png',.08,.6)
+HEAD=headmesh(HX,FK,FACEM); q_=HEAD.modifiers.new('곡','SUBSURF'); q_.levels=q_.render_levels=1
+HX2=HX.copy(); _sm=fc2.smile(.5)
+for i in _p: HX2[i]=HX[i]+RH@_sm[i]
+HEADS=headmesh(HX2,FK,FACEM,'얼굴웃음'); q_=HEADS.modifiers.new('곡','SUBSURF'); q_.levels=q_.render_levels=1; HEADS.hide_render=True
+_rest=np.array(FW)
+bpy.data.objects.remove(EYES)
 def onhead(o): o.data.transform(HM); o.data.update()
-EL,ER=Vector(J['eye.L____head']),Vector(J['eye.R____head']); ez=EL.z
+EL,ER=Vector(fc1.EL),Vector(fc1.ER); ez=EL.z
+for n_,c_ in (('눈L',EL),('눈R',ER)):
+    e_=eyeball(HM@c_,fc1.rl,EYEM,n_)
 # ---------- 머리카락 ----------
 hf=[f for f,g in zip(F,G) if g=='body' and all(_rest[i][2]>ez-0.10 for i in f)]
 TH0=BVHTree.FromPolygons([Vector(v) for v in _rest],hf)
@@ -84,17 +99,12 @@ for _ in range(900):
     tp=min(1,max(0,(up-0.045)/0.045)); part=1 if r.x>-0.028 else -1     # 그의 오른쪽에 가르마
     if up<0.045 and a>60: L,lift,W=0.022+0.018*max(0,(up+0.05)/0.09),0.004+0.05*max(0,up),0.0042
     else: L,lift,W=0.045+0.030*tp,0.008+0.011*tp,0.0058
+    if a<48 and up>0.040: L*=0.80        # 앞머리: 눈썹이 보일 만큼
     lock(r,n,L*rnd.uniform(0.8,1.15),W*rnd.uniform(0.75,1.2),lift*rnd.uniform(0.75,1.25),part*(0.9 if a<100 else 0.2))
+for _ in range(170):   # 정수리: 가마에서 사방으로 덮는다
+    a=rnd.uniform(0,2*math.pi); q_=crown+Vector((math.cos(a),math.sin(a),0))*rnd.uniform(0.0,0.040)+Vector((0,0,0.02)); r,n,_,_=TH0.find_nearest(q_)
+    lock(r+n*0.002,n,rnd.uniform(0.050,0.075),0.0062*rnd.uniform(.8,1.2),0.013*rnd.uniform(.7,1.2),(1 if r.x>-0.028 else -1)*.5)
 ho=mesh('머리카락',hvv,hff,HAIR); onhead(ho)
-# 눈썹
-eb=[]; ef=[]
-for s in (1,-1):
-    k0=len(eb)
-    for i in range(7):
-        t=i/6; x=(0.017+0.033*t)*s; z=ez+0.0150+0.0025*math.sin(t*2.4)-0.001*t; l,n,_,_=TH0.find_nearest(Vector((x,EL.y-0.05,z))); w=0.0034*(1-0.65*t)
-        eb+= [l+n*0.0012+Vector((0,0,w)),l+n*0.0012-Vector((0,0,w))]
-    ef+=[[k0+2*i,k0+2*i+1,k0+2*i+3,k0+2*i+2] for i in range(6)]
-onhead(mesh('눈썹',eb,ef,HAIR))
 # ---------- 안경 ----------
 def tube(name,P,r,m,cyc=False,res=6):
     c=bpy.data.curves.new(name,'CURVE'); c.dimensions='3D'; c.bevel_depth=r; c.bevel_resolution=1; s=c.splines.new('POLY'); s.points.add(len(P)-1)
@@ -124,12 +134,12 @@ N=41; g0=math.radians(7); R1=[];R2=[]
 for i in range(N):
     th=g0+(2*math.pi-2*g0)*i/(N-1); bk=(1-math.cos(th))/2; b=0.004+0.030*bk
     lo,d=nring(th,b-0.004,0.007); hi,_=nring(th,b+0.032,0.007); R1.append([lo,(lo+hi)/2+d*0.001,hi])
-    L=0.043+0.030*(1-bk)**6; T=Vector((0,0,-1)); side=sd*math.copysign(1,math.sin(th))*(0.0 if bk>0.2 else 0.32*(1-bk))
+    L=0.036+0.022*(1-bk)**6; T=Vector((0,0,-1)); side=sd*math.copysign(1,math.sin(th))*(0.0 if bk>0.2 else 0.32*(1-bk))
     row=[hi]; 
     for u in (0.12,0.4,0.7,1.0):
         p=hi+d*(0.006+0.009*u)+(T+side).normalized()*L*u+Vector((0,0,0.002)); 
         l,n,_,_=TS.find_nearest(p); 
-        if (p-l).dot(n)<0.005: p=l+n*0.006
+        if (p-l).dot(n)<0.007: p=l+n*0.008
         row.append(p)
     R2.append(row)
 grid('깃대',R1,SHIRT,0.002); grid('셔츠깃',R2,SHIRT,0.0022)
@@ -345,6 +355,6 @@ for y in (-0.172,0.172): boxm('고리',BM@Vector((0,y,0.128)),(0.010,0.014,0.030
 b=bmesh.new(); b.from_mesh(BODY.data); lay=[_rest[i] for i in src]; b.faces.ensure_lookup_table()
 from_=J['neck01____head'][2]-0.075
 wrL=abs(J['wrist.L____head'][0])-0.045
-bmesh.ops.delete(b,geom=[f for f in b.faces if not(all(lay[v.index][2]>from_ and abs(lay[v.index][0])<0.12 for v in f.verts) or all(abs(lay[v.index][0])>wrL for v in f.verts))],context='FACES'); b.to_mesh(BODY.data); b.free()
+bmesh.ops.delete(b,geom=[f for f in b.faces if not(all(lay[v.index][2]>from_ and abs(lay[v.index][0])<0.12 for v in f.verts) and False or all(abs(lay[v.index][0])>wrL for v in f.verts))],context='FACES'); b.to_mesh(BODY.data); b.free()
 bpy.ops.wm.save_as_mainfile(filepath=SPD+'dg_full.blend')
 dg=bpy.context.evaluated_depsgraph_get(); print('삼각형',sum(len(o.evaluated_get(dg).to_mesh().loop_triangles) for o in sc.objects if o.type in('MESH','CURVE')))

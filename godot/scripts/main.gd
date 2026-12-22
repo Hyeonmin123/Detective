@@ -86,6 +86,7 @@ const SENS_X := [-3.0, 0.3, 2.9]          # 복도 센서등
 var place := "room"          # room | hall | bus
 var hall: Node3D
 var bus: Node3D
+var dogyeom: Node3D          # 문 앞의 윤도겸
 var hall_root: Node3D        # 복도의 빛
 var sens: Array = []         # [등, 켜져 있을 남은 시간]
 var bus_lamp: Light3D
@@ -168,6 +169,39 @@ func _ready() -> void:
 	add_child(drawer)
 	hall = _load_glb("res://assets/hall.glb", 0.16)
 	add_child(hall)
+	dogyeom = _load_glb("res://assets/dogyeom.glb", 0.16, true)
+	dogyeom.visible = false
+	for mi in dogyeom.find_children("*", "MeshInstance3D", true, false):
+		(mi as MeshInstance3D).layers = 2   # 방 안의 등은 닿지 않는다 (문틀 그림자가 얼굴에 얼룩진다). 대신 peek_light
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			(mi as MeshInstance3D).get_surface_override_material(i).set_shader_parameter("vcol", 1.0)
+	for e in ["DG_EYE_L", "DG_EYE_R"]:
+		var en := _find(dogyeom, e)
+		var hd := _find(dogyeom, "DG_HEAD")
+		var at := en.position - hd.position
+		en.get_parent().remove_child(en)
+		en.owner = null
+		hd.add_child(en)
+		en.position = at
+		dg_eyes.append(en)
+	dg_lens = ShaderMaterial.new()
+	dg_lens.shader = load("res://shaders/lens.gdshader")
+	dg_lens.render_priority = 1
+	for mi in dogyeom.find_children("*", "MeshInstance3D", true, false):
+		for i in (mi as MeshInstance3D).mesh.get_surface_count():
+			if (mi as MeshInstance3D).get_surface_override_material(i).resource_name == "DG_LENS":
+				(mi as MeshInstance3D).set_surface_override_material(i, dg_lens)
+	for m in mats["DG_FACE"]:
+		m.set_shader_parameter("roughness", 0.72)
+	add_child(dogyeom)
+	# 문을 열었을 때 방에서 복도로 새어 나가는 빛
+	peek_light = _wide_spot(2.6, 1.4)
+	peek_light.light_color = Color.html("#fff6ea")
+	peek_light.position = Vector3(2.3, 1.75, 6.5)
+	peek_light.basis = Basis.looking_at(PEEK_MAN + Vector3(0, 1.45, 0) - peek_light.position)
+	peek_light.spot_angle = 40.0
+	peek_light.visible = false
+	add_child(peek_light)
 	bus = _load_glb("res://assets/bus.glb")
 	bus.position = BUS_OFS
 	add_child(bus)
@@ -282,13 +316,13 @@ func _toggle_full() -> void:
 		w.mode = Window.MODE_FULLSCREEN
 
 # ---------- 불러오기 ----------
-func _load_glb(path: String, hemi_k := 1.0) -> Node3D:
+func _load_glb(path: String, hemi_k := 1.0, person := false) -> Node3D:
 	var n: Node3D = (load(path) as PackedScene).instantiate()
 	for mi in n.find_children("*", "MeshInstance3D", true, false):
 		var m := mi as MeshInstance3D
 		for i in m.mesh.get_surface_count():
 			var src := m.get_active_material(i)
-			var pm := PS1.convert(src)
+			var pm := PS1.convert(src, person)
 			if pm == null:
 				continue
 			m.set_surface_override_material(i, pm)
@@ -430,7 +464,7 @@ func apply_state() -> void:
 
 	# 문, 걸쇠, 옷장
 	var pivot := _find(room, "DoorPivot")
-	pivot.rotation.y = -0.24 if state["door"] == "crack" else -door_a
+	pivot.rotation.y = (-0.62 if story != null and story.talk.get("id", "") == "dg" else -0.24) if state["door"] == "crack" else -door_a
 	var arm := _find(room, "GuardArm")
 	if state["latch"] == "on":
 		var stud: Vector3 = (arm.get_parent() as Node3D).to_local((_find(room, "GuardStud") as Node3D).global_position)
@@ -551,6 +585,7 @@ func _make_light(d: Dictionary, ofs: Vector3) -> Light3D:
 	l.light_energy = _e(d["energy"])
 	l.light_specular = 0.5
 	l.shadow_enabled = d["shadow"]
+	l.light_cull_mask &= ~2   # 문 밖의 사람
 	l.shadow_bias = 0.03
 	l.position = pos
 	if d.has("target"):
@@ -753,8 +788,15 @@ func _apply_cam() -> void:
 		var size := near * tan(deg_to_rad(41.0)) * 2.0 * 240.0 / 140.0
 		cam.set_frustum(size, Vector2(0, -size * 50.0 / 240.0), near, 90.0)
 		cam.transform = Transform3D(Basis.looking_at((DOOR_LOOK - DOOR_CAM).normalized()), DOOR_CAM)
+		if cam_shot:
+			cam.set_perspective(56.0, 0.05, 90.0)
+			cam.transform = Transform3D(Basis.looking_at(Vector3(0.35, 0.0, 1.0)), Vector3(2.05, 1.4, 7.08))
 		return
 	cam.fov = base_fov
+	if peek > 0.0:
+		var pk := peek * peek * (3.0 - 2.0 * peek)
+		cam.transform = cam.transform.interpolate_with(Transform3D(Basis.looking_at((PEEK_LOOK - PEEK_CAM).normalized()), PEEK_CAM), pk)
+		cam.fov = lerpf(base_fov, 48.0, pk)
 	if phone_light.visible:
 		var fwd := -base_basis.z
 		fwd.y = 0
@@ -831,6 +873,7 @@ func _process(delta: float) -> void:
 	ui.back_hint = free and view != "W"
 	ui.dot = free and view == "W"
 	_door_cam(delta)
+	_door_man(delta)
 	post.material.set_shader_parameter("blur", ui.blur())
 	_apply_cam()
 	if not free:
@@ -974,6 +1017,89 @@ func _door_cam(delta: float) -> void:
 	if on:
 		ui.cam_t += delta
 	post.material.set_shader_parameter("cctv", 1.0 if on else 0.0)
+
+# 문 앞의 도겸: 05:30에 와서 떠날 때까지 서 있다. 문 카메라나 문틈으로만 보인다
+const DG_AT := Vector3(2.5, -0.12, 7.95)
+var dg_left := -1.0             # 떠나기 시작한 뒤 흐른 시간 (-1: 아직 서 있다)
+var dg_t := 0.0
+var cam_shot := false
+var dg_hold := false            # 확인용: 떠나는 모습을 멈춰 놓는다
+# 걸쇠를 건 채 문틈으로 내다보는 자리
+const PEEK_CAM := Vector3(2.2, 1.4, 6.5)
+const PEEK_LOOK := Vector3(2.72, 1.34, 7.1)
+const PEEK_E := 5.5
+const PEEK_MAN := Vector3(3.05, -0.12, 7.62)
+var peek := 0.0
+var dg_last := ""
+var peek_light: SpotLight3D
+var dg_lens: ShaderMaterial
+var dg_mood := {"fog": 0.0, "tilt": 0.0}   # 안경에 비친 빛, 기울인 고개
+var dg_eyes: Array[Node3D] = []
+
+# 떠나는 발소리가 나는 대사
+func _dg_leaving() -> bool:
+	if story.flags.has("dg_gone"):
+		return true
+	var cur: Dictionary = story.talk.get("cur", {})
+	if story.talk.get("id", "") != "dg" or cur.get("say", "") != "소리":
+		return false
+	return String(cur["t"]).contains("멀어진다") or String(cur["t"]).contains("내려가는")
+
+func _door_man(delta: float) -> void:
+	var look_out: bool = place == "room" and state["door"] == "crack" and story.talk.get("id", "") == "dg"
+	peek = move_toward(peek, 1.0 if look_out else 0.0, delta / 0.7)
+	peek_light.visible = place == "room" and state["door"] == "crack" and state["light"] == "on" and dogyeom.visible
+	peek_light.light_energy = _e(lerpf(PEEK_E * 1.7, PEEK_E, dg_mood["fog"]))   # 처음에는 방 불빛이 얼굴을 환하게 비춘다
+	if peek > 0.0:
+		# 머리 위 센서등은 얼굴에 얼룩을 만든다: 문틈에서는 복도만 비춘다
+		(sens[2][0] as Light3D).light_energy = _e(lerpf(7.0, 3.5, peek))
+	(sens[2][0] as Light3D).light_cull_mask = 1 if state["door"] == "crack" else 0xFFFFF
+	dg_lens.set_shader_parameter("lit", 0.62 if peek_light.visible else (0.1 if state["door"] == "crack" else 0.3))
+	if not story.flags.has("dg_door"):
+		dogyeom.visible = false
+		return
+	if dg_left < 0.0 and _dg_leaving():
+		dg_left = 0.0
+	if dg_left >= 0.0 and not dg_hold:
+		dg_left += minf(delta, 0.1)
+	dogyeom.visible = hall.visible and place == "room" and dg_left < 1.9
+	if not dogyeom.visible:
+		return
+	dg_t += delta
+	# 문을 본다. 숨을 쉬고, 고개를 아주 조금씩 움직인다
+	var yw := PI - 0.12
+	var pos := DG_AT
+	if state["door"] == "crack":
+		# 걸쇠 걸린 문틈 앞으로 다가선다
+		pos = PEEK_MAN
+		yw = atan2(PEEK_CAM.x - pos.x, PEEK_CAM.z - pos.z)
+	if dg_left >= 0.0:
+		# 몸을 돌려 계단 쪽으로 걸어 나간다
+		var k := clampf(dg_left / 0.5, 0.0, 1.0)
+		yw = lerp_angle(yw, -PI / 2.0, k * k * (3.0 - 2.0 * k))
+		var go := maxf(0.0, dg_left - 0.25)
+		pos += Vector3(-go * 1.35, absf(sin(go * 5.5)) * 0.025, 0.12 * minf(go, 1.0))
+	dogyeom.transform = Transform3D(Basis(Vector3.UP, yw).scaled(Vector3(1.0, 1.0 + sin(dg_t * 1.5) * 0.0012, 1.0)), pos)
+	var head: Node3D = _find(dogyeom, "DG_HEAD")
+	# 모델은 고개를 조금 숙이고 있다. 초아를 볼 때는 든다
+	# 표정은 늘 같다 [확정]. 대사의 mood를 따라 안경과 고개만 바뀐다: 처음에는 안경이 맑고, 휴대폰을 달라고 할 때 빛이 비쳐 눈이 흐려진다
+	var want := {"fog": 0.0, "tilt": 0.0}
+	var md := String(story.talk.get("cur", {}).get("mood", dg_last))
+	dg_last = md
+	if md == "fog":
+		want = {"fog": 1.0, "tilt": 1.0}
+	elif md == "flat":
+		want = {"fog": 1.0, "tilt": 0.0}
+	for k in want:
+		dg_mood[k] = move_toward(dg_mood[k], want[k], delta / 0.9)
+	dg_lens.set_shader_parameter("opacity", lerpf(0.06, 0.7, smoothstep(0.0, 1.0, dg_mood["fog"])) if state["door"] == "crack" else 0.5)
+	head.rotation = Vector3((-0.24 if state["door"] == "crack" else 0.0) + sin(dg_t * 0.43) * 0.02, sin(dg_t * 0.29) * 0.05, sin(dg_t * 0.37 + 1.0) * 0.02 + smoothstep(0.0, 1.0, dg_mood["tilt"]) * 0.10)
+	# 눈: 문틈에서는 초아를, 밖에서는 문을 본다. 이따금 깜빡이듯 아래를 본다
+	var to: Vector3 = cam.global_position if state["door"] == "crack" else Vector3(2.35, 1.3, 7.0)
+	for e in dg_eyes:
+		var d: Vector3 = (head.global_basis.inverse() * (to - e.global_position)).normalized()
+		d = d.rotated(Vector3.RIGHT, 0.0 if state["door"] == "crack" else 0.12).normalized()
+		e.rotation = Vector3(clampf(-asin(d.y), 0.13, 0.45), clampf(atan2(d.x, d.z), -0.4, 0.4), 0.0)
 
 func _unhandled_input(ev: InputEvent) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -1400,6 +1526,11 @@ func _run_ui(cmds: String) -> void:
 				ui._title_start(false)
 				ui._card_next(true)
 			"skip": pro.skip()
+			"dgcam":   # 인터폰 그림 만들기
+				cam_shot = true
+			"dgleft":
+				dg_left = float(a)
+				dg_hold = true
 			"noui":   # 배경만 찍기 (UI 시안용)
 				ui.visible = false
 			"down": ui.down()

@@ -19,10 +19,12 @@ uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 1.0;
 uniform sampler2D emission_tex : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 uniform float roughness = 1.0;
+uniform float vcol = 0.0;     // 정점 색(사람 모델의 구석 그늘)을 곱하는 정도
 uniform float hemi_k = 1.0;   // 반구광을 받는 정도 (복도는 방의 빛을 거의 받지 않는다)
 
 void fragment() {
 	vec4 a = albedo_color * texture(albedo_tex, UV);
+	a.rgb *= mix(vec3(1.0), COLOR.rgb, vcol);
 	ALBEDO = a.rgb;
 	{ALPHA}
 	ROUGHNESS = roughness;
@@ -51,8 +53,9 @@ void light() {
 
 static var _cache := {}
 
-static func shader(unshaded: bool, alpha: bool, double_sided: bool) -> Shader:
-	var key := "%s%s%s" % [unshaded, alpha, double_sided]
+# person: 사람은 무늬를 부드럽게 늘리고, 빛이 살을 감싸듯 조금 돌아 들어간다
+static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := false) -> Shader:
+	var key := "%s%s%s%s" % [unshaded, alpha, double_sided, person]
 	if _cache.has(key):
 		return _cache[key]
 	var modes := PackedStringArray()
@@ -73,13 +76,15 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool) -> Shader:
 		# 반구광: 하늘색과 땅색을 법선의 위아래로 섞는다. three.js처럼 1/π
 		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k / 3.14159265;")
 	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
+	if person:
+		code = code.replace("filter_nearest_mipmap", "filter_linear_mipmap").replace("float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);", "float nl = clamp((dot(NORMAL, LIGHT) + 0.25) / 1.25, 0.0, 1.0);")
 	var s := Shader.new()
 	s.code = code
 	_cache[key] = s
 	return s
 
 # StandardMaterial3D(glb에서 온 것) → PS1 ShaderMaterial
-static func convert(m: Material) -> ShaderMaterial:
+static func convert(m: Material, person := false) -> ShaderMaterial:
 	if m is ShaderMaterial:
 		return m
 	var sm := m as BaseMaterial3D
@@ -89,7 +94,7 @@ static func convert(m: Material) -> ShaderMaterial:
 	var alpha := sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 	var ds := sm.cull_mode == BaseMaterial3D.CULL_DISABLED
 	var out := ShaderMaterial.new()
-	out.shader = shader(unshaded, alpha, ds)
+	out.shader = shader(unshaded, alpha, ds, person)
 	out.resource_name = sm.resource_name
 	out.set_shader_parameter("albedo_color", sm.albedo_color)
 	if sm.albedo_texture:
