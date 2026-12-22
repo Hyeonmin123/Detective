@@ -4,6 +4,7 @@
 class_name Story
 extends RefCounted
 
+signal cue(k: String)          # 자막 없이 일어나는 기척
 signal changed
 signal thought(text: String)
 signal flashed(text: String)
@@ -269,11 +270,13 @@ func _fire(ev: Dictionary) -> void:
 			_sundol()
 		"dg_visit":
 			_dg_visit()
+		"cue":
+			cue.emit(ev["k"])   # 자막 없는 기척 (dread.gd)
 		"dg_car":
 			if _dg_comes() and not flags.has("det_waiting"):
 				hear("골목에서 차가 멈춘다. 시동이 꺼진다.")
 		"dg_early":
-			# 노크하기 2분 전부터 문 앞에 서 있다
+			# 노크하기 3분 전부터 문 앞에 서 있다
 			if _dg_comes() and not flags.has("det_waiting"):
 				flags["dg_early"] = minute()
 				hear("계단을 올라오는 발소리. 문 앞에서 멈춘다.")
@@ -1599,7 +1602,6 @@ func _dg_visit() -> void:
 	flags["dg_at"] = t
 	hear("노크 세 번. 초인종이 아니라 노크다." if early else "복도 발소리. 노크 세 번. 초인종이 아니라 노크다.")
 	set_world({"intercom": "suit"})
-	say("정장 차림의 남자. 노트북 가방을 멨다.")
 	if flags.has("det_on_dg") and not flags.has("police_eta"):
 		flags["police_eta"] = sec("05:38")
 
@@ -1634,10 +1636,13 @@ func _door_watch() -> void:
 		flags["dg_gone"] = minute()
 		set_world({"intercom": "0"})
 	elif not flags.has("dg_lever") and not skipping and leave - t > 60.0 and t - _dg_since() >= 150.0:
-		# 문을 열어 주지 않으면, 소리 없이 문고리를 한 번 돌려 본다. 그러고는 그대로 서 있다
+		# 문을 열어 주지 않으면 한 번, 있는 힘껏 두드린다. 그리고 다시 정중해진다
 		flags["dg_lever"] = minute()
-		hear("문고리가 소리 없이 내려갔다가, 올라온다.")
-		say("…방금 열어 보려고 했어. 아무 말도 없이.")
+		flags["dg_pound"] = t
+		cue.emit("pound")
+	elif flags.has("dg_pound") and not flags.has("dg_voice") and t - float(flags["dg_pound"]) >= 40.0:
+		flags["dg_voice"] = minute()
+		hear("(문 너머로) …초아 씨. 안에 계신 거 알아요.")
 
 # 도겸이 마지막으로 말을 걸거나 노크한 때
 func _dg_since() -> float:

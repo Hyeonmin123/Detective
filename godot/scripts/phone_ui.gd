@@ -111,6 +111,8 @@ var _task_show := 0.0
 var _task_h := 0.0
 var pause := false            # 잠깐 멈춤 (걷다가 Esc, 다른 창으로 갔을 때)
 var sens := 1.0               # 마우스 빠르기
+var captions := false         # 문밖의 소리도 자막으로 보인다 (잠깐 멈춤에서 켠다)
+var hush := 0.0               # 1이면 볼 곳 표시와 할 일을 걷는다: 누가 말없이 문 앞에 서 있을 때 (dread.gd)
 var rec_on := false           # 클릭 점검(playtest.gd): 그린 글자와 상자를 순서대로 적는다
 var rec: Array = []           # [Rect2, 글자] (상자는 글자가 "")
 var toast := {}               # {t, until}
@@ -494,7 +496,8 @@ func _draw_hud() -> void:
 		at(Vector2(11, 7), 0.8)
 		tx(0, 0, Story.hm(S.talk_now()), Color.WHITE, 12, 1.0)   # 문 앞에서 시간을 끌면 시계도 간다
 		at()
-	_draw_task()
+	if hush < 0.5:
+		_draw_task()
 	if not talk:
 		_draw_marks()
 		_draw_prompt()
@@ -610,8 +613,10 @@ func _notice(right: float, y: float) -> void:
 func _draw_marks() -> void:
 	for m in marks:
 		var p: Vector2 = m["at"]
+		if hush > 0.95 and not m["on"]:
+			continue
 		if m["fresh"]:
-			var s := (9.6 if m["on"] else 7.6) * float(m["k"])
+			var s := (9.6 if m["on"] else 7.6) * float(m["k"]) * (1.0 if m["on"] else 1.0 - hush)
 			at(p - Vector2(s, s) / 2, s / 40.0)
 			rr(Rect2(-2, -1, 44, 46), 9, Color(0, 0, 0, 0.35))
 			rr(Rect2(0, 0, 40, 40), 8, YELLOW)
@@ -2085,7 +2090,14 @@ func _on_thought(_t: String) -> void:
 	thought_until = clock + 7.0
 	queue_redraw()
 
+# 문밖의 기척은 귀로 듣는다. 글로 먼저 알려 주면 무섭지 않다
+const UNSAID := ["발소리", "노크", "문고리", "차가 멈춘다", "찰칵"]
+
 func _on_heard(t: String) -> void:
+	if not captions:
+		for w in UNSAID:
+			if t.contains(w):
+				return
 	sound = {"t": t, "until": clock + 6.0}
 	queue_redraw()
 
@@ -2878,10 +2890,15 @@ func load_settings() -> void:
 	var cf := ConfigFile.new()
 	if cf.load(SETTINGS) == OK:
 		sens = clampf(float(cf.get_value("mouse", "sens", 1.0)), 0.2, 3.0)
+		captions = bool(cf.get_value("sound", "captions", false))
 		seen_pro = bool(cf.get_value("game", "prologue", false))
 
 func _set_sens(d: float) -> void:
 	sens = clampf(snappedf(sens + d, 0.1), 0.2, 3.0)
+	_save_settings()
+
+func _set_captions() -> void:
+	captions = not captions
 	_save_settings()
 
 func save_seen() -> void:
@@ -2892,6 +2909,7 @@ func save_seen() -> void:
 func _save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("mouse", "sens", sens)
+	cf.set_value("sound", "captions", captions)
 	cf.set_value("game", "prologue", seen_pro)
 	cf.save(SETTINGS)
 
@@ -2902,16 +2920,18 @@ func _draw_pause() -> void:
 	tx(0, 0, "잠깐 멈춤", Color.WHITE, 12)
 	at()
 	_btn(Rect2(90, 58, 140, 18), "계속하기", back, true)
-	at(Vector2(90, 90), 0.76)
+	at(Vector2(90, 86), 0.76)
 	tx(0, 0, "마우스 빠르기  %.1f" % sens, C(26, 27, 29))
+	tx(0, 25, "문밖 소리 자막", C(26, 27, 29))
 	at()
-	_btn(Rect2(158, 86, 34, 16), "느리게", _set_sens.bind(-0.1), true)
-	_btn(Rect2(196, 86, 34, 16), "빠르게", _set_sens.bind(0.1), true)
+	_btn(Rect2(158, 82, 34, 16), "느리게", _set_sens.bind(-0.1), true)
+	_btn(Rect2(196, 82, 34, 16), "빠르게", _set_sens.bind(0.1), true)
+	_btn(Rect2(158, 101, 72, 16), "켜짐" if captions else "꺼짐", _set_captions, true)
 	var keys := [["W A S D", "걷기"], ["마우스", "둘러보기"], ["클릭, E", "보기, 집기"], ["오른쪽 클릭", "뒤로"], ["Tab / Q / N", "언니 폰 / 초아 폰 / 수첩"], ["T", "시간 빨리"], ["F11", "전체 화면"]]
-	at(Vector2(90, 114), 0.72)
+	at(Vector2(90, 124), 0.72)
 	for i in keys.size():
-		tx(0, i * 15.5, keys[i][0], YELLOW)
-		tx(76, i * 15.5, keys[i][1], C(24, 25, 27))
+		tx(0, i * 15.0, keys[i][0], YELLOW)
+		tx(76, i * 15.0, keys[i][1], C(24, 25, 27))
 	at()
 	var x := 90.0
 	if S.pro != "":

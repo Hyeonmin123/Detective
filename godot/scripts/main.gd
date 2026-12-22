@@ -95,7 +95,9 @@ var bus_lamp: Light3D
 var bus_t := 0.0
 var door_a := 0.0            # 현관문이 열린 각도 (복도 쪽으로)
 var pro: Prologue
-var dread: Dread            # 문밖의 기척 (문 밑 빛, 그림자, 센서등, 심장 소리)
+var dread: Dread            # 문밖의 기척 (문 밑 빛, 그림자, 센서등, 정전)
+var power_out := false       # 이 집만 전기가 나갔다 (dread.gd)
+var jar := 0.0               # 철문을 맞는 울림에 화면이 떨리는 정도
 var door_to := 0.0           # 현관문이 가려는 각도와 지금 각도, 빠르기
 var door_now := 0.0
 var door_v := 0.0
@@ -411,11 +413,14 @@ func _hemi_of(hs: Array) -> Array:
 		gr += Vector3(g.r, g.g, g.b) * float(d["energy"])
 	return [sk, gr]
 
+func room_lit() -> bool:
+	return state["light"] == "on" and not power_out
+
 func apply_state() -> void:
 	if state["light"] in ["blue", "dawn", "morning"]:
 		sky_force = float(SKY.find(state["light"]))
 		state["light"] = "off"
-	var lit: bool = state["light"] == "on"
+	var lit := room_lit()
 	sky = sky_force if sky_force >= 0.0 else sky_at(story.t)
 
 	# 빛 다시 만들기
@@ -488,7 +493,7 @@ func apply_state() -> void:
 	_glow("GLOW_LAMP", lit)
 	_screen("SCREEN_PHONE", state["phone"] == "desk" and not lit, null)
 	var ic: String = state["intercom"]
-	_screen("SCREEN_INTERCOM", ic != "0", tex.get("intercom_" + ic, null))
+	_screen("SCREEN_INTERCOM", ic != "0" and not power_out, tex.get("intercom_" + ic, null))
 	_find(room, "DeskPhone").visible = state["phone"] == "desk"
 	desk_phone_light.visible = state["phone"] == "desk" and not lit
 	var dp := _find(room, "DeskPhone")
@@ -632,8 +637,7 @@ func _make_light(d: Dictionary, ofs: Vector3) -> Light3D:
 
 func _update_phone_light() -> void:
 	# 불 끈 방에서 초아의 손에 든 휴대폰 빛: 카메라 조금 앞, 가슴 높이
-	var light: String = state["light"]
-	var on := place == "room" and not ui.title and light != "on" and not view.begins_with("C") and view != "V5" and view != "V7G"
+	var on := place == "room" and not ui.title and not room_lit() and not view.begins_with("C") and view != "V5" and view != "V7G"
 	phone_light.visible = on
 	phone_light.light_energy = _e(lerpf(0.75, 0.45, clampf(sky, 0.0, 1.0)))
 
@@ -828,6 +832,8 @@ func _apply_cam() -> void:
 			cam.set_perspective(56.0, 0.05, 90.0)
 			cam.transform = Transform3D(Basis.looking_at(Vector3(0.35, 0.0, 1.0)), Vector3(2.05, 1.4, 7.08))
 		return
+	if jar > 0.0 and view == "W":
+		cam.transform.basis = cam.transform.basis * Basis(Vector3.RIGHT, sin(Time.get_ticks_msec() * 0.11) * jar * 0.0022)
 	cam.fov = base_fov - (3.5 * dread.fear if view == "W" else 0.0)   # 겁이 나면 시야가 좁아진다
 	if peek > 0.0:
 		var pk := peek * peek * (3.0 - 2.0 * peek)
@@ -1162,7 +1168,7 @@ func _blink(head: Node3D, tt: float) -> void:
 func _door_man(delta: float) -> void:
 	var look_out: bool = place == "room" and state["door"] == "crack" and story.talk.get("id", "") in ["dg", "det", "mj"]
 	peek = move_toward(peek, 1.0 if look_out else 0.0, delta / 0.7)
-	peek_light.visible = place == "room" and state["door"] == "crack" and state["light"] == "on" and (dogyeom.visible or yeom.visible or juwon.visible)
+	peek_light.visible = place == "room" and state["door"] == "crack" and room_lit() and (dogyeom.visible or yeom.visible or juwon.visible)
 	peek_light.light_energy = _e(PEEK_E * 1.1 if yeom.visible or juwon.visible else lerpf(PEEK_E * 1.7, PEEK_E, dg_mood["fog"]))   # 처음에는 방 불빛이 얼굴을 환하게 비춘다
 	if peek > 0.0:
 		# 머리 위 센서등은 얼굴에 얼룩을 만든다: 문틈에서는 복도만 비춘다
@@ -1345,7 +1351,10 @@ func _act(k: String) -> void:
 			set_state({"latch": "on" if on else "off"})
 			story.hear("철컥. 걸쇠를 걸었다." if on else "걸쇠를 풀었다.")
 		"!light":
-			if state["light"] in ["on", "off"]:
+			if power_out:
+				sfx.play("click", -8.0, 1.0, "switch")
+				story.say("…안 켜져.")
+			elif state["light"] in ["on", "off"]:
 				set_state({"light": "off" if state["light"] == "on" else "on"})
 				story.hear("딸깍.")
 		"!flip":

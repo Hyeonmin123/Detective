@@ -30,6 +30,7 @@
     "dg": [
       { "set": { "flag": "dg_talked" } },
       { "say": "도겸", "t": "(문 너머로) 이른 시간에 죄송합니다. 한초롱 씨 동생분이시죠? 솔깃 윤도겸입니다." },
+      { "when": "dg_ask", "then": [ { "say": "도겸", "t": "방금 정전됐었죠. 많이 놀라셨겠어요." }, { "think": "복도 불은 켜져 있었어. …우리 집만 나간 걸 어떻게 알아." } ] },
       { "say": "도겸", "t": "팀장님이 초롱 씨 회사 노트북 회수해 오라고 하셔서요. 오늘 아침 회의 자료가 거기 있거든요." },
       { "say": "도겸", "t": "초롱 씨가 회사 일로 밤샘이라, 대신 받아 가겠다고 미리 말해 뒀는데. 못 들으셨어요?" },
       { "think": "노트북. 박 팀장 심부름?" },
@@ -234,10 +235,15 @@
 
   "events": [
     { "at": "05:20", "do": "flash", "t": "수첩 '추리'에 정리할 것이 생겼다", "flag": "d5_open" },
-    { "at": "05:26", "do": "dg_car", "live": true },
-    { "at": "05:28", "do": "dg_early", "live": true },
-    { "at": "05:28:45", "do": "think", "t": "…벨도, 노크도 없어. 그냥 서 있어.", "cond": { "flag": "dg_early" }, "alt": [ { "cond": { "flag": "box_in" }, "t": "또 배송인가. …내려놓는 소리가 안 나." } ] },
-    { "at": "05:29:20", "do": "think", "t": "센서등이 꺼졌어. 가는 소리는 안 났는데.", "cond": { "flag": "dg_early" } },
+    { "at": "05:25:20", "do": "dg_car", "live": true },
+    { "at": "05:27", "do": "dg_early", "live": true },
+    { "at": "05:27:24", "do": "think", "t": "…누구지.", "cond": { "flag": "dg_early" }, "alt": [ { "cond": { "flag": "box_in" }, "t": "또 배송인가." } ] },
+    { "at": "05:27:42", "do": "cue", "k": "lid", "live": true, "cond": { "flag": "dg_early" } },
+    { "at": "05:27:54", "do": "cue", "k": "cut", "live": true, "flag": "power_cut", "cond": { "flag": "dg_early" } },
+    { "at": "05:28:20", "do": "think", "t": "창밖은 환한데. …우리 집만 나갔어.", "cond": { "flag": "power_cut" } },
+    { "at": "05:28:44", "do": "fake", "chat": "cho", "t": "막내야 자?", "live": true, "flag": "dg_ask", "cond": { "flag": "power_cut" } },
+    { "at": "05:29:12", "do": "cue", "k": "lever", "live": true, "cond": { "flag": "power_cut" } },
+    { "at": "05:29:42", "do": "cue", "k": "back", "noflag": "power_cut", "cond": { "flag": "power_cut" } },
     { "at": "05:30", "do": "dg_visit" },
     { "at": "05:52", "do": "msg", "phone": "unni", "chat": "mom", "t": "초롱아 일어났니? 저녁에 전화해", "cond": { "noflag": "gave_phone" } },
     { "at": "06:00", "do": "det_clue", "id": "loclog" },

@@ -33,7 +33,7 @@ var hush := false                    # 까만 화면: 깔리는 소리를 낮춘
 var fridge := true                   # 냉장고가 돌고 있다 (dread.gd가 끄고 켠다)
 var ajar := false                    # 문이 열려 있다: 문밖 소리가 또렷해진다
 var shut_in := false                 # 옷장 안: 모든 소리가 먹먹하다
-var fear := 0.0                      # 심장 소리와 낮은 울림의 세기 (dread.gd)
+var fear := 0.0                      # 낮은 울림의 세기 (dread.gd)
 var phone_desk := true               # 언니 폰이 책상 위에 있다
 var road: AudioStreamPlayer
 var still: AudioStreamPlayer
@@ -41,7 +41,6 @@ var still: AudioStreamPlayer
 var _clock := 0.0
 var _buzz_at := -10.0
 var _bird_in := 8.0
-var _beat_in := 0.0
 var _out_hz := OUT_HZ
 var _out_lp: AudioEffectLowPassFilter
 var _room_lp: AudioEffectLowPassFilter
@@ -135,13 +134,9 @@ func _process(delta: float) -> void:
 	_out_hz = move_toward(_out_hz, 7500.0 if ajar else OUT_HZ, delta * 12000.0)
 	_out_lp.cutoff_hz = _out_hz
 	AudioServer.set_bus_effect_enabled(_room_i, 0, shut_in)
-	# 겁이 날수록: 낮은 울림이 차오르고, 심장 소리가 커지고 빨라진다
+	# 겁이 날수록 낮은 울림이 아주 작게 차오른다. 심장 소리는 쓰지 않는다: 조용한 것이 더 무섭다
 	var fr := 0.0 if hush else fear
 	pad.volume_db = move_toward(pad.volume_db, lerpf(-50.0, -29.0, clampf(fr * 1.2, 0.0, 1.0)) if fr > 0.05 else -80.0, delta * 16.0)
-	_beat_in -= delta
-	if fr > 0.3 and _beat_in <= 0.0:
-		_beat_in = 60.0 / lerpf(58.0, 108.0, clampf((fr - 0.3) / 0.7, 0.0, 1.0))
-		play("beat", lerpf(-31.0, -17.0, clampf((fr - 0.3) / 0.6, 0.0, 1.0)))
 	road.volume_db = move_toward(road.volume_db, (-14.0 if place == "bus" else -70.0) - low, delta * 30.0)
 	still.volume_db = move_toward(still.volume_db, {"hall": -19.0, "title": -23.0}.get(place, -70.0) - low, delta * 25.0)
 	# 공회전: 차가 있으면 천천히 커지고, 떠나면 잦아든다
@@ -216,9 +211,9 @@ func play_text(s: String) -> void:
 		play("keypad" if s.contains("도어락") else "keypad_short", -9.0, 1.0, "lever", "Out")
 	var kd := 3.6 if s.contains("복도 발소리") else 0.0   # 발소리가 다가온 뒤에 두드린다
 	if s.contains("노크 세 번"):
-		later("knock3", kd, -1.5, "door")
+		later("knock3", kd, -3.0, "door")
 	elif s.contains("노크 두 번"):
-		later("knock2", kd, -1.5, "door")
+		later("knock2", kd, -3.0, "door")
 	if s.contains("걸쇠"):
 		play("latch", -6.0, 1.0, "lever")
 	elif s.begins_with("철컥"):
@@ -327,11 +322,6 @@ func _seam(b: PackedFloat32Array) -> void:
 		b[i] = b[i] * k + b[s + i] * (1.0 - k)
 	b.resize(s)
 
-func _knock(b: PackedFloat32Array, at: float, amp := 1.0) -> void:
-	_tone(b, at, 0.25, 92.0, 0.55 * amp, 0.028, [1.0, 0.4])
-	_tone(b, at, 0.15, 230.0, 0.22 * amp, 0.014)
-	_noise(b, at, 0.1, 0.5 * amp, 0.011, 1600.0)
-
 func _click(b: PackedFloat32Array, at: float, amp := 1.0) -> void:
 	_noise(b, at, 0.03, 0.45 * amp, 0.004, 6000.0)
 	_tone(b, at, 0.06, 2600.0, 0.1 * amp, 0.01)
@@ -438,16 +428,9 @@ func _build() -> void:
 		b[i] *= minf(1.0, k * 5.0) * (1.0 - 0.5 * k)
 	bank["start"] = _wav(b)
 
-	# 노크
-	b = _buf(0.6)
-	_knock(b, 0.0)
-	_knock(b, 0.28, 0.9)
-	bank["knock2"] = _wav(b)
-	b = _buf(0.9)
-	_knock(b, 0.0)
-	_knock(b, 0.27, 0.95)
-	_knock(b, 0.54, 0.9)
-	bank["knock3"] = _wav(b)
+	# 철문을 두드리는 소리, 두꺼비집: 셈이 무거워 미리 만들어 둔 파일을 쓴다 (art/sound/steel_door.py)
+	for f in ["knock2", "knock3", "pound", "press", "lid", "cut"]:
+		bank[f] = load("res://assets/snd/%s.wav" % f)
 
 	# 초인종: 딩-동
 	b = _buf(2.4)
@@ -522,14 +505,6 @@ func _build() -> void:
 		bank[spec[0]] = _wav(b)
 
 	# ---------- 겁 ----------
-	# 심장: 쿵-쿵. 작은 스피커에서도 들리게 위쪽 배음을 조금 섞는다
-	b = _buf(0.6)
-	_tone(b, 0.0, 0.3, 56.0, 0.75, 0.055, [1.0, 0.55, 0.22])
-	_noise(b, 0.0, 0.12, 0.25, 0.03, 220.0)
-	_tone(b, 0.21, 0.3, 47.0, 0.5, 0.05, [1.0, 0.5, 0.2])
-	_noise(b, 0.21, 0.1, 0.15, 0.025, 180.0)
-	bank["beat"] = _wav(b)
-
 	# 낮은 울림: 어긋난 음 둘이 맥놀이를 만든다. 가락은 없다
 	b = _buf(9.3)
 	n = b.size()

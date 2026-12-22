@@ -158,6 +158,7 @@
   "spots": {
     "C3": { "think": "복도는 비어 있다.", "alt": [
       { "cond": { "world": { "intercom": "tall" } }, "think": "얼굴이 하얗게 번져 안 보여. 키 큰 남자." },
+      { "cond": { "world": { "intercom": "suit" } }, "think": "정장 차림의 남자. 노트북 가방을 멨다." },
       { "cond": { "flag": "mj_early" }, "think": "누가 서 있어. 벨은 안 누르고… 문만 보고 있어." },
       { "cond": { "flag": "box_man" }, "think": "불은 켜져 있는데… 아무도 안 보여. 카메라 아래에 있나." },
       { "cond": { "flag": "dg_early" }, "think": "누가 서 있어. 벨도 안 누르고. …움직이질 않아." },
@@ -183,7 +184,7 @@
     { "at": "02:49", "do": "seen", "phone": "unni", "chat": "sh" },
     { "at": "02:50", "do": "msg", "phone": "unni", "chat": "sh", "t": "?? 이게 무슨 말입니까. 박 팀장님이랑 얘기된 겁니까?", "flag": "sh_asked", "clue": "sh_bt" },
     { "at": "02:57", "do": "sound", "live": true, "t": "계단을 올라오는 발소리. 문 앞에서 멈춘다.", "flag": "mj_early", "cond": { "noflags": ["det_waiting", "met_mj"] } },
-    { "at": "02:57:50", "do": "think", "t": "…누구지. 벨을 안 눌러.", "cond": { "flag": "mj_early" } },
+    { "at": "02:57:50", "do": "think", "t": "…누구지.", "cond": { "flag": "mj_early" } },
     { "at": "02:59:20", "do": "sound", "t": "발소리가 멀어진다. 계단을 내려간다.", "flag": "mj_early_left", "noflag": "mj_early", "cond": { "flag": "mj_early" } },
     { "at": "03:00", "do": "det_sms" },
     { "at": "03:04:36", "do": "sound", "live": true, "t": "계단을 올라오는 빠른 발소리. 문 앞에서 멈춘다.", "flag": "mj_up", "cond": { "noflags": ["det_waiting", "met_mj"] } },

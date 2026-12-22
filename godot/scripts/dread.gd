@@ -1,6 +1,6 @@
 extends Node3D
 class_name Dread
-# 문밖의 기척. 문 밑의 빛과 발 그림자, 센서등, 문고리, 인터폰, 전조등, 멎는 냉장고, 심장 소리, 어두워지는 화면을 맡는다.
+# 문밖의 기척. 문 밑의 빛과 발 그림자, 센서등, 문고리, 인터폰, 전조등, 멎는 냉장고, 정전, 어두워지는 화면을 맡는다.
 #
 # [확정] 모든 기척에는 주인이 있다. 까닭 없는 소리와 그림자는 넣지 않는다. 누가 문 앞에 있는지는 이야기의 깃발이
 # 정하고(who_now), 여기서는 보여 주기만 한다. 갑자기 튀어나오는 것은 없다: 늘 소리나 빛이 먼저 온다.
@@ -10,7 +10,7 @@ const FLOOR_Y := -0.12
 const STAND := 0.02                  # 서 있는 자리 (문 가운데에서 x)
 const AWAY := -1.3                   # 계단 쪽으로 벗어난 자리
 # 냉장고가 멎는 때: [멎는 시각, 다시 도는 시각]. 조용해진 뒤에 발소리가 들린다
-const QUIET := [["01:27", "01:37"], ["02:54", "03:17"], ["04:03", "04:33"], ["05:24", "05:52"]]
+const QUIET := [["01:27", "01:37"], ["02:54", "03:17"], ["04:03", "04:33"], ["05:30:20", "05:52"]]
 # 창밖을 지나가는 차와 집의 잔소리: [시각, 소리]
 const AMBIENT := [["01:17", "pipe"], ["01:30", "pass"], ["01:45", "gust"], ["02:12", "pass"], ["02:27", "pipe"], ["02:46", "gust"],
 	["03:36", "pass"], ["03:58", "gust"], ["04:08", "pipe"], ["04:15", "pass"], ["04:47", "gust"], ["05:10", "pass"]]
@@ -41,6 +41,10 @@ var beam: SpotLight3D
 var beam_t := -1.0
 var beam_len := 5.0
 var beam_stop := false
+var power_out := false               # 복도 두꺼비집이 내려가 이 집만 불이 나갔다
+var shakes: Array = []               # 철문이 맞아 떨릴 차례 [남은 시간, 세기]
+var jar := 0.0                       # 문짝이 떨리는 정도
+var silent := false                  # 누가 말없이 문 앞에 서 있다: 화면의 표시를 걷는다
 var type_in := 4.0                   # '입력 중'이 뜨거나 사라질 때까지
 var drip_in := 3.0
 var last_t := -1.0
@@ -97,6 +101,7 @@ func setup(main) -> void:
 	add_child(beam)
 	S.sfx.connect(_on_sound)
 	S.world_changed.connect(_on_world)
+	S.cue.connect(_on_cue)
 
 func who_now() -> String:
 	if m.place != "room" or S.pro != "" or m.ui.title or not S.ending.is_empty():
@@ -123,12 +128,47 @@ func _on_sound(s: String) -> void:
 		jolt = 0.3
 	if s.contains("차가 멈춘다"):
 		sweep(5.0, true)
+	var kd := 3.6 if s.contains("복도 발소리") else 0.0
+	if s.contains("노크 세 번"):
+		shakes = [[kd, 0.5], [kd + 0.46, 0.6], [kd + 0.93, 0.7]]
+	elif s.contains("노크 두 번"):
+		shakes = [[kd, 0.5], [kd + 0.27, 0.5]]
 	for w in ["노크", "도어락", "오류음", "문고리", "초인종", "철컥", "툭"]:
 		if s.contains(w):
 			stir()
 			near_to = 1.0
 			foot_to = STAND
 			break
+
+# 자막 없는 기척
+func _on_cue(k: String) -> void:
+	match k:
+		"lid":                       # 옆으로 비켜서서 두꺼비집 뚜껑을 연다
+			foot_to = -0.62
+			lamp = maxf(lamp, 6.0)
+			m.sfx.play("lid", -7.0, 1.0, Vector3(1.55, 1.5, 7.4), "Out")
+		"cut":                       # 탁. 이 집만 불이 나간다
+			m.sfx.play("cut", -5.0, 1.0, Vector3(1.55, 1.5, 7.4), "Out")
+			m.sfx.play("fridge_off", -11.0, 1.0, "fridge")
+			lamp = maxf(lamp, 3.2)
+			foot_to = STAND
+			jolt = 0.3
+		"lever":                     # 캄캄한 방에서 빛은 문 밑뿐이다. 바짝 다가선 두 발, 천천히 내려가는 문고리
+			near_to = 1.0
+			foot_to = STAND
+			m.sfx.play("press", -8.0, 1.0, "door")
+			stir()
+			lever_q = [[1.1, -14.0]]
+			jolt = 0.35
+		"back":
+			m.sfx.play("cut", -7.0, 1.08, Vector3(1.55, 1.5, 7.4), "Out")
+		"pound":                     # 쾅! 쾅! 쾅! 쾅!
+			m.sfx.play("pound", 1.0, 1.0, "door")
+			shakes = [[0.0, 1.0], [0.31, 1.2], [0.60, 1.5], [0.90, 1.4]]
+			near_to = 1.0
+			foot_to = STAND
+			stir()
+			jolt = 0.5
 
 func _on_world(w: Dictionary) -> void:
 	if w.get("car", "") == "juwon":
@@ -152,13 +192,41 @@ func sweep(sec: float, stop := false) -> void:
 func _process(delta: float) -> void:
 	if m == null:
 		return
+	_power()
 	_clock()
 	_presence(delta)
+	_shake(delta)
 	_lever(delta)
 	_beam(delta)
 	_monitor()
 	_typing(delta)
 	_fear(delta)
+
+func _power() -> void:
+	var out: bool = S.flags.has("power_cut") and S.flags.has("dg_early") and m.place == "room"
+	if out == power_out:
+		return
+	power_out = out
+	m.power_out = out
+	m.apply_state()
+
+# 맞은 철문이 떤다. 손잡이도 같이 달그락거린다
+func _shake(delta: float) -> void:
+	for q in shakes:
+		q[0] -= delta
+	if shakes.size() and shakes[0][0] <= 0.0:
+		jar = shakes[0][1]
+		shakes.pop_front()
+	if jar <= 0.0:
+		return
+	jar = maxf(0.0, jar - delta * (5.0 + jar * 4.0))
+	var w := sin(Time.get_ticks_msec() * 0.19) * jar
+	m.jar = jar
+	if m.state["door"] == "closed" and m.door_a <= 0.0:
+		m._find(m.room, "DoorPivot").rotation.y = -absf(w) * 0.0065
+		if lever_t < 0.0:
+			for n in ["DoorLever", "DoorLeverOut"]:
+				(m._find(m.room, n) as Node3D).rotation.z = w * 0.06
 
 static func _in(t: float, list: Array) -> bool:
 	for q in list:
@@ -172,11 +240,12 @@ func _clock() -> void:
 		m.sfx.fridge = true
 		last_t = -1.0
 		return
-	var on := not _in(S.t, QUIET)
+	var on := not _in(S.t, QUIET) and not power_out
 	if on != m.sfx.fridge:
 		m.sfx.fridge = on
 		if last_t >= 0.0:
-			m.sfx.play("fridge_on" if on else "fridge_off", -15.0, 1.0, "fridge")
+			if on or not power_out:
+				m.sfx.play("fridge_on" if on else "fridge_off", -15.0, 1.0, "fridge")
 	if last_t >= 0.0 and S.t - last_t < 60.0:
 		for a in AMBIENT:
 			var at := Story.sec(a[0])
@@ -191,6 +260,11 @@ func _clock() -> void:
 
 func _presence(delta: float) -> void:
 	var w := who_now()
+	silent = w != "" and S.talk.is_empty() and not (S.flags.has("dg_door") or S.flags.has("mj_door") or S.flags.has("det_waiting"))
+	# 노크한 뒤 잠깐, 쾅쾅 두드린 뒤 한동안도 화면을 비워 둔다
+	if who == "dg" and S.talk.is_empty() and (S.t - float(S.flags.get("dg_at", -1e9)) < 36.0 or S.t - float(S.flags.get("dg_pound", -1e9)) < 75.0):
+		silent = true
+	m.ui.hush = move_toward(m.ui.hush, 1.0 if silent else 0.0, delta * 0.7)
 	if w != who:
 		var was := who
 		who = w
@@ -303,7 +377,9 @@ var _mon := ""
 
 func _monitor() -> void:
 	var rung := String(m.state["intercom"]) != "0"
-	if m.view != "C3" or m.place != "room":
+	if m.view != "C3" or m.place != "room" or power_out:
+		if power_out:
+			_mon = "off"     # 전기가 나가면 인터폰도 죽는다
 		if _mon != "" and not rung:
 			m._screen("SCREEN_INTERCOM", false, null)
 		_mon = ""
@@ -361,6 +437,8 @@ func _fear(delta: float) -> void:
 				to += 0.1           # 불은 꺼졌는데 아직 거기 있다
 			if m.view == "V7G":
 				to += 0.12
+			if power_out:
+				to += 0.1
 			if who in ["det", "box"] and (S.flags.has("det_done") or S.flags.has("box_in")):
 				to *= 0.5
 		elif talk == "dg":
