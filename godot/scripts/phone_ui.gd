@@ -958,7 +958,7 @@ func _v_chats(ph: String, sy: float) -> void:
 	var ids: Array = S.chats[ph].keys().filter(func(id): return not (S.D[ph]["chats"][id].get("hidden", false) and S.chats[ph][id]["msgs"].is_empty()))
 	ids.sort_custom(func(a, b): return S.chats[ph][a]["last"] > S.chats[ph][b]["last"])
 	var v: Dictionary = nav[ph]
-	var can_report: bool = ph == "choa" and S.report.is_empty()
+	var can_report: bool = ph == "choa" and S.report.is_empty() and S.pro == ""   # 프롤로그에서는 아직 신고할 일이 없다
 	var total := ids.size() * ROW + 4 + (38.0 if can_report else 0.0) + (ROW if ph == "choa" else 0.0)
 	v["max"] = maxf(0.0, total - region.size.y)
 	v["scroll"] = clampf(v["scroll"], 0.0, v["max"])
