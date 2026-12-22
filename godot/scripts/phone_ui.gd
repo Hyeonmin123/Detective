@@ -1,12 +1,12 @@
-# 「1」 손에 드는 두 휴대폰(언니 것, 초아 것)과 초아의 수첩.
-# 320×240 좌표로 그리되 글씨는 IBM Plex Sans KR을 창 해상도 그대로 띄운다. 디더링은 방에만 건다.
+# 「1」 화면 위의 모든 것: 손에 드는 두 휴대폰(언니 것, 초아 것), 초아의 수첩, 자막, 문 앞 카메라.
+# 화면 좌표는 320×240이고, 글씨와 선은 창 해상도 그대로 또렷하게 그린다. 디더링은 방에만 건다.
 # 모든 버튼은 그릴 때 hits에 자리를 남기고, 클릭은 그 자리로 찾는다(웹 프로토타입과 같은 방식).
 #
-# 읽기 쉽게 하려고 지키는 것 (2판):
-# - 글씨 크기는 세 단계. 제목·이름 12px, 본문 11px, 시각·표시 8px.
-# - 본문 줄 간격 13px(글자 11 + 2), 말풍선 안 여백 가로 5 · 세로 3, 다른 사람 말 사이 7px.
-# - 글씨 뒤에는 반투명이 아닌 꽉 찬 색만 깐다(반투명은 디더링 잡음이 생겨 글씨가 지글거린다).
-# - 한 번에 보이는 글을 줄인다: 오른쪽 칸에는 지금 생각 하나만. 지난 생각은 수첩에.
+# 생김새 (UI 시안 A '손에 든 화면' + 문 앞 대화만 C '인터폰'):
+# - 휴대폰과 수첩은 실물처럼. 안쪽은 제 좌표로 그리고 at()으로 줄여 얹는다(PH_K, BOOK_K).
+# - 방 위의 글은 상자 없이 영화 자막처럼. 위아래를 어둡게 눌러 읽히게 한다.
+# - 문이 닫힌 채 문 앞 사람과 이야기할 때만 화면이 인터폰 카메라로 바뀐다(cam_on).
+# - 층(layer): 휴대폰 화면이나 수첩 종이 밖으로 글이 새지 않게 잘라 그리는 캔버스 조각.
 class_name PhoneUI
 extends Control
 
@@ -19,58 +19,68 @@ var S: Story
 var FR: Font                  # 본문
 var FM: Font                  # 이름, 제목, 작은 글씨
 var FB: Font                  # 굵은 제목
+var FH: Font                  # 초아의 손글씨
 
 # ---------- 색 (15비트에 딱 맞는 값만 쓴다: 0~31) ----------
 static func C(r: int, g: int, b: int, a := 1.0) -> Color:
 	return Color(r / 31.0, g / 31.0, b / 31.0, a)
 
+static func H(s: String, a := 1.0) -> Color:
+	return Color(Color.html(s), a)
+
 var TH := {
-	"unni": {"body": C(3, 3, 4), "edge": C(9, 10, 11), "bg": C(3, 4, 6), "head": C(5, 6, 9),
-		"text": C(29, 30, 30), "dim": C(15, 17, 20), "them": C(8, 10, 13), "them_t": C(29, 30, 30),
-		"me": C(4, 14, 13), "me_t": C(30, 31, 30), "acc": C(6, 19, 17), "acc_t": C(31, 31, 31), "line": C(7, 9, 12),
-		"pick": C(31, 26, 8), "got": C(10, 9, 3)},
-	"choa": {"body": C(26, 19, 20), "edge": C(31, 26, 26), "bg": C(29, 28, 26), "head": C(31, 30, 28),
-		"text": C(4, 5, 6), "dim": C(13, 13, 13), "them": C(31, 31, 31), "them_t": C(4, 5, 6),
-		"me": C(31, 26, 12), "me_t": C(6, 5, 2), "acc": C(24, 11, 13), "acc_t": C(31, 31, 31), "line": C(24, 23, 21),
-		"pick": C(23, 12, 2), "got": C(31, 27, 14)},
+	"unni": {"body": H("0b0c10"), "edge": H("3f424d"), "bg": H("16171e"), "head": H("1b1d26"),
+		"text": H("f1f1ee"), "dim": H("8d91a0"), "them": H("2b2d3a"), "them_t": H("eeeeec"),
+		"me": H("2a6f63"), "me_t": H("f4f7f5"), "acc": H("3a9080"), "acc_t": H("ffffff"), "line": H("2f323f"),
+		"pick": H("ffd621"), "got": H("57501f")},
+	"choa": {"body": H("dd9aa2"), "edge": H("f6ccd0"), "bg": H("f0e9dd"), "head": H("faf5ec"),
+		"text": H("22252b"), "dim": H("7c766d"), "them": H("ffffff"), "them_t": H("22252b"),
+		"me": H("ffd86a"), "me_t": H("332a12"), "acc": H("c25568"), "acc_t": H("ffffff"), "line": H("d9d0c2"),
+		"pick": H("b9660c"), "got": H("ffe08a")},
 }
-const YELLOW := Color(31 / 31.0, 26 / 31.0, 4 / 31.0)
-const RED := Color(28 / 31.0, 7 / 31.0, 6 / 31.0)
-const PAPER := Color(29 / 31.0, 27 / 31.0, 22 / 31.0)
-const PAPER2 := Color(25 / 31.0, 23 / 31.0, 18 / 31.0)
-const INK := Color(5 / 31.0, 5 / 31.0, 6 / 31.0)
-const INK_DIM := Color(14 / 31.0, 13 / 31.0, 11 / 31.0)
-const PANEL := Color(2 / 31.0, 2 / 31.0, 3 / 31.0)
-const PANEL_T := Color(30 / 31.0, 29 / 31.0, 26 / 31.0)
+const YELLOW := Color(1.0, 0.84, 0.13)
+const RED := Color(0.9, 0.24, 0.22)
+const PAPER := Color(0.95, 0.915, 0.85)
+const PAPER2 := Color(0.86, 0.81, 0.72)
+const INK := Color(0.13, 0.12, 0.13)
+const INK_DIM := Color(0.47, 0.43, 0.37)
+const PANEL := Color(0.04, 0.045, 0.06)
+const PANEL_T := Color(0.96, 0.95, 0.91)
+const PINK := Color(0.93, 0.62, 0.66)       # 초아
 
 # ---------- 자리 ----------
-const PX := 6.0          # 휴대폰 몸체 왼쪽
-const PW := 200.0        # 몸체 너비
-const SX := 11.0         # 화면 왼쪽
-const SW := 190.0        # 화면 너비 (본문 한 줄 13자 안팎)
-const SIDE := 214.0      # 오른쪽 칸
-const SIDE_W := 102.0
+# 휴대폰: 몸체는 화면 좌표, 화면 안쪽은 제 좌표(너비 190)로 그리고 PH_K만큼 줄여 얹는다
+const PHONE := Rect2(29.5, 5.5, 126.5, 229)   # 몸체 (화면 좌표)
+const GLASS := Rect2(33.8, 9.5, 117.9, 221)   # 유리 (화면 좌표)
+const PH_K := 0.62
+const SX := 11.0         # 안쪽 왼쪽
+const SW := 190.0        # 안쪽 너비 (본문 한 줄 13자 안팎)
+const ST := 10.0         # 안쪽 위
+const SB := 366.0        # 안쪽 아래
 const LH := 13.0         # 본문 줄 간격
-const BAR := 9.0         # 상태 표시줄
-const HEAD := 18.0       # 머리줄
+const BAR := 21.0        # 상태 표시줄
+const HEAD := 23.0       # 머리줄
+# 휴대폰 옆: 초아의 생각과 말투
+const SIDE := 174.0
+const SIDE_W := 134.0
+# 작은 글씨 배율 (본문 11 → 약 7)
+const SM := 0.62
+const FULL := Rect2(0, 0, 320, 240)
 
-# ---------- 도트 아이콘 ----------
-const IC_BACK := ["...#", "..#.", ".#..", "#...", ".#..", "..#.", "...#"]
-const IC_CHAT := ["..########..", ".##########.", "############", "############", "############", "############", ".##########.", "..########..", "..##........", "..#........."]
-const IC_SMS := ["############", "##........##", "#.#......#.#", "#..#....#..#", "#...#..#...#", "#....##....#", "#..........#", "############"]
-const IC_CALL := ["##..........", "###.........", "###.........", ".##.........", ".##.........", "..##........", "..###.......", "...###..##..", "....#######.", ".....######.", ".......###.."]
-const IC_PHOTO := ["############", "#..........#", "#.##.......#", "#.##.......#", "#......#...#", "#.....###..#", "#..#.#####.#", "#.#########.", "############"]
-const IC_GEAR := ["....##....", ".#.####.#.", "..######..", ".###..###.", "###....###", "###....###", ".###..###.", "..######..", ".#.####.#.", "....##...."]
-const IC_LOCK := ["..###..", ".#...#.", ".#...#.", "#######", "###.###", "###.###", "#######"]
-const IC_LAPTOP := ["..########..", "..#......#..", "..#......#..", "..#......#..", "..########..", "############"]
-const IC_PC := ["##########", "#........#", "#........#", "#........#", "##########", "....##....", "..######.."]
-const IC_MOBILE := ["#####", "#...#", "#...#", "#...#", "#...#", "##.##", "#####"]
-const IC_DEL := [".###.", "#..##", "#.#.#", "##..#", ".###."]
-const IC_DOWN := ["#.......#", ".#.....#.", "..#...#..", "...#.#...", "....#...."]
-const IC_BOOK := ["#########", "#.......#", "#.#####.#", "#.......#", "#.####..#", "#.......#", "#.#####.#", "#.......#", "#########"]
-const IC_PHONE := ["######", "#....#", "#....#", "#....#", "#....#", "#....#", "######", "##..##", "######"]
-const IC_MEMO := ["##########", "#........#", "#.######.#", "#........#", "#.######.#", "#........#", "#.####...#", "#........#", "##########"]
-const IC_SOUND := ["...#....", "..##..#.", "####...#", "####.#.#", "####.#.#", "####...#", "..##..#.", "...#...."]
+# ---------- 아이콘 (assets/ui/*.svg): [이름, 너비, 높이] ----------
+const IC_BACK := ["back", 13, 13]
+const IC_CHAT := ["chat", 18, 18]
+const IC_SMS := ["sms", 18, 18]
+const IC_CALL := ["call", 16, 16]
+const IC_PHOTO := ["photo", 18, 18]
+const IC_GEAR := ["gear", 18, 18]
+const IC_LOCK := ["lock", 12, 12]
+const IC_LAPTOP := ["laptop", 15, 15]
+const IC_PC := ["pc", 14, 14]
+const IC_MOBILE := ["mobile", 14, 14]
+const IC_DEL := ["del", 8, 8]
+const IC_MEMO := ["memo", 17, 17]
+const IC_SOUND := ["sound", 11, 11]
 
 # ---------- 상태 ----------
 var hits: Array = []          # [Rect2, Callable]
@@ -109,6 +119,10 @@ var thought_until := 0.0
 var clock := 0.0
 var _regions := {}            # 휠로 굴릴 자리: 이름 → Rect2
 var _last_up := "choa"
+var marks: Array = []         # 볼 곳 표시 (main.gd가 채운다)
+var label := {}               # 가리킨 것의 이름 {visible, text, position, key}
+var dot := false              # 걷는 중의 가운데 점
+var back_hint := false        # 멈춘 화면: 아래 '돌아가기'
 var sound := {}               # [소리] 자막 {t, until}
 var rep := {"how": "", "facts": [], "quiet": false}   # 112 신고 화면에서 고르는 중인 것
 var ded_sel := {}             # 추리: id → {a, c}
@@ -118,11 +132,13 @@ var lap_in := ""              # 노트북 비밀번호 입력
 var lap_sel := ""             # 노트북에서 고른 파일
 var lap_send := false         # '자료 보내기'를 누른 상태
 
-func setup(story: Story, fr: Font, fm: Font, fb: Font) -> void:
+func setup(story: Story, fr: Font, fm: Font, fb: Font, fh: Font) -> void:
 	S = story
 	FR = fr
 	FM = fm
 	FB = fb
+	FH = fh
+	_sb.corner_detail = 6
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	S.changed.connect(queue_redraw)
@@ -161,60 +177,124 @@ func _process(delta: float) -> void:
 	queue_redraw()
 
 # ---------- 그리기 도구 ----------
+# 층: 캔버스 조각을 차례로 꺼내 쓴다. 자르는 자리(clip)가 있으면 그 밖으로는 그려지지 않는다.
+var _pool: Array[RID] = []
+var _used := 0
+var G: RID                    # 지금 그리는 층
+var O := Vector2.ZERO         # 지금 좌표의 원점과 배율 (at으로 바꾼다)
+var K := 1.0
+var WS := 4.0                 # 화면 좌표 1이 창에서 몇 픽셀인가
+var _cr := FULL               # 지금 층이 잘리는 자리 (화면 좌표)
+var _icons := {}
+var _sb := StyleBoxFlat.new()
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE:
+		for r in _pool:
+			RenderingServer.free_rid(r)
+
+func layer(clip_to := FULL) -> void:
+	if _used == _pool.size():
+		var r := RenderingServer.canvas_item_create()
+		RenderingServer.canvas_item_set_parent(r, get_canvas_item())
+		RenderingServer.canvas_item_set_draw_index(r, _pool.size())
+		RenderingServer.canvas_item_set_default_texture_filter(r, RenderingServer.CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS)
+		_pool.append(r)
+	G = _pool[_used]
+	_used += 1
+	_cr = clip_to
+	var cut := clip_to != FULL
+	RenderingServer.canvas_item_set_custom_rect(G, cut, clip_to)
+	RenderingServer.canvas_item_set_clip(G, cut)
+	_xf()
+
+func at(o := Vector2.ZERO, k := 1.0) -> void:
+	O = o
+	K = k
+	_xf()
+
+func _xf() -> void:
+	RenderingServer.canvas_item_add_set_transform(G, Transform2D(0.0, Vector2(K, K), 0.0, O))
+
+# 지금 좌표 → 화면 좌표
+func sr(r: Rect2) -> Rect2:
+	return Rect2(O + r.position * K, r.size * K)
+
+func _rec(r: Rect2, s := "") -> void:
+	var q := sr(r)
+	if s == "":
+		q = q.intersection(_cr)
+		if q.size.x <= 0.0:
+			return
+	elif not _cr.has_point(q.get_center()):
+		return
+	rec.append([q, s])
+
+func dr(r: Rect2, c: Color) -> void:
+	RenderingServer.canvas_item_add_rect(G, r, c)
+
 func fill(r: Rect2, c: Color) -> void:
 	if rec_on and c.a > 0.5:
-		rec.append([r, ""])
-	draw_rect(Rect2(r.position.round(), r.size.round()), c)
+		_rec(r)
+	dr(r, c)
 
-# 픽셀 둥근 사각형
-func rr(r: Rect2, rad: int, c: Color) -> void:
-	if rec_on:
-		rec.append([r, ""])
-	var x := roundf(r.position.x)
-	var y := roundf(r.position.y)
-	var w := roundf(r.size.x)
-	var h := roundf(r.size.y)
-	rad = mini(rad, int(minf(w, h) / 2))
-	for i in rad:
-		var ins := rad - int(round(sqrt(float(rad * rad) - pow(rad - i - 0.5, 2))))
-		draw_rect(Rect2(x + ins, y + i, w - ins * 2, 1), c)
-		draw_rect(Rect2(x + ins, y + h - 1 - i, w - ins * 2, 1), c)
-	draw_rect(Rect2(x, y + rad, w, h - rad * 2), c)
+# 두 색 사이로 번지는 네모 (세로 또는 가로)
+func grad(r: Rect2, c0: Color, c1: Color, across := false) -> void:
+	var p := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(r.position.x, r.end.y)])
+	RenderingServer.canvas_item_add_polygon(G, p, PackedColorArray([c0, c1, c1, c0] if across else [c0, c0, c1, c1]))
 
-func frame(r: Rect2, c: Color) -> void:
-	var x := roundf(r.position.x)
-	var y := roundf(r.position.y)
-	draw_rect(Rect2(x + 1, y, r.size.x - 2, 1), c)
-	draw_rect(Rect2(x + 1, y + r.size.y - 1, r.size.x - 2, 1), c)
-	draw_rect(Rect2(x, y + 1, 1, r.size.y - 2), c)
-	draw_rect(Rect2(x + r.size.x - 1, y + 1, 1, r.size.y - 2), c)
+# 매끈하게 둥근 네모 (bw: 테두리 두께)
+func rr(r: Rect2, rad: float, c: Color, bw := 0, bc := Color.WHITE) -> void:
+	if rec_on and c.a > 0.5:
+		_rec(r)
+	_sb.bg_color = c
+	_sb.draw_center = c.a > 0.0
+	_sb.set_corner_radius_all(int(rad))
+	_sb.set_border_width_all(bw)
+	_sb.border_color = bc
+	_sb.anti_aliasing_size = maxf(0.05, 1.0 / (K * WS))
+	_sb.draw(G, r)
 
-# 글씨: k = 7(시각·표시), 9(본문), 11(이름·제목), 12(굵은 제목), 24(큰 시계)
+func frame(r: Rect2, c: Color, rad := 5.0) -> void:
+	rr(r, rad, Color(0, 0, 0, 0), 1, c)
+
+# 글씨: k = 7(시각·표시), 9(본문), 11(이름·제목), 12(굵은 제목), 24(큰 시계), 13(손글씨)
 func _font(k: int) -> Font:
 	match k:
 		7, 11: return FM
 		12: return FB
+		13: return FH
 	return FR
 
-const SIZES := {7: 8, 9: 11, 11: 12, 12: 13, 24: 26}
+const SIZES := {7: 8.0, 9: 11.0, 11: 12.0, 12: 13.0, 13: 17.0, 24: 26.0}
 # 줄 위쪽에서 글자 밑선까지. 한글이 줄 칸 한가운데 오게 맞춘 값
-const BASE := {7: 7.0, 9: 9.0, 11: 10.5, 12: 11.0, 24: 21.0}
+const BASE := {7: 7.0, 9: 9.0, 11: 10.5, 12: 11.0, 13: 13.0, 24: 21.0}
+const REF := 64               # 너비를 잴 때 쓰는 글자 크기 (창 크기와 상관없이 같은 자리에서 줄이 바뀌게)
 
-func _size(k: int) -> int:
-	return SIZES[k]
-
-func tx(x: float, y: float, s: String, c: Color, k := 9) -> void:
+# 창 픽셀에 딱 맞는 크기로 글자를 떠서 1:1로 얹는다 (늘리거나 줄이지 않아 또렷하다)
+func tx(x: float, y: float, s: String, c: Color, k := 9, edge := 0.0) -> void:
 	if rec_on:
-		rec.append([Rect2(x, y, tw(s, k), {7: 8, 9: 10, 11: 12, 12: 12, 24: 24}[k]), s])
-	draw_string(_font(k), Vector2(x, y + BASE[k]), s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k), c)
+		_rec(Rect2(x, y, tw(s, k), {7: 8, 9: 10, 11: 12, 12: 12, 13: 15, 24: 24}[k]), s)
+	var want: float = SIZES[k] * K
+	var n := maxf(1.0, roundf(want * WS))
+	var t := want / n
+	var p := O + Vector2(x, y + BASE[k]) * K
+	p.y = roundf(p.y * WS) / WS
+	RenderingServer.canvas_item_add_set_transform(G, Transform2D(0.0, Vector2(t, t), 0.0, p))
+	if edge > 0.0:
+		_font(k).draw_string_outline(G, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(n), int(roundf(edge * WS)), Color(0, 0, 0, 0.55 * c.a))
+	_font(k).draw_string(G, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(n), c)
+	_xf()
 
 func tw(s: String, k := 9) -> float:
-	return _font(k).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k)).x
+	return _font(k).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, REF).x * SIZES[k] / REF
 
-# 방 위에 바로 올리는 글씨: 얇은 검은 테를 두른다
+func txc(x: float, y: float, s: String, c: Color, k := 9) -> void:
+	tx(x - tw(s, k) / 2, y, s, c, k)
+
+# 방 위에 바로 올리는 글씨: 옅은 검은 테를 두른다
 func tx_out(x: float, y: float, s: String, c: Color, k := 11) -> void:
-	draw_string_outline(_font(k), Vector2(x, y + BASE[k]), s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k), 3, Color(0, 0, 0, 0.85))
-	tx(x, y, s, c, k)
+	tx(x, y, s, c, k, 1.4)
 
 func clip(s: String, w: float, k := 9) -> String:
 	if tw(s, k) <= w:
@@ -223,23 +303,23 @@ func clip(s: String, w: float, k := 9) -> String:
 		s = s.substr(0, s.length() - 1)
 	return s + "…"
 
-func icon(rows: Array, x: float, y: float, c: Color) -> void:
-	for j in rows.size():
-		var row: String = rows[j]
-		for i in row.length():
-			if row[i] == "#":
-				draw_rect(Rect2(roundf(x) + i, roundf(y) + j, 1, 1), c)
+func icon(ic: Array, x: float, y: float, c: Color, w := 0.0) -> void:
+	if not _icons.has(ic[0]):
+		_icons[ic[0]] = load("res://assets/ui/%s.svg" % ic[0])
+	(_icons[ic[0]] as Texture2D).draw_rect(G, Rect2(x, y, w if w > 0.0 else float(ic[1]), w if w > 0.0 else float(ic[2])), false, c)
 
 func badge(x: float, y: float, n: int) -> void:
 	var s := str(n)
-	var w := tw(s, 7) + 5
-	rr(Rect2(x - w, y, w, 10), 3, RED)
-	tx(x - w + 3, y + 1, s, Color.WHITE, 7)
+	var w := maxf(11.0, tw(s, 7) + 6)
+	rr(Rect2(x - w, y, w, 11), 5, RED)
+	tx(x - w / 2 - tw(s, 7) / 2, y + 1.5, s, Color.WHITE, 7)
 
-func hit(r: Rect2, cb: Callable, region := Rect2(0, 0, 320, 240)) -> void:
-	var rr2 := r.intersection(region)
-	if rr2.size.x > 0 and rr2.size.y > 0:
-		hits.append([rr2, cb])
+func hit(r: Rect2, cb: Callable, region := Rect2()) -> void:
+	var q := sr(r).intersection(_cr)
+	if region.size.x > 0.0:
+		q = q.intersection(sr(region))
+	if q.size.x > 0 and q.size.y > 0:
+		hits.append([q, cb])
 
 # ---------- 글 줄바꿈: [[id|글자]]를 알아보고, 어절 단위로 자른다 ----------
 static func runs_of(s: String) -> Array:
@@ -265,7 +345,7 @@ static func plain(s: String) -> String:
 	return o
 
 func cw(ch: String) -> float:
-	return FR.get_char_size(ch.unicode_at(0), SIZES[9]).x
+	return FR.get_char_size(ch.unicode_at(0), REF).x * SIZES[9] / REF
 
 # 줄마다 [[글자, id], ...] 와 너비
 func wrapt(s: String, maxw: float) -> Array:
@@ -320,7 +400,7 @@ func wrap_w(lines: Array) -> float:
 	return m
 
 # 줄 묶음을 그린다. 밑줄 친 말은 누르면 수첩에 적힌다.
-func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, region := Rect2(0, 0, 320, 240)) -> void:
+func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, region := Rect2(), edge := 0.0) -> void:
 	for li in lines.size():
 		var xx := x
 		var yy := y + li * LH
@@ -333,14 +413,14 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 			if id != "":
 				var have: bool = S.got.has(id)
 				if have:
-					fill(Rect2(xx - 1, yy - 1, w + 2, 12), th["got"])
+					rr(Rect2(xx - 1, yy - 1, w + 2, 13), 2, Color(th["got"], 1.0))
 				# 마침표 하나처럼 좁은 글은 밑줄과 누르는 자리를 넓힌다
 				var ex := maxf(0.0, (7.0 - w) / 2)
 				for k in int(w + ex * 2):
 					if have or k % 2 == 0:
-						draw_rect(Rect2(xx - ex + k, yy + 11, 1, 1), th["pick"])
+						dr(Rect2(xx - ex + k, yy + 11.4, 1, 1), th["pick"])
 				hit(Rect2(xx - 2 - ex, yy - 2, w + 4 + ex * 2, LH + 1), S.collect.bind(id), region)
-			tx(xx, yy, s, c)
+			tx(xx, yy, s, c, 9, edge)
 			xx += w
 
 # ---------- 전체 ----------
@@ -348,6 +428,13 @@ func _draw() -> void:
 	hits.clear()
 	rec.clear()
 	_regions.clear()
+	WS = maxf(1.0, get_viewport().get_final_transform().get_scale().x)
+	for r in _pool:
+		RenderingServer.canvas_item_clear(r)
+	_used = 0
+	O = Vector2.ZERO
+	K = 1.0
+	layer()
 	if title:
 		_draw_title()
 		return
@@ -361,111 +448,193 @@ func _draw() -> void:
 		_draw_cine()
 		return
 	if rise > 0.0:
-		fill(Rect2(0, 0, 320, 240), Color(0, 0, 0, 0.82 * rise))
+		fill(FULL, Color(0.01, 0.012, 0.02, 0.58 * rise))
 		var ph := up if up != "" else _last_up
 		var e := 1.0 - pow(1.0 - rise, 3.0)
-		_draw_phone(ph, roundf((1.0 - e) * 250.0))
+		_draw_phone(ph, (1.0 - e) * 240.0)
 		if up != "":
 			_draw_side()
 	else:
 		_draw_hud()
+	at()
 	if book:
 		_draw_book()
 	if talking():
 		_draw_talk()
 	if laptop:
 		_draw_laptop()
+	at()
 	if not S.ending.is_empty():
 		_draw_ending()
 		return
 	_draw_toast()
 
-# 꽉 찬 상자에 글 (방 위에 올리는 글은 모두 이걸로)
-func note(x: float, y: float, w: float, text: String, c: Color, pad := 5.0) -> float:
-	var lines := wrapt(text, w - pad * 2)
-	var h := lines.size() * LH + pad + 1
-	rr(Rect2(x, y, w, h), 2, PANEL)
-	draw_lines(lines, x + pad, y + pad * 0.5 + 1, c, TH["unni"])
-	return h
+# 문이 닫힌 채 문 앞 사람과 이야기하는 중: 화면이 인터폰 카메라로 바뀐다
+func cam_on() -> bool:
+	return talking() and S.world.get("door", "closed") == "closed" and not S.talk.get("cur", {}).is_empty()
+
+# 뒤의 방을 흐리게 할 정도 (main.gd가 후처리에 넘긴다)
+func blur() -> float:
+	return maxf(rise, 1.0 if book else 0.0)
+
+func _banner_on() -> bool:
+	return not banner.is_empty() and clock < banner["until"]
+
 
 # ---------- 방에 있을 때의 화면 ----------
 func _draw_hud() -> void:
-	rr(Rect2(3, 3, tw(Story.hm(S.talk_now()), 11) + 9, 15), 3, Color(PANEL, 0.72))
-	tx(7.5, 4, Story.hm(S.talk_now()), C(30, 30, 29), 11)   # 문 앞에서 시간을 끌면 시계도 간다
+	var talk := talking()
+	grad(Rect2(0, 0, 320, 66), Color(0, 0, 0, 0.78), Color(0, 0, 0, 0))
+	grad(Rect2(0, 168, 320, 72), Color(0, 0, 0, 0), Color(0, 0, 0, 0.8))
+	if not cam_on():
+		at(Vector2(11, 7), 0.8)
+		tx(0, 0, Story.hm(S.talk_now()), Color.WHITE, 12, 1.0)   # 문 앞에서 시간을 끌면 시계도 간다
+		at()
 	_draw_task()
-	_draw_prompt()
+	if not talk:
+		_draw_marks()
+		_draw_prompt()
 	if lock_code != null:
 		# 도어락: 누른 번호
 		for i in 4:
-			var lr := Rect2(192 + i * 17, 5, 13, 17)
-			rr(lr, 2, PANEL)
+			var lr := Rect2(200 + i * 14, 8, 11, 14)
+			rr(lr, 3, Color(PANEL, 0.85))
 			var ch: String = lock_code[i] if i < lock_code.length() else "·"
-			tx(lr.get_center().x - tw(ch, 11) / 2, 8, ch, C(18, 25, 31) if ch != "·" else C(10, 11, 13), 11)
+			at(lr.position + Vector2(5.5, 2), 0.8)
+			txc(0, 0, ch, C(18, 25, 31) if ch != "·" else C(12, 13, 15), 11)
+			at()
 	# 오른쪽 아래: 휴대폰들과 수첩
-	var items: Array = []
-	if have_unni:
-		items.append("unni")
-	items.append("choa")
-	if S.pro == "":
-		items.append("book")
-	var x := 316.0 - items.size() * 19.0
-	for it in items:
-		var r := Rect2(x, 212, 16, 24)
-		if it == "book":
-			rr(Rect2(x + 1, 215, 14, 19), 1, C(20, 15, 9))
-			fill(Rect2(x + 3, 217, 10, 15), PAPER)
-			for k in 3:
-				fill(Rect2(x + 5, 220 + k * 3, 6 - (2 if k == 2 else 0), 1), INK_DIM)
-			hit(r, _open_book)
-			tx_out(x + 5, 203, "N", C(24, 25, 27), 7)
-		else:
-			var th: Dictionary = TH[it]
-			var n := S.unread_all(it)
-			var shake := 0.0
-			if banner.get("phone", "") == it and clock < banner.get("until", 0.0) - 3.0:
-				shake = 1.0 if int(clock * 20) % 2 == 0 else -1.0
-			rr(Rect2(x + 1 + shake, 212, 14, 23), 2, th["body"])
-			fill(Rect2(x + 3 + shake, 215, 10, 16), th["acc"] if n > 0 else C(6, 8, 10))
-			if n > 0:
-				badge(x + 18, 208, n)
-			hit(r, open.bind(it, ""))
-			if n == 0:
-				var kn := "Tab" if it == "unni" or not have_unni else "Q"
-				tx_out(x + 8 - tw(kn, 7) / 2, 203, kn, C(24, 25, 27), 7)
-		x += 19.0
-	# 알림
-	if not banner.is_empty() and clock < banner["until"]:
-		var r := Rect2(70, 5, 180, 27)
-		rr(r, 3, PANEL)
-		var who := "초아 폰" if banner["phone"] == "choa" else "언니 폰"
-		tx(r.position.x + 6, r.position.y + 4, who + " · " + banner["who"], C(17, 19, 22), 7)
-		if banner["phone"] == "choa" or have_unni:
-			var kn := "Tab" if banner["phone"] == "unni" or not have_unni else "Q"
-			tx(r.end.x - 5 - tw(kn, 7), r.position.y + 4, kn, YELLOW, 7)
-		tx(r.position.x + 6, r.position.y + 14, clip(banner["text"], 168), C(30, 30, 30))
-		var bp: String = banner["phone"]
-		var bc: String = banner["chat"]
-		if bp == "choa" or have_unni:
-			hit(r, open.bind(bp, bc))
-	# [소리] 자막: 위쪽 가운데
+	if not talk:
+		for it in hud_items():
+			_hud_item(it[1], it[2])
+	if _banner_on():
+		_notice(309.0, 7.0)
+	# [소리] 자막: 위쪽 가운데 (도어락을 볼 때는 숫자를 가리지 않게 왼쪽에)
 	if _sound_on():
-		var st: String = sound["t"]
-		var lines := wrapt(st, 250 if lock_code == null else 134)
-		var h := lines.size() * LH + 7
-		var w := wrap_w(lines) + 26
-		var sy := maxf(36.0, _task_h + 4)
-		var sx := 160 - w / 2 if lock_code == null else 5.0   # 도어락을 볼 때는 숫자를 가리지 않게 왼쪽에
-		rr(Rect2(sx, sy, w, h), 2, PANEL)
-		icon(IC_SOUND, sx + 6, sy + h / 2 - 4, C(20, 23, 27))
-		draw_lines(lines, sx + 19, sy + 4, C(24, 27, 30), TH["unni"])
-	# 초아의 생각 (자막처럼). 문 앞 대화 중에는 대화 상자가 대신한다
-	if clock < thought_until and S.thoughts.size() and not talking():
-		var t: String = S.thoughts[-1]["t"]
-		var lines := wrapt(t, 276)
-		var h := lines.size() * LH + 7
-		var y := (207 if prompt.is_empty() else 198) - h
-		rr(Rect2(16, y, 288, h), 2, PANEL)
-		draw_lines(lines, 160 - wrap_w(lines) / 2, y + 4, PANEL_T, TH["unni"])
+		var lines := wrapt(String(sound["t"]), 250 if lock_code == null else 170)
+		var h := lines.size() * LH * 0.68 + 6
+		var w := wrap_w(lines) * 0.68 + 24
+		var sx := 160 - w / 2 if lock_code == null else 8.0
+		_sound_line(lines, sx, maxf(38.0, _task_h + 5), w, h)
+	# 초아의 생각: 영화 자막처럼. 문 앞 대화 중에는 대화가 대신한다
+	if clock < thought_until and S.thoughts.size() and not talk:
+		var lines := wrapt(String(S.thoughts[-1]["t"]), 300)
+		var h := lines.size() * 10.4
+		var y := (206.0 if prompt.is_empty() else 200.0) - h
+		grad(Rect2(0, y - 26, 320, 34), Color(0, 0, 0, 0), Color(0, 0, 0, 0.45))
+		dr(Rect2(0, y + 8, 320, 240 - y - 8), Color(0, 0, 0, 0.45))
+		for i in lines.size():
+			at(Vector2(160 - lines[i][1] * 0.4, y + i * 10.4), 0.8)
+			draw_lines([lines[i]], 0, 0, PANEL_T, TH["unni"], Rect2(), 1.0)
+		at()
+	if back_hint and not talk:
+		at(Vector2(160, 228), SM)
+		txc(0, 0, "▼ 돌아가기", Color(1, 1, 1, 0.7), 7)
+		at()
+
+func _sound_line(lines: Array, x: float, y: float, w: float, h: float) -> void:
+	rr(Rect2(x, y, w, h), 5, Color(PANEL, 0.72))
+	icon(IC_SOUND, x + 6, y + 4.4, C(21, 24, 28), 7.0)
+	at(Vector2(x + 17, y + 2.6), 0.68)
+	draw_lines(lines, 0, 0, C(26, 28, 31), TH["unni"])
+	at()
+
+# 화면 오른쪽 아래의 물건: [이름, id, 누르는 자리]
+func hud_items() -> Array:
+	var ids: Array = []
+	if have_unni:
+		ids.append(["언니 폰", "unni"])
+	ids.append(["초아 폰", "choa"])
+	if S.pro == "":
+		ids.append(["수첩", "book"])
+	for i in ids.size():
+		ids[i].append(Rect2(311 - (ids.size() - i) * 19.0, 210, 19, 28))
+	return ids
+
+func _hud_item(it: String, r: Rect2) -> void:
+	var cx := r.get_center().x
+	var key := "N"
+	if it == "book":
+		rr(Rect2(cx - 5, 214, 10, 13), 1, H("d8c594"))
+		for k in 3:
+			dr(Rect2(cx - 3, 217 + k * 2.6, 6 - (2 if k == 2 else 0), 0.7), H("8a7a4e"))
+		hit(r, _open_book)
+	else:
+		var n := S.unread_all(it)
+		var shake := 0.0
+		if banner.get("phone", "") == it and clock < banner.get("until", 0.0) - 3.0:
+			shake = 0.7 if int(clock * 20) % 2 == 0 else -0.7
+		_mini_phone(it, Rect2(cx - 3.8 + shake, 213, 7.6, 14.5), n > 0)
+		if n > 0:
+			at(Vector2(cx + 8, 209.5), SM)
+			badge(0, 0, n)
+			at()
+		hit(r, open.bind(it, ""))
+		key = "Tab" if it == "unni" or not have_unni else "Q"
+	at(Vector2(cx, 229.5), SM)
+	txc(0, 0, key, Color(1, 1, 1, 0.78), 7)
+	at()
+
+func _mini_phone(ph: String, r: Rect2, lit: bool) -> void:
+	at(r.position, 0.25)
+	rr(Rect2(Vector2.ZERO, r.size * 4), 6, TH[ph]["body"], 2, TH[ph]["edge"])
+	rr(Rect2(Vector2(4, 5), r.size * 4 - Vector2(8, 10)), 3, (H("fbe7e4") if ph == "choa" else H("3a9080")) if lit else H("20222b"))
+	at()
+
+# 알림: 오른쪽 위의 둥근 조각 (오른쪽 끝 자리를 준다)
+func _notice(right: float, y: float) -> void:
+	var ph: String = banner["phone"]
+	var can: bool = ph == "choa" or have_unni
+	var who := String(banner["who"]) + (" · 초아 폰" if ph == "choa" else " · 언니 폰")
+	var body := clip(String(banner["text"]), 170)
+	var kn := ("Tab" if ph == "unni" or not have_unni else "Q") if can else ""
+	var kw := tw(kn, 7) * SM + 9 if kn != "" else 0.0
+	var w := maxf(tw(body), tw(who, 7)) * SM + 21 + kw
+	var r := Rect2(right - w, y, w, 23)
+	rr(r, 5, Color(PANEL, 0.92))
+	_mini_phone(ph, Rect2(r.position.x + 5, y + 6, 5.6, 11), true)
+	at(Vector2(r.position.x + 15, y + 4), SM)
+	tx(0, 0, who, C(19, 20, 23), 7)
+	tx(0, 12, body, Color.WHITE)
+	at()
+	if kn != "":
+		_keycap(r.end.x - kw + 1, y + 7.5, kn)
+	if can:
+		hit(r, open.bind(ph, String(banner["chat"])))
+
+# 볼 곳 표시: main.gd가 자리를 계산해 준다 [{at, k, fresh, on}]
+func _draw_marks() -> void:
+	for m in marks:
+		var p: Vector2 = m["at"]
+		if m["fresh"]:
+			var s := (9.6 if m["on"] else 7.6) * float(m["k"])
+			at(p - Vector2(s, s) / 2, s / 40.0)
+			rr(Rect2(-2, -1, 44, 46), 9, Color(0, 0, 0, 0.35))
+			rr(Rect2(0, 0, 40, 40), 8, YELLOW)
+			at(p, s / 14.0)
+			txc(0, -6.4, "1", H("1b1706"), 12)
+		else:
+			at(p, 0.25)
+			rr(Rect2(-7, -7, 14, 14), 7, Color(0, 0, 0, 0.45))
+			rr(Rect2(-4, -4, 8, 8), 4, Color(1, 1, 1, 0.92))
+		at()
+	if dot:
+		at(Vector2(160, 120), 0.25)
+		rr(Rect2(-6, -6, 12, 12), 6, Color(0, 0, 0, 0.35))
+		rr(Rect2(-3, -3, 6, 6), 3, Color(1, 1, 1, 0.92))
+		at()
+	# 가리킨 것의 이름
+	if not label.is_empty() and label["visible"]:
+		var p: Vector2 = label["position"]
+		var kw := 0.0
+		if label["key"]:
+			kw = 10.0
+		rr(Rect2(p.x - 4, p.y - 2.6, tw(label["text"]) * 0.68 + 8 + kw, 12.6), 3, Color(PANEL, 0.78))
+		if kw > 0.0:
+			_keycap(p.x - 1.5, p.y - 0.2, "E")
+		at(p + Vector2(kw, 0), 0.68)
+		tx(0, 0, label["text"], Color.WHITE)
+		at()
 
 # 지금 할 일: 바뀌면 잠깐 크게, 그다음에는 시계 아래 한 줄
 func _draw_task() -> void:
@@ -473,136 +642,173 @@ func _draw_task() -> void:
 	var k := S.task()
 	if k.is_empty() or talking():
 		return
-	var bn: bool = not banner.is_empty() and clock < banner["until"]
-	if _task_show > 0.0 and not bn:
-		var lines := wrapt(String(k["t"]), 150)
-		var sub := wrapt(String(k.get("sub", "")), 150) if k.get("sub", "") != "" else []
-		var h := 16.0 + (lines.size() + sub.size()) * LH + 3
-		rr(Rect2(5, 20, 162, h), 2, PANEL)
-		fill(Rect2(5, 22, 2, h - 4), YELLOW)
-		tx(12, 24, "할 일", YELLOW, 7)
-		draw_lines(lines, 12, 35, Color.WHITE, TH["unni"])
-		draw_lines(sub, 12, 35 + lines.size() * LH, C(19, 21, 24), TH["unni"])
-		_task_h = 20 + h
-	elif not bn:
-		fill(Rect2(6, 22, 2, 8), YELLOW)
-		tx_out(11, 21, String(k["t"]), C(24, 25, 26), 7)
+	if _task_show > 0.0:
+		var lines := wrapt(String(k["t"]), 210)
+		var sub := wrapt(String(k.get("sub", "")), 210) if k.get("sub", "") != "" else []
+		var h := (lines.size() + sub.size()) * LH + 14.0
+		grad(Rect2(0, 20, 190, h * 0.68 + 10), Color(0, 0, 0, 0.62), Color(0, 0, 0, 0), true)
+		at(Vector2(11, 24), 0.68)
+		dr(Rect2(0, 1, 2.4, h), YELLOW)
+		tx(9, 0, "할 일", YELLOW, 7, 0.8)
+		draw_lines(lines, 9, 12, Color.WHITE, TH["unni"], Rect2(), 0.8)
+		draw_lines(sub, 9, 12 + lines.size() * LH, C(23, 24, 26), TH["unni"], Rect2(), 0.8)
+		at()
+		_task_h = 24 + h * 0.68
+	else:
+		at(Vector2(11, 23), SM)
+		dr(Rect2(0, 0, 2.4, 11), YELLOW)
+		tx(8, -0.5, String(k["t"]), C(29, 29, 29), 9, 1.2)
+		at()
 
 # 조작 안내: 키 모양 상자와 할 일
 func _draw_prompt() -> void:
 	if prompt.is_empty():
 		return
-	var w := tw(prompt["t"]) + 6
-	for key in prompt["keys"]:
-		w += tw(key) + 13
 	var side := up != ""
-	var x := 160 - w / 2
-	var y := 204.0
-	if side:
-		var lines := wrapt(String(prompt["t"]), SIDE_W - 10)
-		var h := 21 + lines.size() * LH
-		y = 202 - h
-		rr(Rect2(SIDE, y, SIDE_W, h + 2), 2, PANEL)
-		_keycap(SIDE + 5, y + 4, prompt["keys"][0])
-		draw_lines(lines, SIDE + 5, y + 20, Color.WHITE, TH["unni"])
-		return
-	rr(Rect2(x - 5, y - 3, w + 8, 19), 3, PANEL)
+	var w := tw(prompt["t"]) * 0.68 + 3
 	for key in prompt["keys"]:
-		x += _keycap(x, y, key)
-	tx(x + 3, y + 2, prompt["t"], Color.WHITE)
+		w += _keyw(key) + 2.5
+	var x := SIDE if side else 160 - w / 2
+	var y := 207.0 if side else 211.0
+	if not side:
+		rr(Rect2(x - 5, y - 2.5, w + 10, 13.5), 4, Color(PANEL, 0.72))
+	for key in prompt["keys"]:
+		x += _keycap(x, y, key) + 2.5
+	at(Vector2(x + 1, y + 0.4), 0.68)
+	tx(0, 0, prompt["t"], Color.WHITE)
+	at()
 
-func _keycap(x: float, y: float, k: String) -> float:
-	var w := tw(k) + 9
-	rr(Rect2(x, y, w, 14), 2, C(15, 14, 12))
-	rr(Rect2(x, y, w, 12), 2, C(29, 28, 25))
-	tx(x + 5, y + 1, k, C(3, 3, 4))
-	return w + 3
+func _keyw(k: String) -> float:
+	return maxf(8.0, tw(k, 7) * SM + 5)
+
+# 키 모양: 가는 테두리의 둥근 네모 (화면 좌표)
+func _keycap(x: float, y: float, k: String, a := 1.0) -> float:
+	var w := _keyw(k)
+	at(Vector2(x, y), 0.25)
+	rr(Rect2(0, 0, w * 4, 33), 7, Color(0.1, 0.105, 0.13, 0.75 * a), 2, Color(1, 1, 1, 0.62 * a))
+	at(Vector2(x + w / 2, y + 1.7), SM)
+	txc(0, 0, k, Color(1, 1, 1, a), 7)
+	at()
+	return w
 
 func _draw_toast() -> void:
-	if toast.is_empty() or clock > toast["until"]:
-		return
-	var s: String = toast["t"]
-	if up != "" and not book:
-		note(SIDE, 6, SIDE_W, s, YELLOW, 4)
-	else:
-		var w := minf(tw(s) + 12, 300)
-		var y := maxf(36.0, _task_h + 4) if not book else 219.0
-		if not book and _sound_on():
-			y = maxf(36.0, _task_h + 4) + wrapt(String(sound["t"]), 250).size() * LH + 9   # 소리 자막(한 줄이나 두 줄) 아래
-		if laptop:
-			y = 200.0   # 노트북 화면 아래 테두리 위 (화면 글자를 가리지 않게)
-		if talking():
-			y = maxf(2.0, talk_top - 20)   # 문 앞 대화 상자 바로 위 (선택지를 가리지 않게)
-		var cx := 160.0
-		if talking() and y < 34 and not banner.is_empty() and clock < banner["until"]:
-			# 위에 다른 휴대폰 알림이 떠 있으면 말하는 사람 이름 줄의 오른쪽에
-			y = talk_top + 3
-			cx = 308 - w / 2
-		rr(Rect2(cx - w / 2, y, w, 15), 2, PANEL)
-		tx(cx + 6 - w / 2, y + 3, clip(s, 288), YELLOW)
+	if toast.is_empty() or clock > toast["until"] or (up != "" and not book and not laptop):
+		return   # 휴대폰을 들고 있을 때는 옆 칸(_draw_side)이 보여 준다
+	var s := clip(String(toast["t"]), 410)
+	var w := tw(s) * 0.68 + 14
+	var y := maxf(38.0, _task_h + 5)
+	if _sound_on():
+		y += wrapt(String(sound["t"]), 250).size() * LH * 0.68 + 9   # 소리 자막 아래
+	if book:
+		y = 226.0
+	elif laptop:
+		y = 213.0
+	elif talking():
+		y = 124.0   # 카메라 화면 아래쪽
+	rr(Rect2(160 - w / 2, y, w, 12.6), 4, Color(PANEL, 0.88))
+	at(Vector2(160, y + 2.4), 0.68)
+	txc(0, 0, s, YELLOW)
+	at()
 
 # 휴대폰을 들고 있을 때 오른쪽: 지금 떠오른 생각 하나, 다른 휴대폰 알림, 버튼
 func _draw_side() -> void:
-	# 위에서부터 쌓는다: 알림 토스트(_draw_toast가 그린다) → 소리 → 지금 생각
-	var y := 6.0
+	var other := "choa" if up == "unni" else "unni"
+	var y := 14.0
+	if _banner_on() and banner["phone"] == other and (other == "choa" or have_unni):
+		_notice(309.0, 7.0)
+		y = 38.0
 	if not toast.is_empty() and clock < toast["until"]:
-		y += wrapt(String(toast["t"]), SIDE_W - 8).size() * LH + 9
+		var tl := wrapt(String(toast["t"]), SIDE_W / 0.68 - 8)
+		at(Vector2(SIDE, y), 0.68)
+		dr(Rect2(0, 1, 2.4, tl.size() * LH - 2), YELLOW)
+		draw_lines(tl, 8, 0, YELLOW, TH["unni"])
+		at()
+		y += tl.size() * LH * 0.68 + 7
 	if _sound_on():
-		var sl := wrapt(String(sound["t"]), SIDE_W - 20)
-		var sh := sl.size() * LH + 6
-		rr(Rect2(SIDE, y, SIDE_W, sh), 2, PANEL)
-		icon(IC_SOUND, SIDE + 4, y + 4, C(20, 23, 27))
-		draw_lines(sl, SIDE + 15, y + 3, C(24, 27, 30), TH["unni"])
-		y += sh + 4
-	y = maxf(y, 50.0)
-	var thought_bottom := y
+		var sl := wrapt(String(sound["t"]), SIDE_W / 0.68 - 18)
+		icon(IC_SOUND, SIDE, y + 1, C(21, 24, 28), 7.0)
+		at(Vector2(SIDE + 11, y), 0.68)
+		draw_lines(sl, 0, 0, C(25, 27, 30), TH["unni"])
+		at()
+		y += sl.size() * LH * 0.68 + 7
+	y = maxf(y, 56.0)
 	if S.thoughts.size():
 		var t: Dictionary = S.thoughts[-1]
-		var lines := wrapt(t["t"], SIDE_W - 10)
-		var h := lines.size() * LH + 19
-		rr(Rect2(SIDE, y, SIDE_W, h), 2, PANEL)
-		tx(SIDE + 5, y + 4, "초아 · " + String(t["w"]), C(14, 14, 13), 7)
-		draw_lines(lines, SIDE + 5, y + 15, PANEL_T, TH["unni"])
-		thought_bottom = y + h
-	# 다른 휴대폰에 온 알림
-	var other := "choa" if up == "unni" else "unni"
-	if not banner.is_empty() and clock < banner["until"] and banner["phone"] == other and (other == "choa" or have_unni):
-		# 생각과 겹치면 생각 아래로 (자리가 없으면 아래 버튼 바로 위까지)
-		var by := clampf(thought_bottom + 4, 170.0, 174.0)
-		var r := Rect2(SIDE, by, SIDE_W, 30)
-		rr(r, 3, TH[other]["body"])
-		tx(SIDE + 5, by + 4, clip(("초아 폰 · " if other == "choa" else "언니 폰 · ") + String(banner["who"]), SIDE_W - 10, 7), TH[other]["edge"], 7)
-		tx(SIDE + 5, by + 15, clip(banner["text"], SIDE_W - 10), Color.WHITE)
-		var bc: String = banner["chat"]
-		hit(r, open.bind(other, bc))
+		at(Vector2(SIDE, y), SM)
+		tx(0, 0, "초아", PINK, 7)
+		tx(tw("초아", 7) + 6, 0, String(t["w"]), C(15, 16, 18), 7)
+		var lines := wrapt(t["t"], SIDE_W / 0.76)
+		at(Vector2(SIDE, y + 8), 0.76)
+		draw_lines(lines, 0, 0, PANEL_T, TH["unni"])
+		at()
+		y += 8 + lines.size() * LH * 0.76 + 7
+	# 언니 폰의 대화방: 이 사람에게 쓰는 언니 말투 (수첩을 펴지 않아도 되게)
+	var v: Dictionary = nav[up]
+	if up == "unni" and v["view"] == "chat" and S.D["pairs"].has(v["chat"]) and v["chat"] != "cho":
+		var bottom := 204.0 if not prompt.is_empty() else 218.0
+		if y + 74 <= bottom:
+			_tone_table(String(v["chat"]), y)
 	_draw_prompt()
-	# 버튼: 아이콘 + 작은 이름
-	var btns: Array = [["내리기", IC_DOWN, down]]
+	# 아래: 키와 이름 (누를 수도 있다)
+	var btns: Array = [["우클릭", "내리기", down]]
 	if S.pro == "":
-		btns.append(["수첩", IC_BOOK, _open_book])
+		btns.append(["N", "수첩", _open_book])
 	if have_unni:
-		btns.append(["초아 폰" if up == "unni" else "언니 폰", IC_PHONE, open.bind(other, "")])
-	var bw := 32.0
+		btns.append(["Q" if up == "unni" else "Tab", "초아 폰" if up == "unni" else "언니 폰", open.bind(other, "")])
 	var bx := SIDE
 	for b in btns:
-		var r := Rect2(bx, 208, bw, 28)
-		rr(r, 3, C(6, 7, 9))
-		var ic: Array = b[1]
-		icon(ic, bx + bw / 2 - ic[0].length() / 2, 212, C(24, 25, 26))
-		tx(bx + bw / 2 - tw(b[0], 7) / 2, 225, b[0], C(24, 25, 26), 7)
-		hit(r, b[2])
-		bx += bw + 3
+		var kw := _keycap(bx, 222, b[0], 0.9)
+		at(Vector2(bx + kw + 3, 223.4), SM)
+		tx(0, -0.6, b[1], C(24, 25, 26))
+		var lw := tw(b[1]) * SM
+		at()
+		hit(Rect2(bx - 2, 218, kw + lw + 7, 17), b[2])
+		bx += kw + lw + 10
+
+func _tone_table(pair: String, y: float) -> void:
+	dr(Rect2(SIDE, y, 118, 0.5), Color(1, 1, 1, 0.16))
+	at(Vector2(SIDE, y + 6), SM)
+	tx(0, 0, "%s에게 쓰는 언니 말투" % S.D["pairs"][pair], C(18, 19, 21), 7)
+	var yy := 14.0
+	for cat in S.D["cats"]:
+		var t := tone(pair, cat)
+		if t[0].is_empty() and int(t[1]) == 0:
+			continue
+		tx(0, yy, cat, C(18, 19, 21))
+		tx(58, yy, "  ".join(t[0]) if t[0].size() else "?", YELLOW if t[0].size() else C(14, 15, 17))
+		yy += 16
+	at()
+
+# 모은 말투: [모은 것들, 아직 못 모은 수]
+func tone(pair: String, cat: String) -> Array:
+	var have: Array = []
+	var miss := 0
+	for id in S.D["exprs"]:
+		var x: Dictionary = S.D["exprs"][id]
+		if x["pair"] == pair and x["cat"] == cat:
+			if S.got.has(id):
+				have.append(x["text"])
+			else:
+				miss += 1
+	return [have, miss]
 
 # ---------- 휴대폰 ----------
 func _draw_phone(ph: String, oy: float) -> void:
 	var th: Dictionary = TH[ph]
-	var sy := oy + 10
+	var sy := ST
 	var v: Dictionary = nav[ph]
-	# 몸체
-	rr(Rect2(PX, oy, PW, 270), 10, th["edge"])
-	rr(Rect2(PX + 1, oy + 1, PW - 2, 268), 9, th["body"])
-	fill(Rect2(SX, sy, SW, 260), th["bg"])
 	var view: String = v["view"]
+	# 몸체 (선을 가늘게 그리려고 1/4 좌표를 쓴다)
+	var b := Rect2(PHONE.position * 4, PHONE.size * 4)
+	at(Vector2(0, oy), 0.25)
+	rr(b.grow(10), 60, Color(0, 0, 0, 0.3))
+	rr(Rect2(b.end.x - 3, b.position.y + 190, 7, 78), 3, th["edge"])
+	rr(b.grow(2), 54, th["edge"])
+	rr(b, 52, th["body"])
+	# 화면 안쪽
+	layer(Rect2(GLASS.position + Vector2(0, oy), GLASS.size))
+	at(Vector2(GLASS.position.x - SX * PH_K, GLASS.position.y - ST * PH_K + oy), PH_K)
+	fill(Rect2(SX, sy, SW + 1, SB - sy), th["bg"])
 	match view:
 		"lock": _v_lock(ph, sy)
 		"home": _v_home(ph, sy)
@@ -620,33 +826,33 @@ func _draw_phone(ph: String, oy: float) -> void:
 	# 상태 표시줄: 시각과 배터리만
 	var dark := view in ["lock", "home"]
 	if not dark:
-		fill(Rect2(SX, sy, SW, BAR), th["head"])
-	var sc: Color = C(26, 27, 28) if dark else th["dim"]
-	tx(SX + 5, sy + 1, S.now(), sc, 7)
-	var bx := SX + SW - 18
-	frame(Rect2(bx, sy + 2, 12, 6), sc)
-	fill(Rect2(bx + 12, sy + 4, 1, 2), sc)
-	fill(Rect2(bx + 2, sy + 4, 3 if ph == "unni" else 7, 2), YELLOW if ph == "unni" else sc)
-	# 위쪽 테두리: 스피커
-	fill(Rect2(PX + 4, oy, PW - 8, 10), th["body"])
-	rr(Rect2(PX, oy, PW, 12), 10, th["edge"])
-	rr(Rect2(PX + 1, oy + 1, PW - 2, 11), 9, th["body"])
-	fill(Rect2(PX + PW / 2 - 14, oy + 4, 28, 2), C(1, 1, 2))
-	fill(Rect2(PX + 1, oy + 9, 1, 3), th["edge"])
-	fill(Rect2(PX + PW - 2, oy + 9, 1, 3), th["edge"])
+		fill(Rect2(SX, sy, SW + 1, BAR), th["head"])
+	var sc: Color = C(28, 29, 30) if dark else th["text"]
+	tx(SX + 16, sy + 6.5, S.now(), sc, 7)
+	var bx := SX + SW - 32
+	frame(Rect2(bx, sy + 7, 15, 8), sc, 2)
+	fill(Rect2(bx + 15.6, sy + 9.5, 1.4, 3), sc)
+	fill(Rect2(bx + 2, sy + 9, 3.6 if ph == "unni" else 9, 4), YELLOW if ph == "unni" else sc)
 	# 같은 휴대폰에 온 알림은 화면 위에 잠깐
 	var here: bool = (view == "chat" and v["chat"] == banner.get("chat", "")) or (view == "smsth" and "sms:" + String(v.get("sms", "")) == banner.get("chat", "")) or (view == "calls" and banner.get("chat", "") == "calls")
-	if not banner.is_empty() and banner["phone"] == ph and clock < banner["until"] and not here and view != "lock":
-		var r := Rect2(SX + 4, sy + BAR + 2, SW - 8, 28)
-		rr(r, 3, PANEL)
-		tx(r.position.x + 6, r.position.y + 4, banner["who"], C(17, 20, 22), 7)
-		tx(r.position.x + 6, r.position.y + 14, clip(banner["text"], SW - 22), C(30, 30, 30))
+	if _banner_on() and banner["phone"] == ph and not here and view != "lock":
+		var r := Rect2(SX + 6, sy + BAR + 2, SW - 12, 32)
+		rr(r, 9, H("08090d", 0.97))
+		tx(r.position.x + 10, r.position.y + 5, banner["who"], C(18, 20, 23), 7)
+		tx(r.position.x + 10, r.position.y + 16, clip(banner["text"], SW - 34), C(30, 30, 30))
 		var bc: String = banner["chat"]
 		hit(r, _goto_chat.bind(ph, bc))
 	if confirm != "":
 		_confirm_box(ph, sy)
 	if not pad.is_empty() and ph == "unni":
 		_draw_pad(ph, sy)
+	# 화면을 두르는 테와 앞 카메라
+	layer()
+	at(Vector2(0, oy), 0.25)
+	rr(b, 52, Color(0, 0, 0, 0), 18, th["body"])
+	rr(b.grow(2), 54, Color(0, 0, 0, 0), 2, th["edge"])
+	rr(Rect2(b.get_center().x - 46, GLASS.position.y * 4 + 14, 92, 24), 12, Color(0.01, 0.01, 0.015))
+	at()
 
 func _content_top(sy: float) -> float:
 	return sy + BAR + HEAD + 1
@@ -654,24 +860,31 @@ func _content_top(sy: float) -> float:
 func _header(ph: String, sy: float, title: String, back: String, right := "") -> void:
 	var th: Dictionary = TH[ph]
 	var y := sy + BAR
-	fill(Rect2(SX, y, SW, HEAD), th["head"])
-	fill(Rect2(SX, y + HEAD, SW, 1), th["line"])
-	icon(IC_BACK, SX + 6, y + 6, th["text"])
-	hit(Rect2(SX, y, 24, HEAD), _go.bind(ph, back))
+	fill(Rect2(SX, y, SW + 1, HEAD), th["head"])
+	dr(Rect2(SX, y + HEAD, SW + 1, 0.8), th["line"])
+	icon(IC_BACK, SX + 7, y + 4.5, th["text"])
+	hit(Rect2(SX, y, 28, HEAD), _go.bind(ph, back))
 	var rw := (tw(right, 7) + 14) if right != "" else 0.0
-	tx(SX + 17, y + 3, clip(title, SW - 24 - rw, 11), th["text"], 11)
+	tx(SX + 25, y + 4.5, clip(title, SW - 38 - rw, 12), th["text"], 12)
 	if right != "":
 		var lv: int = S.mood(nav[ph]["chat"])[1]
-		var col: Color = [C(6, 12, 11), C(18, 14, 3), C(22, 9, 3), RED][lv]
-		var w := tw(right, 7) + 8
-		rr(Rect2(SX + SW - w - 5, y + 4, w, 11), 3, col)
-		tx(SX + SW - w - 1, y + 5, right, Color.WHITE, 7)
+		var col: Color = [H("256a5c"), H("8a6a14"), H("a4471b"), RED][lv]
+		var w := tw(right, 7) + 12
+		rr(Rect2(SX + SW - w - 9, y + 5, w, 13), 6, col)
+		tx(SX + SW - w - 3, y + 7, right, Color.WHITE, 7)
 
-# 밤하늘 배경 (색 띠는 디더링이 부드럽게 이어 준다)
+# 큰 글씨 하나 (휴대폰 시계)
+func _big(cx: float, y: float, s: String, c: Color, m: float) -> void:
+	var o := O
+	var k := K
+	at(o + Vector2(cx, y) * k, k * m)
+	txc(0, 0, s, c, 24)
+	at(o, k)
+
+# 밤하늘 배경
 func _wall(sy: float) -> void:
-	for i in 24:
-		var k := i / 23.0
-		fill(Rect2(SX, sy + i * 10, SW, 10), C(3, 4, 8).lerp(C(6, 11, 13), k))
+	fill(Rect2(SX, sy, SW + 1, SB - sy), H("10141f"))
+	grad(Rect2(SX, sy, SW + 1, SB - sy), H("0f1220"), H("23384a"))
 
 func _v_lock(ph: String, sy: float) -> void:
 	_wall(sy)
@@ -723,7 +936,7 @@ func _v_home(ph: String, sy: float) -> void:
 		var cy := sy + 82 + int(i / 4) * 50
 		rr(Rect2(cx + 9, cy, 28, 28), 6, a[3])
 		var ic: Array = a[2]
-		icon(ic, cx + 23 - ic[0].length() / 2, cy + 14 - ic.size() / 2, Color.WHITE)
+		icon(ic, cx + 23 - ic[1] / 2, cy + 14 - ic[2] / 2, Color.WHITE)
 		tx(cx + 23 - tw(a[1]) / 2, cy + 32, a[1], C(28, 29, 30))
 		if a[4] > 0:
 			badge(cx + 41, cy - 4, a[4])
@@ -911,7 +1124,7 @@ func _time(ph: String, m: Dictionary, x: float, y: float, right: bool, region: R
 		var have: bool = S.got.has(id)
 		for k in int(ww):
 			if have or k % 2 == 0:
-				draw_rect(Rect2(x0 + k, y + 9, 1, 1), th["pick"])
+				dr(Rect2(x0 + k, y + 9, 1, 1), th["pick"])
 		hit(Rect2(x0 - 2, y - 3, ww + 4, 14), S.collect.bind(id), region)
 	if mark != "":
 		tx(x0 - tw(mark, 7) - 3 if right else x0 + ww + 3, y, mark, YELLOW, 7)
@@ -1425,7 +1638,7 @@ func _v_settings(ph: String, sy: float) -> void:
 	for i in S.D["devices"].size():
 		var d: Array = S.D["devices"][i]
 		var ic: Array = icons[i]
-		icon(ic, SX + 8 + (12 - ic[0].length()) / 2, y + 6, th["text"])
+		icon(ic, SX + 8 + (12 - ic[1]) / 2, y + 6, th["text"])
 		tx(SX + 28, y + 2, d[0], th["text"])
 		tx(SX + 28, y + 16, String(d[1]).replace("{laptop}", S.laptop_at).replace("{pc}", S.pc_at), th["acc"] if i == 0 else th["dim"], 7)
 		y += 30
@@ -2523,7 +2736,7 @@ func _one(cx: float, cy: float, k: float, c: Color) -> void:
 	for j in ONE.size():
 		for i in 5:
 			if ONE[j][i] == "#":
-				draw_rect(Rect2(roundf(cx + (i - 2.5) * k), roundf(cy + (j - 5.5) * k), ceilf(k), ceilf(k)), c)
+				dr(Rect2(roundf(cx + (i - 2.5) * k), roundf(cy + (j - 5.5) * k), ceilf(k), ceilf(k)), c)
 
 func _btn(r: Rect2, s: String, cb: Callable, main := false) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -2536,7 +2749,7 @@ func _btn(r: Rect2, s: String, cb: Callable, main := false) -> void:
 func _draw_title() -> void:
 	# 왼쪽을 어둡게 눌러 글자 자리를 만든다
 	for i in 40:
-		draw_rect(Rect2(i * 5, 0, 5, 240), Color(0, 0, 0.01, 0.9 * pow(1.0 - i / 40.0, 0.8)))
+		dr(Rect2(i * 5, 0, 5, 240), Color(0, 0, 0.01, 0.9 * pow(1.0 - i / 40.0, 0.8)))
 	if title_page == 1:
 		_draw_title_mode()
 		return
