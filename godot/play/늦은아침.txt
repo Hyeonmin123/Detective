@@ -1,7 +1,6 @@
 # 늦은 아침: 휴대폰만 보고 신고하지 않는다. 도겸은 돌려보낸다
 tap 기본 모드
 tap 시작
-spot 책상
 spot 책상 위
 spot 언니 휴대폰
 tap 눌러서 잠금 해제
@@ -9,11 +8,8 @@ type 1103
 tap 내리기
 back
 back
-turn
 spot 불 끄기
-turn
 until 03:07
-turn
 spot 문
 say
 tap …언니 자요
@@ -21,7 +17,6 @@ say
 tap …오늘은
 say
 have flag met_mj
-turn
 until 03:42
 # 화면을 연 채 3막 문자
 hud 언니 폰
@@ -39,14 +34,12 @@ back
 back
 tap 내리기
 until 05:32
-turn
 spot 문
 say
 tap (문은 열지 않고
 say
 spot 문
 shot 02_wait
-turn
 until 06:36
 shot 03_dawn
 until 07:00

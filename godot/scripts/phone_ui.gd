@@ -88,6 +88,8 @@ var confirm := ""
 var pad := {}                 # 번호 칸: {"for": "lock"|"album", "in": "", "msg": ""}
 var title := false            # 시작 화면
 var title_mode := "story"
+var pause := false            # 잠깐 멈춤 (걷다가 Esc, 다른 창으로 갔을 때)
+var sens := 1.0               # 마우스 빠르기
 var rec_on := false           # 클릭 점검(playtest.gd): 그린 글자와 상자를 순서대로 적는다
 var rec: Array = []           # [Rect2, 글자] (상자는 글자가 "")
 var toast := {}               # {t, until}
@@ -123,7 +125,7 @@ func talking() -> bool:
 	return not S.talk.is_empty()
 
 func blocking() -> bool:
-	return title or up != "" or book or talking() or laptop or not S.ending.is_empty()
+	return title or pause or up != "" or book or talking() or laptop or not S.ending.is_empty()
 
 func _process(delta: float) -> void:
 	clock += delta
@@ -344,6 +346,8 @@ func _draw() -> void:
 		_draw_ending()
 		return
 	_draw_toast()
+	if pause:
+		_draw_pause()
 
 # 꽉 찬 상자에 글 (방 위에 올리는 글은 모두 이걸로)
 func note(x: float, y: float, w: float, text: String, c: Color, pad := 5.0) -> float:
@@ -371,6 +375,7 @@ func _draw_hud() -> void:
 			for k in 3:
 				fill(Rect2(x + 5, 220 + k * 3, 6 - (2 if k == 2 else 0), 1), INK_DIM)
 			hit(r, _open_book)
+			tx_out(x + 5, 203, "N", C(24, 25, 27), 7)
 		else:
 			var th: Dictionary = TH[it]
 			var n := S.unread_all(it)
@@ -382,6 +387,9 @@ func _draw_hud() -> void:
 			if n > 0:
 				badge(x + 18, 208, n)
 			hit(r, open.bind(it, ""))
+			if n == 0:
+				var kn := "Tab" if it == "unni" or not have_unni else "Q"
+				tx_out(x + 8 - tw(kn, 7) / 2, 203, kn, C(24, 25, 27), 7)
 		x += 19.0
 	# 알림
 	if not banner.is_empty() and clock < banner["until"]:
@@ -389,6 +397,9 @@ func _draw_hud() -> void:
 		rr(r, 3, PANEL)
 		var who := "초아 폰" if banner["phone"] == "choa" else "언니 폰"
 		tx(r.position.x + 6, r.position.y + 4, who + " · " + banner["who"], C(17, 19, 22), 7)
+		if banner["phone"] == "choa" or have_unni:
+			var kn := "Tab" if banner["phone"] == "unni" or not have_unni else "Q"
+			tx(r.end.x - 5 - tw(kn, 7), r.position.y + 4, kn, YELLOW, 7)
 		tx(r.position.x + 6, r.position.y + 14, clip(banner["text"], 168), C(30, 30, 30))
 		var bp: String = banner["phone"]
 		var bc: String = banner["chat"]
@@ -1888,6 +1899,10 @@ func _goto_chat(ph: String, chat: String) -> void:
 		banner = {}
 
 func back() -> void:
+	if pause:
+		pause = false
+		queue_redraw()
+		return
 	if talking() or not S.ending.is_empty():
 		return
 	if laptop:
@@ -2329,7 +2344,7 @@ func _draw_title() -> void:
 	tx(160 - tw("시작") / 2, 194, "시작", Color.WHITE)
 	hit(b, _title_start)
 	tx(160 - tw("금요일 새벽 1시, 언니의 원룸", 7) / 2, 214, "금요일 새벽 1시, 언니의 원룸", C(12, 13, 14), 7)
-	var how := "왼쪽 클릭 보기 · 오른쪽 클릭 뒤로 · T 시간 빨리 · F11 전체 화면"
+	var how := "W A S D 걷기 · 마우스 둘러보기 · 클릭 보기 · Esc 멈춤, 도움말"
 	tx(160 - tw(how, 7) / 2, 227, how, C(17, 18, 20), 7)
 	# 끝내기: 전체 화면에서도 나갈 수 있게
 	var q := Rect2(274, 6, 40, 15)
@@ -2339,6 +2354,43 @@ func _draw_title() -> void:
 
 func _title_pick(m: String) -> void:
 	title_mode = m
+
+const SETTINGS := "user://settings.cfg"
+
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) == OK:
+		sens = clampf(float(cf.get_value("mouse", "sens", 1.0)), 0.2, 3.0)
+
+func _set_sens(d: float) -> void:
+	sens = clampf(snappedf(sens + d, 0.1), 0.2, 3.0)
+	var cf := ConfigFile.new()
+	cf.set_value("mouse", "sens", sens)
+	cf.save(SETTINGS)
+
+func _draw_pause() -> void:
+	hits.clear()
+	fill(Rect2(0, 0, 320, 240), C(1, 1, 2))
+	tx(160 - tw("잠깐 멈춤", 11) / 2, 34, "잠깐 멈춤", Color.WHITE, 11)
+	var b := Rect2(100, 62, 120, 22)
+	rr(b, 3, C(7, 21, 11))
+	tx(160 - tw("계속하기") / 2, 68, "계속하기", Color.WHITE)
+	hit(b, back)
+	var s := "마우스 빠르기  %.1f" % sens
+	tx(160 - tw(s) / 2, 102, s, C(26, 27, 29))
+	for d in [[-0.1, 72, "느리게"], [0.1, 208, "빠르게"]]:
+		var r := Rect2(d[1], 97, 40, 18)
+		rr(r, 3, C(8, 10, 14))
+		tx(r.get_center().x - tw(d[2]) / 2, 101, d[2], C(28, 29, 30))
+		hit(r, _set_sens.bind(d[0]))
+	var keys := [["W A S D", "걷기"], ["마우스", "둘러보기"], ["클릭, E", "보기, 집기"], ["오른쪽 클릭", "뒤로"], ["Tab / Q / N", "언니 폰 / 초아 폰 / 수첩"], ["T", "시간 빨리"], ["F11", "전체 화면"]]
+	for i in keys.size():
+		tx(150 - tw(keys[i][0], 7), 128 + i * 11, keys[i][0], C(28, 25, 10), 7)
+		tx(160, 128 + i * 11, keys[i][1], C(22, 23, 25), 7)
+	var q := Rect2(125, 212, 70, 18)
+	rr(q, 3, C(9, 6, 7))
+	tx(160 - tw("게임 끝내기") / 2, 216, "게임 끝내기", C(26, 24, 24))
+	hit(q, _quit)
 
 func _quit() -> void:
 	get_tree().quit()

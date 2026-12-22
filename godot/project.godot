@@ -5,7 +5,7 @@ config_version=5
 
 config/name="1"
 config/description="언니가 나에게 메시지를 보냈다"
-config/version="0.1.0"
+config/version="0.2.0"
 config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
@@ -16,8 +16,12 @@ window/size/viewport_width=320
 window/size/viewport_height=240
 window/size/window_width_override=1280
 window/size/window_height_override=960
-window/stretch/mode="viewport"
+window/stretch/mode="canvas_items"
 window/stretch/scale_mode="integer"
+
+[gui]
+
+fonts/dynamic_fonts/use_oversampling=false
 
 [rendering]
 
@@ -27,7 +31,7 @@ textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
 limits/opengl/max_lights_per_object=16
 lights_and_shadows/positional_shadow/atlas_size=4096
-anti_aliasing/quality/msaa_3d=0
+anti_aliasing/quality/msaa_3d=2
 
 [shader_globals]
 

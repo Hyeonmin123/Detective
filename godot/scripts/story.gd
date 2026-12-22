@@ -499,6 +499,11 @@ func collect(id: String) -> void:
 		clue("dot_both")
 	changed.emit()
 
+# 이 자리에서 아직 못 본 것이 있는가 (방의 노란 '1')
+func spot_new(view: String) -> bool:
+	var s0: Dictionary = D["spots"].get(view, {})
+	return not s0.is_empty() and not seen_think.has(view + "|" + String(pick_alt(s0)["think"]))
+
 func spot(view: String) -> void:
 	var s0: Dictionary = D["spots"].get(view, {})
 	if s0.is_empty():

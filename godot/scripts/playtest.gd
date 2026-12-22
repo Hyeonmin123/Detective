@@ -6,9 +6,9 @@
 # 대본 한 줄에 하나. '#'으로 시작하면 설명.
 #   tap 글자        글자가 보이는 자리를 누른다 (안 보이면 휠을 굴려 찾는다). tap? 는 없어도 넘어간다
 #   see 글자        글자가 보이는지만 확인한다 (nosee: 안 보여야 한다)
-#   spot 이름       방의 클릭 자리로 마우스를 옮겨 누른다
-#   hud 초아 폰      방에 있을 때 오른쪽 아래 그림을 누른다 (언니 폰, 초아 폰, 수첩)
-#   turn            화면 아래를 눌러 돌아선다        back  오른쪽 클릭
+#   spot 이름       그 자리까지 W 키와 마우스로 걸어가 바라보고 누른다 (멈춘 화면에서는 커서를 옮겨 누른다)
+#   hud 초아 폰      휴대폰이나 수첩을 든다. 걷는 중에는 키(Tab, Q, N), 멈춘 화면에서는 그림을 누른다
+#   back            오른쪽 클릭        turn  화면 아래 '돌아가기'를 누른다
 #   type 글자       키보드로 친다      enter / esc
 #   say             문 앞 대화를 고를 것이 나올 때까지 눌러 넘긴다
 #   until 05:30     T 키로 빨리 돌려 그 시각까지      pass 3  게임 시간 3분
@@ -24,6 +24,7 @@ var fails: Array = []
 var warns := {}
 var n_tap := 0
 var n_wheel := 0
+var n_walk := 0.0
 var line_no := 0
 var t0 := 0
 
@@ -257,39 +258,141 @@ func spot(name: String) -> void:
 	if ui().blocking():
 		await fail("'%s': 방이 가려져 있다" % name)
 		return
-	var idx := -1
-	var hs: Array = m().hotspots.get(m().view, [])
-	for i in hs.size():
-		if m()._hs_label(hs[i]) == name or hs[i][3] == name:
-			idx = i
-	if idx < 0:
-		await fail("%s에 '%s' 자리가 없다" % [m().view, name])
-		return
-	# 마우스를 옮기면 시선도 따라가므로, 이름이 뜰 때까지 따라간다
-	var hit_ok := false
-	lim = secs(3)
-	var on := 0
-	while Time.get_ticks_msec() < lim:
-		var p: Vector3 = hs[idx][0]
-		if m().view == "C6":
-			p += m().DRAWER_OFS
-		var sp: Vector2 = m().cam.unproject_position(p)
-		await move(sp.clamp(Vector2(1, 1), Vector2(318, 238)))
-		on = on + 1 if m().hover == idx else 0
-		if on > 5:
-			hit_ok = true
+	var idx := _find_spot(name)
+	for i in 3:
+		if idx >= 0 or m().view == "W":
 			break
-	if not hit_ok:
-		var h: int = m().hover
-		await fail("%s의 '%s' 위에 마우스를 올려도 이름이 뜨지 않는다 (대신 '%s')" % [m().view, name, hs[h][3] if h >= 0 else "없음"])
+		await button(MOUSE_BUTTON_RIGHT)   # 지금 보는 화면에 없으면 뒤로 나가서 걸어간다
+		await _still()
+		idx = _find_spot(name)
+	if idx < 0:
+		await fail("'%s' 자리가 없다" % name)
 		return
-	if ui().over_button(get_viewport().get_mouse_position()):
-		await fail("%s의 '%s' 자리를 화면 버튼이 가린다" % [m().view, name])
-		return
+	var h: Array = m().hotspots[m().view][idx]
+	if m().view == "W":
+		if not await walk_to(h) or not await aim(h, idx):
+			return
+	else:
+		await move(m().cam.unproject_position(m()._hs_pos(h)).clamp(Vector2(1, 1), Vector2(318, 238)))
+		await frames(3)
+		if m().hover != idx:
+			await fail("%s의 '%s' 위에 마우스를 올려도 이름이 뜨지 않는다" % [m().view, name])
+			return
+		if ui().over_button(get_viewport().get_mouse_position()):
+			await fail("%s의 '%s' 자리를 화면 버튼이 가린다" % [m().view, name])
+			return
 	n_tap += 1
 	say("방 '%s'" % name)
 	await button(MOUSE_BUTTON_LEFT)
 	await _still()
+
+func _find_spot(name: String) -> int:
+	var hs: Array = m().hotspots.get(m().view, [])
+	for i in hs.size():
+		if m()._hs_label(hs[i]) == name or hs[i][3] == name:
+			return i
+	return -1
+
+# ---------- 걷기 ----------
+# 마우스를 이만큼 움직인 것처럼 (걷는 동안의 시선)
+func turn_by(dyaw: float, dpitch: float) -> void:
+	var ev := InputEventMouseMotion.new()
+	var d := Vector2(-dyaw, -dpitch) / (0.0022 * ui().sens)
+	ev.relative = d
+	ev.screen_relative = d
+	ev.position = get_viewport().get_final_transform() * Vector2(160, 120)
+	Input.parse_input_event(ev)
+
+func hold(code: Key, down: bool) -> void:
+	var ev := InputEventKey.new()
+	ev.keycode = code
+	ev.physical_keycode = code
+	ev.pressed = down
+	Input.parse_input_event(ev)
+
+# 바닥을 10cm 칸으로 나눠 길을 찾는다. 걷는 것 자체는 게임의 충돌을 그대로 거친다
+var _g: AStarGrid2D
+
+func _grid() -> AStarGrid2D:
+	if _g:
+		return _g
+	var g := AStarGrid2D.new()
+	_g = g
+	g.region = Rect2i(0, 0, 34, 71)
+	g.cell_size = Vector2(0.1, 0.1)
+	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	g.update()
+	for x in 34:
+		for y in 71:
+			var c := Vector2(x, y) * 0.1
+			g.set_point_solid(Vector2i(x, y), m().push_out(c).distance_to(c) > 0.012)
+	return g
+
+func walk_to(h: Array) -> bool:
+	var goal: Vector3 = h[0]
+	var here := func() -> Vector2: return Vector2(m().pp.x, m().pp.z)
+	var ready := func(p: Vector2) -> bool:
+		var eye := Vector3(p.x, m().EYE, p.y)
+		return eye.distance_to(goal) < m().REACH - 0.35 and Vector2(goal.x, goal.z).distance_to(p) > 0.45 and m().clear_sight(eye, goal)
+	if ready.call(here.call()):
+		return true
+	var g := _grid()
+	var from := Vector2i((here.call() * 10.0).round())
+	if g.is_point_solid(from):
+		for d in [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 1), Vector2i(-1, -1), Vector2i(1, -1), Vector2i(-1, 1)]:
+			if g.is_in_boundsv(from + d) and not g.is_point_solid(from + d):
+				from += d
+				break
+	var cells: Array = []
+	for x in 34:
+		for y in 71:
+			var c := Vector2i(x, y)
+			if not g.is_point_solid(c) and ready.call(Vector2(c) * 0.1):
+				cells.append(c)
+	cells.sort_custom(func(u, v): return (u - from).length_squared() < (v - from).length_squared())
+	var way: Array = []
+	for c in cells:
+		way = g.get_id_path(from, c)
+		if way.size():
+			break
+	if way.is_empty():
+		await fail("'%s'까지 걸어갈 길이 없다" % h[3])
+		return false
+	var lim := secs(25)
+	hold(KEY_W, true)
+	# 앞쪽 0.3m 길목을 보며 걷는다 (느린 컴퓨터에서는 한 장에 10cm 넘게 가서, 칸마다 밟으려 하면 지나친다)
+	var at := 0
+	while at < way.size() - 1 and Time.get_ticks_msec() < lim:
+		var me: Vector2 = here.call()
+		for k in range(at, mini(at + 6, way.size())):
+			if (Vector2(way[k]) * 0.1).distance_to(me) < 0.2:
+				at = k
+		var d: Vector2 = Vector2(way[mini(at + 3, way.size() - 1)]) * 0.1 - me
+		if at >= way.size() - 2 or d.length() < 0.05:
+			break
+		turn_by(wrapf(atan2(-d.x, -d.y) - m().yaw, -PI, PI), clampf(-0.1 - m().pitch, -0.3, 0.3))
+		await get_tree().process_frame
+	hold(KEY_W, false)
+	await frames(8)
+	n_walk += way.size() * 0.1
+	if Time.get_ticks_msec() >= lim:
+		await fail("'%s'로 걸어가다 막혔다 (%.2f, %.2f)" % [h[3], m().pp.x, m().pp.z])
+		return false
+	return true
+
+func aim(h: Array, idx: int) -> bool:
+	var lim := secs(4)
+	var on := 0
+	while Time.get_ticks_msec() < lim:
+		var d: Vector3 = h[0] - m().pp
+		turn_by(clampf(wrapf(atan2(-d.x, -d.z) - m().yaw, -PI, PI), -0.5, 0.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()) - m().pitch, -0.5, 0.5))
+		await frames(1)
+		on = on + 1 if m().hover == idx and m().label.visible else 0
+		if on > 4:
+			return true
+	var o: int = m().hover
+	await fail("'%s'를 바라봐도 집히지 않는다 (대신 '%s', 자리 %.2f, %.2f)" % [h[3], m().hotspots["W"][o][3] if o >= 0 else "없음", m().pp.x, m().pp.z])
+	return false
 
 func _still() -> void:
 	var lim := secs(3)
@@ -340,7 +443,7 @@ func _run() -> void:
 		var sp := ln.split(" ", true, 1)
 		var a: String = sp[1].strip_edges() if sp.size() > 1 else ""
 		await step(sp[0], a)
-	print("[play] ===== 끝 %s · %s · 누름 %d · 휠 %d · 실패 %d · 살필 것 %d · %d초" % [path.get_file(), S().now(), n_tap, n_wheel, fails.size(), warns.size(), (Time.get_ticks_msec() - t0) / 1000])
+	print("[play] ===== 끝 %s · %s · 누름 %d · 휠 %d · 걸음 %.0fm · 실패 %d · 살필 것 %d · %d초" % [path.get_file(), S().now(), n_tap, n_wheel, n_walk, fails.size(), warns.size(), (Time.get_ticks_msec() - t0) / 1000])
 	for f in fails:
 		print("[play] 실패 ", f)
 	for k in warns:
@@ -369,6 +472,14 @@ func step(c: String, a: String) -> void:
 				return
 			n_tap += 1
 			say("그림 '%s'" % a)
+			if m().view == "W":
+				await key(KEY_N if a == "수첩" else (KEY_TAB if a == "언니 폰" or not ui().have_unni else KEY_Q))
+				lim = secs(3)
+				while Time.get_ticks_msec() < lim and ui().up != "" and ui().rise < 1.0:
+					await frames(1)
+				if not ui().blocking():
+					await fail("'%s'가 열리지 않는다" % a)
+				return
 			await move(Vector2(316 - (items.size() - items.find(a)) * 19 + 8, 224))
 			await frames(3)
 			if not m().label.visible or m().label.text != a:

@@ -12,7 +12,6 @@ have flag fake_learned_maknae
 back
 back
 until 01:35
-spot 책상
 spot 책상 위
 spot 노트북
 nosee 닫기
@@ -25,15 +24,11 @@ type 1103
 tap 말풍선
 tap 엄마
 key Tab
-turn
-turn
-turn
 spot 걸쇠 걸기
 until 03:12
-have view V1
+have view W
 shot 01_crack
 until 03:35
-turn
 hud 언니 폰
 back
 back
@@ -48,7 +43,6 @@ shot 02_thoughts
 tap 추리
 esc
 until 05:32
-turn
 spot 인터폰
 back
 spot 문
@@ -63,7 +57,6 @@ shot 04_phone
 tap (언니 휴대폰도
 say
 have flag gave_phone
-turn
 until 05:41
 hud 초아 폰
 tap 언니

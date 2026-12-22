@@ -1,4 +1,4 @@
-# 「1」 방 장면: 정해진 지점 사이를 클릭으로 이동하고, 지점에서는 마우스로 조금 둘러본다.
+# 「1」 방 장면: WASD와 마우스로 방 안을 걸어다닌다. 물건을 누르면 다가가서 멈춘 화면으로 자세히 본다.
 # 방, 거리, 빛은 art/export.mjs가 만든 assets/를 그대로 쓴다.
 extends Node3D
 
@@ -7,41 +7,53 @@ extends Node3D
 # 확인용으로 light=blue|dawn|morning을 주면 불을 끄고 하늘을 그 단계에 고정한다.
 var state := {
 	"light": "on", "latch": "off", "door": "closed", "car": "none", "police": "off",
-	"intercom": "0", "closet": "closed", "phone": "desk", "drawer_side": "front", "at": "V2",
+	"intercom": "0", "closet": "closed", "phone": "desk", "drawer_side": "front", "at": "W",
 }
 
 const DRAWER_OFS := Vector3(100, 0, 0)   # 서랍 클로즈업은 따로 지은 작은 장면이라 멀리 둔다
-const LOOK_YAW := 25.0                   # 둘러보기: 좌우 최대 각도
-const LOOK_PITCH := 12.0                 #           위아래
-const MOVE_TIME := 0.75
+const MOVE_TIME := 0.6
 
-# 지점별 클릭 자리: [세계 좌표, 반지름(m), 갈 곳, 이름]
+# ---------- 걷기 ----------
+# view가 "W"면 걸어다니는 중이고, 나머지(C1~C9, V5, V6, V7G)는 다가가서 멈춘 화면이다.
+const EYE := 1.5                          # 눈높이 (m)
+const STEP_DOWN := 0.12                   # 현관 타일은 방바닥보다 한 단 낮다
+const BODY := 0.2                         # 몸 반지름
+const WALK_SPEED := 1.7
+const WALK_FOV := 62.0
+const REACH := 2.1                        # 이 안에 있어야 누를 수 있다
+const FAR_MARK := 5.5                     # 아직 안 본 곳은 이만큼 멀어도 '1'이 보인다
+# 부딪히고 시야를 가리는 것: [x0, x1, z0, z1, 아래, 위] (m, art/scene/room.js의 배치와 같다)
+const SOLID := [
+	[0.0, 1.4, 4.35, 7.0, 0.0, 2.4],      # 욕실
+	[0.0, 1.12, 0.0, 2.08, 0.0, 0.5],     # 침대
+	[0.0, 0.62, 2.35, 3.75, 0.0, 2.3],    # 옷장
+	[1.4, 2.2, 2.4, 2.92, 0.0, 0.3],      # 좌식 테이블
+	[1.0, 1.26, 3.03, 3.27, 0.0, 0.3],    # 가방
+	[2.7, 3.3, 0.3, 1.55, 0.0, 0.73],     # 책상
+	[2.22, 2.68, 0.76, 1.2, 0.0, 0.5],    # 의자
+	[2.96, 3.2, 1.63, 1.87, 0.0, 0.3],    # 휴지통
+	[2.7, 3.3, 4.4, 5.5, 0.0, 0.88],      # 싱크대
+	[2.95, 3.3, 4.4, 5.5, 1.5, 2.3],      # 싱크대 위 찬장
+	[2.7, 3.3, 5.5, 6.0, 0.0, 1.28],      # 냉장고
+	[2.96, 3.3, 6.14, 7.0, 0.0, 2.1],     # 신발장
+]
+# 클릭 자리: [세계 좌표, 반지름(m), 갈 곳, 이름]
 const HOTSPOTS := {
-	"V1": [
-		[Vector3(2.75, 1.32, 6.93), 0.13, "C2", "도어락"],
-		[Vector3(2.3, -0.06, 6.62), 0.3, "C1", "신발"],
+	"W": [
+		[Vector3(3.0, 0.8, 0.95), 0.2, "C9", "책상 위"],
+		[Vector3(3.27, 1.38, 1.22), 0.16, "C7", "달력"],
+		[Vector3(2.68, 0.6, 0.5), 0.12, "C6", "서랍"],
+		[Vector3(1.65, 1.45, 0.02), 0.4, "V5", "창"],
+		[Vector3(0.66, 1.2, 3.05), 0.35, "V7G", "옷장 안에 숨기"],
+		[Vector3(2.97, 0.95, 4.93), 0.1, "C4", "컵라면"],
+		[Vector3(2.67, 1.07, 5.82), 0.1, "C5", "냉장고 사진"],
+		[Vector3(1.43, 1.1, 5.45), 0.3, "V6", "욕실"],
+		[Vector3(2.35, -0.04, 6.55), 0.22, "C1", "신발"],
+		[Vector3(2.75, 1.32, 6.93), 0.1, "C2", "도어락"],
 		[Vector3(1.42, 1.5, 6.45), 0.12, "C3", "인터폰"],
-		[Vector3(3.05, 1.0, 5.1), 0.2, "V3", "부엌"],
-		[Vector3(1.42, 1.1, 5.45), 0.25, "V6", "욕실"],
-		[Vector3(2.3, 1.05, 6.95), 0.32, "!door", "문"],
+		[Vector3(2.3, 1.05, 6.95), 0.3, "!door", "문"],
 		[Vector3(2.82, 1.72, 6.9), 0.07, "!latch", "걸쇠"],
 		[Vector3(1.41, 1.2, 6.86), 0.06, "!light", "불 스위치"],
-	],
-	"V2": [
-		[Vector3(3.0, 0.85, 1.0), 0.35, "V4", "책상"],
-		[Vector3(1.65, 1.45, 0.02), 0.45, "V5", "창"],
-		[Vector3(0.55, 0.6, 2.0), 0.45, "V7", "침대"],
-		[Vector3(3.05, 1.05, 4.7), 0.22, "V3", "부엌"],
-	],
-	"V3": [
-		[Vector3(2.97, 0.95, 4.93), 0.1, "C4", "컵라면"],
-		[Vector3(2.7, 1.07, 5.82), 0.1, "C5", "냉장고 사진"],
-	],
-	"V4": [
-		[Vector3(3.0, 0.76, 0.95), 0.2, "C9", "책상 위"],
-		[Vector3(3.29, 1.38, 1.22), 0.2, "C7", "달력"],
-		[Vector3(2.69, 0.6, 0.5), 0.12, "C6", "서랍"],
-		[Vector3(2.3, 1.6, 0.02), 0.3, "V5", "창"],
 	],
 	"C6": [
 		[Vector3(0, 0, 0), 0.07, "!flip", "사진 뒤집기"],
@@ -49,19 +61,11 @@ const HOTSPOTS := {
 	"V6": [
 		[Vector3(0.02, 1.7, 5.61), 0.06, "C8", "포스트잇"],
 	],
-	"V7": [
-		[Vector3(0.62, 1.2, 3.05), 0.45, "V7G", "옷장 안에 숨기"],
-	],
-}
-# 아래쪽 화살표(또는 오른쪽 클릭)로 돌아가는 곳
-const BACK := {
-	"V1": "V2", "V2": "V1", "V3": "V2", "V4": "V2", "V5": "V2", "V6": "V1", "V7": "V2", "V7G": "V7",
-	"C1": "V1", "C2": "V1", "C3": "V1", "C4": "V3", "C5": "V3", "C6": "V4", "C7": "V4", "C8": "V6", "C9": "V4",
 }
 
 var views := {}
 var lights_data := {}
-var view := "V2"
+var view := "W"
 var room: Node3D
 var streets := {}            # time → Node3D
 var drawer: Node3D
@@ -89,7 +93,14 @@ var sfx
 var base_pos := Vector3.ZERO
 var base_basis := Basis()
 var base_fov := 60.0
-var look := Vector2.ZERO     # -1..1
+var look := Vector2.ZERO     # 확인용 (--look): 멈춘 화면을 이만큼 돌려 찍는다
+var pp := Vector3(2.2, EYE - STEP_DOWN, 6.4)   # 서 있는 자리 (눈 위치)
+var yaw := 0.08              # 0 = 창 쪽(-z)
+var pitch := -0.12
+var vel := Vector2.ZERO
+var walked := 0.0            # 걸은 거리 (처음 조작 안내를 언제 거둘지)
+var turned := 0.0
+var marks: Control           # 볼 곳 표시와 가운데 점
 var moving := false
 var post: ColorRect
 var label: Label
@@ -165,6 +176,8 @@ func _ready() -> void:
 	story.notified.connect(func(ph, chat, _w, _t): sfx.notify(ph, String(chat)))
 	_build_ui()
 	_parse_args()
+	get_viewport().size_changed.connect(_fit_room)
+	_fit_room()
 	# 시작 화면: 확인용으로 찍을 때는 건너뛴다 (--title로 볼 수 있다)
 	ui.title = _force_title or (_shot_path == "" and _ui_cmds == "" and _ff == "")
 	if _ff != "":
@@ -177,6 +190,7 @@ func _ready() -> void:
 		_take_shot()
 	elif _play == "":
 		_fit_window()
+	ui.load_settings()
 	# 클릭 점검: '처음부터 다시'로 장면이 새로 떠도 이어지게 바깥에 둔다
 	if _play != "" and not get_tree().root.has_node("Playtest"):
 		var pt: Node = load("res://scripts/playtest.gd").new()
@@ -195,6 +209,12 @@ func _fit_window() -> void:
 	w.min_size = Vector2i(320, 240)
 	w.size = Vector2i(320, 240) * k
 	w.position = r.position + Vector2i((r.size.x - w.size.x) / 2, maxi(32, (r.size.y - w.size.y) / 2))
+
+# 방(3D)은 세로 480줄로 그려서 창 크기에 맞춰 늘린다. 글씨와 휴대폰은 320×240 도트 그대로다.
+func _fit_room() -> void:
+	var vp := get_viewport()
+	var k := maxi(1, mini(get_window().size.x / 320, get_window().size.y / 240))
+	vp.scaling_3d_scale = clampf(_room_lines / (240.0 * k), 0.25, 2.0)
 
 func _toggle_full() -> void:
 	var w := get_window()
@@ -282,7 +302,8 @@ func apply_state() -> void:
 				light_root.add_child(_make_light(d, Vector3.ZERO))
 	var on_h := _hemi_of(lights_data["states"]["on"].filter(func(d): return d["type"] == "hemi"))
 	var off_h := _hemi_of(lights_data["states"]["off"].filter(func(d): return d["type"] == "hemi"))
-	room_hemi = [on_h[0] - off_h[0], on_h[1] - off_h[1]] if lit else [Vector3.ZERO, Vector3.ZERO]
+	# 불을 켜면 흰 벽에 튕긴 빛이 그늘(냉장고와 찬장 옆면)까지 어둑하게 비춘다
+	room_hemi = [on_h[0] - off_h[0] + Vector3(0.5, 0.5, 0.52), on_h[1] - off_h[1] + Vector3(0.5, 0.47, 0.42)] if lit else [Vector3.ZERO, Vector3.ZERO]
 	# 하늘을 따라 바뀌는 빛: 단계마다 같은 자리의 빛을 짝지어 세기와 색을 섞는다
 	var groups := {}
 	var order := []
@@ -467,7 +488,87 @@ func _update_phone_light() -> void:
 	phone_light.light_energy = _e(lerpf(0.75, 0.45, clampf(sky, 0.0, 1.0)))
 
 # ---------- 이동 ----------
+func walking() -> bool:
+	return view == "W" and not moving
+
+func _walk_basis() -> Basis:
+	return Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+
+# 몸(반지름 BODY)이 벽과 가구에 겹치지 않게 밀어낸다. 비스듬히 부딪히면 미끄러진다
+static func push_out(p: Vector2) -> Vector2:
+	for i in 3:
+		p = p.clamp(Vector2(BODY, BODY), Vector2(3.3 - BODY, 7.0 - BODY))
+		for b in SOLID:
+			if b[4] > 1.0:
+				continue   # 찬장: 머리 위
+			var near := Vector2(clampf(p.x, b[0], b[1]), clampf(p.y, b[2], b[3]))
+			var d := p - near
+			if d == Vector2.ZERO:
+				# 안에 들어와 있으면 가장 가까운 면으로
+				var outs := [Vector2(b[0] - BODY, p.y), Vector2(b[1] + BODY, p.y), Vector2(p.x, b[2] - BODY), Vector2(p.x, b[3] + BODY)]
+				outs = outs.filter(func(o): return o.x >= BODY and o.x <= 3.3 - BODY and o.y >= BODY and o.y <= 7.0 - BODY)
+				outs.sort_custom(func(u, v): return u.distance_to(p) < v.distance_to(p))
+				p = outs[0]
+			elif d.length() < BODY:
+				p = near + d.normalized() * BODY
+	return p
+
+# a에서 b까지 가구나 벽이 가리지 않는가
+static func clear_sight(a: Vector3, b: Vector3) -> bool:
+	b = b.move_toward(a, 0.04)
+	for s in SOLID:
+		var box := AABB(Vector3(s[0], s[4] - (0.2 if s[4] == 0.0 else 0.0), s[2]), Vector3(s[1] - s[0], s[5] - s[4] + (0.2 if s[4] == 0.0 else 0.0), s[3] - s[2]))
+		if box.intersects_segment(a, b):
+			return false
+	return true
+
+func _walk(delta: float) -> void:
+	var inp := Vector2.ZERO
+	if not ui.blocking():
+		inp.x = float(_key(KEY_D, KEY_RIGHT)) - float(_key(KEY_A, KEY_LEFT))
+		inp.y = float(_key(KEY_S, KEY_DOWN)) - float(_key(KEY_W, KEY_UP))
+	vel = vel.lerp(inp.limit_length(1.0).rotated(-yaw) * WALK_SPEED, 1.0 - exp(-delta * 10.0))
+	if vel.length() > 0.01:
+		var from := Vector2(pp.x, pp.z)
+		var to := from
+		# 한 번에 멀리 가면 얇은 물건을 뚫으니 나눠서 간다
+		var n := ceili(vel.length() * delta / 0.05)
+		for i in n:
+			to = push_out(to + vel * delta / n)
+		pp.x = to.x
+		pp.z = to.y
+		walked += from.distance_to(to)
+		if int(walked / 0.62) != int((walked - from.distance_to(to)) / 0.62):
+			# 초아의 맨발 소리: 이야기에 나오는 복도 발소리와 헷갈리지 않게 아주 작고 낮게
+			sfx.play("step%d" % (int(walked / 0.62) % 3), -30.0, 0.68 if pp.z < 6.13 else 0.85)
+	pp.y = lerpf(pp.y, EYE - (STEP_DOWN if pp.z > 6.13 else 0.0), 1.0 - exp(-delta * 9.0))
+	base_pos = pp
+	base_basis = _walk_basis()
+	base_fov = WALK_FOV
+
+func _key(a: Key, b: Key) -> bool:
+	return Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b) or Input.is_key_pressed(a)
+
+# 마우스: 걷는 동안에는 시선, 그 밖에는 커서
+func _update_mouse() -> void:
+	if _shot_path != "":
+		return
+	var want := Input.MOUSE_MODE_CAPTURED if view == "W" and not ui.blocking() else Input.MOUSE_MODE_VISIBLE
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
+func _notification(what: int) -> void:
+	# 다른 창으로 가면 멈춘다 (마우스를 놓아 주고 시간도 세운다)
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ui and _play == "" and _shot_path == "" and not ui.title and S_running():
+		ui.pause = true
+		ui.queue_redraw()
+
+func S_running() -> bool:
+	return story != null and story.ending.is_empty()
+
 func _view_xform(k: String) -> Array:
+	if k == "W":
+		return [pp, _walk_basis(), WALK_FOV]
 	var v: Dictionary = views[k]
 	var pos: Vector3 = v["pos"]
 	var lk: Vector3 = v["look"]
@@ -494,14 +595,14 @@ func go(k: String) -> void:
 	if k.begins_with("!"):
 		_act(k)
 		return
-	if moving or k == view or not views.has(k):
+	if moving or k == view or not (k == "W" or views.has(k)):
 		return
 	moving = true
 	hover = -1
 	label.visible = false
 	var from := view
 	var x := _view_xform(k)
-	var teleport := k == "C6" or from == "C6" or k == "V7G" or from == "V7G" or from == "V6" or k == "V6"
+	var teleport := "C6" in [k, from] or "V7G" in [k, from] or "V6" in [k, from] and not "C8" in [k, from]
 	var tw := create_tween()
 	if teleport:
 		# 다른 장면으로 건너뛸 때는 검게 끊는다
@@ -532,7 +633,6 @@ func _after_move() -> void:
 	var cd := _find(room, "ClosetDoorR")
 	if cd and state["closet"] != "open":
 		cd.rotation.y = 0.17 if view == "V7G" else 0.0
-	back_label.text = "▼ 돌아가기" if view.begins_with("C") else "▼ 돌아서기"
 	# 서랍 클로즈업에서는 서랍 장면의 은은한 반구광으로
 	if view == "C6":
 		_set_hemi(lights_data["drawer"].filter(func(d): return d["type"] == "hemi"))
@@ -540,10 +640,7 @@ func _after_move() -> void:
 		_apply_sky()
 
 func _apply_cam() -> void:
-	var yaw := -look.x * deg_to_rad(LOOK_YAW) * (0.3 if view.begins_with("C") else 1.0)
-	var pitch := -look.y * deg_to_rad(LOOK_PITCH) * (0.3 if view.begins_with("C") else 1.0)
-	var b := Basis(Vector3.UP, yaw) * base_basis
-	b = b * Basis(Vector3.RIGHT, pitch)
+	var b := Basis(Vector3.UP, -look.x * deg_to_rad(25.0)) * base_basis * Basis(Vector3.RIGHT, -look.y * deg_to_rad(12.0))
 	cam.transform = Transform3D(b, base_pos)
 	cam.fov = base_fov
 	if phone_light.visible:
@@ -596,6 +693,11 @@ func _build_ui() -> void:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 2)
 	label.visible = false
+	marks = Control.new()
+	marks.set_anchors_preset(Control.PRESET_FULL_RECT)
+	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	marks.draw.connect(_draw_marks)
+	cl2.add_child(marks)
 	cl2.add_child(label)
 	back_label = Label.new()
 	back_label.add_theme_font_override("font", font_small)
@@ -611,8 +713,7 @@ func _build_ui() -> void:
 
 func _process(delta: float) -> void:
 	var vp := get_viewport()
-	var size := vp.get_visible_rect().size
-	if not ui.title:
+	if not ui.title and not ui.pause:
 		story.tick(delta * time_scale)
 	if sky_force < 0.0:
 		var s := sky_at(story.t)
@@ -621,22 +722,29 @@ func _process(delta: float) -> void:
 			_apply_sky()
 	sfx.sky = sky
 	sfx.car_idle = state["car"] == "juwon"
-	back_label.visible = not ui.blocking()
-	if ui.blocking():
+	_update_mouse()
+	if walking():
+		_walk(delta)
+	var free := not ui.blocking() and not moving
+	back_label.visible = free
+	if view == "W":
+		back_label.text = "W A S D 걷기 · 마우스 둘러보기 · 클릭 보기" if walked < 1.5 or turned < 1.0 else ""
+	else:
+		back_label.text = "▼ 돌아가기"
+	_apply_cam()
+	if not free:
 		label.visible = false
 		hover = -1
-		look = look.lerp(Vector2.ZERO, 1.0 - exp(-delta * 4.0))
-		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.over_button(vp.get_mouse_position()) else Input.CURSOR_ARROW)
+	elif view == "W":
+		_update_hover(MID)
 	elif _shot_path == "":
-		var m := vp.get_mouse_position()
-		var target := Vector2(clampf(m.x / size.x * 2.0 - 1.0, -1, 1), clampf(m.y / size.y * 2.0 - 1.0, -1, 1))
-		# 가운데 근처는 움직이지 않게 (가만히 볼 때 화면이 흔들리지 않도록)
-		target = target.sign() * (target.abs() - Vector2(0.2, 0.2)).max(Vector2.ZERO) / 0.8
-		look = look.lerp(target, 1.0 - exp(-delta * 4.0))
-		_update_hover(m)
+		_update_hover(vp.get_mouse_position())
 	elif _fake_mouse.x >= 0:
 		_update_hover(_fake_mouse)
-	_apply_cam()
+	if ui.blocking():
+		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.over_button(vp.get_mouse_position()) else Input.CURSOR_ARROW)
+	marks.visible = free
+	marks.queue_redraw()
 	# 경찰차 경광등: 붉은빛과 푸른빛이 번갈아
 	if state["police"] == "on":
 		police_t += delta
@@ -649,33 +757,51 @@ func _process(delta: float) -> void:
 				elif tg == "police_blue":
 					l.visible = not ph
 
+const MID := Vector2(160, 120)
+
+func _hs_pos(h: Array) -> Vector3:
+	return h[0] + (DRAWER_OFS if view == "C6" else Vector3.ZERO)
+
+# 지금 이 자리를 누를 수 있는가: 0 안 보임 · 1 멀리 보임 · 2 손이 닿음
+func _hs_reach(h: Array) -> int:
+	var p := _hs_pos(h)
+	if cam.is_position_behind(p):
+		return 0
+	if view != "W":
+		return 2
+	var d := pp.distance_to(p)
+	if d > FAR_MARK or not clear_sight(pp, p):
+		return 0
+	return 2 if d < REACH else 1
+
 func _update_hover(m: Vector2) -> void:
 	hover = -1
-	if moving:
-		label.visible = false
-		return
 	var hs: Array = hotspots.get(view, [])
 	var best := 1e9
 	for i in hs.size():
-		var h: Array = hs[i]
-		var p: Vector3 = h[0]
-		if view == "C6":
-			p += DRAWER_OFS
-		if cam.is_position_behind(p):
+		if _hs_reach(hs[i]) < 2:
 			continue
+		var p := _hs_pos(hs[i])
 		var sp := cam.unproject_position(p)
-		var edge := cam.unproject_position(p + cam.global_transform.basis.x * float(h[1]))
-		var r := maxf(sp.distance_to(edge), 6.0)
+		var edge := cam.unproject_position(p + cam.global_transform.basis.x * float(hs[i][1]))
+		# 걸을 때는 가운데 점 가까이만 와도 집힌다
+		var r := maxf(sp.distance_to(edge), 18.0 if view == "W" else 8.0)
 		var dd := sp.distance_to(m)
 		if dd < r and dd < best:
 			best = dd
 			hover = i
-	var hn: String = ui.hud_name(m)
+	var hn: String = ui.hud_name(m) if view != "W" else ""
 	if hn != "":
 		hover = -1
 	if hover >= 0 or hn != "":
 		label.text = hn if hn != "" else _hs_label(hs[hover])
-		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(316 - label.get_minimum_size().x, 222))
+		var lw := label.get_minimum_size().x
+		label.position = (m + Vector2(6, -14)).floor()
+		if hn == "":
+			# 표시 바로 아래 가운데에
+			var at := MID if view == "W" else cam.unproject_position(_hs_pos(hs[hover]))
+			label.position = (at + Vector2(-lw / 2, 9)).floor()
+		label.position = label.position.clamp(Vector2(4, 0), Vector2(316 - lw, 210))
 		if view == "C6" and hn == "":
 			label.position = Vector2(132, 171)   # 사진 뒷면의 글씨를 가리지 않게 사진 아래에
 		label.visible = true
@@ -683,13 +809,68 @@ func _update_hover(m: Vector2) -> void:
 		label.visible = false
 	Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if hover >= 0 or m.y > 220 or ui.over_button(m) else Input.CURSOR_ARROW)
 
+# 아직 안 본 곳인가 (안에 볼 것이 남은 곳도)
+func _unread(k: String) -> bool:
+	match k:
+		"!phone": return state["phone"] == "desk"
+		"!laptop": return story.flags.has("act3") and not story.lap["open"]
+		"!flip": return state["drawer_side"] == "front" and story.spot_new("C6B")
+		"!door":
+			return story.flags.has("det_waiting") or (story.flags.has("dg_door") and not story.flags.has("dg_gone") and not story.flags.has("dg_talked")) \
+				or (story.flags.has("mj_door") and not story.flags.has("met_mj"))
+		"C9": return story.spot_new(k) or _unread("!phone") or _unread("!laptop")
+		"C6": return story.spot_new(k) or story.spot_new("C6B")
+		"V6": return story.spot_new("C8")
+	return story.spot_new(k)
+
+# 볼 곳 표시: 안 본 곳은 노란 '1' (메신저의 안 읽음 표시와 같다), 본 곳은 가까이 갔을 때만 작은 흰 점
+func _draw_marks() -> void:
+	var hs: Array = hotspots.get(view, [])
+	for i in hs.size():
+		var rch := _hs_reach(hs[i])
+		var fresh := _unread(hs[i][2])
+		if rch == 0 or (rch == 1 and not fresh):
+			continue
+		var at := cam.unproject_position(_hs_pos(hs[i]))
+		if not Rect2(4, 4, 312, 232).has_point(at) or (view == "C6" and not fresh):
+			continue
+		if view == "C6":
+			at = Vector2(124, 178)
+		if fresh:
+			var k := 1.0 if rch == 2 else 0.7
+			marks.draw_set_transform(at, 0.0, Vector2(k, k))
+			marks.draw_rect(Rect2(-5, -6, 10, 12), Color(0, 0, 0, 0.75))
+			marks.draw_rect(Rect2(-4, -5, 8, 10), Color("#ffd621"))
+			marks.draw_rect(Rect2(0, -3, 2, 6), Color("#1a1608"))
+			marks.draw_rect(Rect2(-2, -2, 2, 1), Color("#1a1608"))
+			marks.draw_set_transform(Vector2.ZERO)
+		else:
+			marks.draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 4)), Color(0, 0, 0, 0.6))
+			marks.draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.9))
+		if i == hover:
+			for c in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
+				var q := at + Vector2(c[0] * 9, c[1] * 9)
+				marks.draw_rect(Rect2(q - Vector2(4 if c[0] > 0 else 0, 0.5), Vector2(4, 1)), Color.WHITE)
+				marks.draw_rect(Rect2(q - Vector2(0.5, 4 if c[1] > 0 else 0), Vector2(1, 4)), Color.WHITE)
+	if view == "W":
+		marks.draw_rect(Rect2(MID - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0, 0, 0, 0.5))
+		marks.draw_rect(Rect2(MID - Vector2(0.75, 0.75), Vector2(1.5, 1.5)), Color(1, 1, 1, 0.9))
+
 func _unhandled_input(ev: InputEvent) -> void:
 	var mp := get_viewport().get_mouse_position()
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
 		_toggle_full()
 		return
+	var foot := view == "W" and not ui.blocking()   # 걷는 중: 커서가 없다
+	if foot and ev is InputEventMouseMotion:
+		if not moving:
+			var d: Vector2 = ev.screen_relative * 0.0022 * ui.sens
+			yaw = wrapf(yaw - d.x, -PI, PI)
+			pitch = clampf(pitch - d.y, -1.3, 1.2)
+			turned += d.length()
+		return
 	# 휴대폰, 수첩, 화면 위 버튼이 먼저 받는다
-	if ev is InputEventMouseButton and ev.pressed:
+	if ev is InputEventMouseButton and ev.pressed and not foot:
 		if ev.button_index == MOUSE_BUTTON_LEFT and ui.click(mp):
 			return
 		if ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN] and ui.wheel(mp, -1.0 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1.0):
@@ -705,13 +886,19 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
 			ui.back()
 			return
-		if ui.title or ui.talking() or ui.laptop or not story.ending.is_empty():
+		if ui.title or ui.pause or ui.talking() or ui.laptop or not story.ending.is_empty():
 			return   # 시작 화면, 문 앞 대화, 노트북, 엔딩에서는 휴대폰·수첩·시간 키가 듣지 않는다
 		if ev.keycode == KEY_TAB:
 			if ui.up != "":
 				ui.down()
 			else:
 				ui.open("unni" if ui.have_unni else "choa")
+			return
+		if ev.keycode == KEY_Q:
+			if ui.up == "choa":
+				ui.down()
+			else:
+				ui.open("choa")
 			return
 		if ev.keycode == KEY_N:
 			ui.book = not ui.book
@@ -721,18 +908,27 @@ func _unhandled_input(ev: InputEvent) -> void:
 			return
 	if ui.blocking():
 		return
+	if moving:
+		return
 	if ev is InputEventMouseButton and ev.pressed:
 		if ev.button_index == MOUSE_BUTTON_LEFT:
 			if hover >= 0:
 				go(hotspots[view][hover][2])
-			elif get_viewport().get_mouse_position().y > 220:
-				go(BACK[view])
+			elif not foot and mp.y > 220:
+				go_back()
 		elif ev.button_index == MOUSE_BUTTON_RIGHT:
-			go(BACK[view])
+			go_back()
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_E:
+		if hover >= 0:
+			go(hotspots[view][hover][2])
 	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
-		go(BACK[view])
-	elif ev is InputEventKey and ev.pressed and not ev.echo and OS.is_debug_build():
-		# 내보낸 게임에서는 꺼진다. 개발용 단축키: 1~5 빛, D 문틈, G 걸쇠, C 차, I 인터폰, O 옷장, F 서랍 사진 뒤집기
+		if foot:
+			ui.pause = true
+			ui.queue_redraw()
+		else:
+			go_back()
+	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.ctrl_pressed and OS.is_debug_build():
+		# 내보낸 게임에서는 꺼진다. 개발용 단축키 (Ctrl과 함께): 1~5 빛, D 문틈, G 걸쇠, C 차, I 인터폰, O 옷장, F 서랍 사진 뒤집기
 		match ev.keycode:
 			KEY_1: set_state({"light": "on"})
 			KEY_2:
@@ -748,6 +944,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			KEY_I: set_state({"intercom": {"0": "empty", "empty": "tall", "tall": "suit", "suit": "police", "police": "det", "det": "0"}[state["intercom"]]})
 			KEY_O: set_state({"closet": "closed" if state["closet"] == "open" else "open"})
 			KEY_F: set_state({"drawer_side": "back" if state["drawer_side"] == "front" else "front"})
+
+# 멈춘 화면에서 한 걸음 뒤로: 걷던 자리로 (포스트잇은 욕실로)
+func go_back() -> void:
+	if view != "W":
+		go("V6" if view == "C8" else "W")
 
 # 이야기가 방을 바꾼다 (차, 인터폰, 문, 경찰차)
 func _on_world(_w: Dictionary) -> void:
@@ -810,6 +1011,8 @@ func pick_up_phone() -> void:
 # ---------- 자동 확인용: godot -- --view=V2 --light=off --shot=out.png ----------
 var _shot_path := ""
 var _go_to := ""
+var _room_lines := 480
+var _sweep := ""                     # 확인용: 둘러보며 연속으로 찍을 지점들
 var _show_hs := false
 var _fake_mouse := Vector2(-1, -1)   # 확인용: 이 자리에 마우스가 있는 것처럼
 var _ff := ""                        # 확인용: 이 시각까지 이야기를 빨리 돌린다
@@ -926,6 +1129,14 @@ func _parse_args() -> void:
 		var kv := a.substr(2).split("=", true, 1)
 		match kv[0]:
 			"view": view = kv[1]
+			"pose":
+				# 걷는 화면을 찍을 자리: x,z,좌우(도),위아래(도)
+				var q := kv[1].split(",")
+				pp = Vector3(float(q[0]), EYE - (STEP_DOWN if float(q[1]) > 6.13 else 0.0), float(q[1]))
+				yaw = deg_to_rad(float(q[2]))
+				pitch = deg_to_rad(float(q[3]))
+				walked = 9.0
+				turned = 9.0
 			"shot": _shot_path = kv[1]
 			"go": _go_to = kv[1]
 			"hs": _show_hs = true
@@ -937,6 +1148,8 @@ func _parse_args() -> void:
 			"t": _ff = kv[1]
 			"mode": story.mode = kv[1]
 			"ui": _ui_cmds = kv[1]
+			"sweep": _sweep = kv[1]
+			"rl": _room_lines = int(kv[1])
 			"play": _play = kv[1]
 			"playout": _play_out = kv[1]
 			"look":
@@ -944,7 +1157,41 @@ func _parse_args() -> void:
 				look = Vector2(float(p[0]), float(p[1]))
 			_: state[kv[0]] = kv[1]
 
+# 둘러보기 점검: 지점마다 아주 조금씩(한 장에 0.25도) 돌리며 연속으로 찍는다
+func _run_sweep() -> void:
+	DirAccess.make_dir_recursive_absolute(_shot_path)
+	for v in _sweep.split(","):
+		if v.begins_with("@"):
+			# @x:z  그 자리에 서서 빙 둘러 찍는다 (눈높이 8장, 위 4장, 아래 4장)
+			var q := v.substr(1).split(":")
+			_jump("W")
+			walked = 9.0
+			turned = 9.0
+			for i in 16:
+				pp = Vector3(float(q[0]), EYE - (STEP_DOWN if float(q[1]) > 6.13 else 0.0), float(q[1]))
+				yaw = TAU * (i / 8.0 if i < 8 else i / 4.0)
+				pitch = 0.0 if i < 8 else (0.75 if i < 12 else -0.9)
+				for w in 3:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [_shot_path, v.replace(":", "_"), i])
+			continue
+		_jump(v)
+		var n := 0
+		for part in [[Vector2(-1, -1), Vector2(1, -1), 24], [Vector2(-1, 0.6), Vector2(1, 0.6), 12], [Vector2(0.3, -0.5), Vector2(0.4, -0.45), 11]]:
+			for i in int(part[2]):
+				look = (part[0] as Vector2).lerp(part[1], float(i) / (part[2] - 1))
+				for w in 2:
+					await get_tree().process_frame
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png("%s/%s_%02d.png" % [_shot_path, v, n])
+				n += 1
+	get_tree().quit()
+
 func _take_shot() -> void:
+	if _sweep != "":
+		await _run_sweep()
+		return
 	for i in 4:
 		await get_tree().process_frame
 	if _go_to != "":

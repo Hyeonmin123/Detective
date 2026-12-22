@@ -4,7 +4,6 @@ tap 기본 모드
 tap 이야기 모드
 tap 시작
 # --- 방: 책상 ---
-spot 책상
 spot 책상 위
 spot 언니 휴대폰
 have clue phone
@@ -123,30 +122,26 @@ back
 tap 내리기
 # --- 방 둘러보기 ---
 back
-have view V4
+have view W
 spot 달력
 back
 spot 서랍
 spot 사진 뒤집기
 have clue sundol2
 shot 05_drawer
-turn
-turn
-have view V2
-spot 부엌
+back
+have view W
 spot 컵라면
 back
 spot 냉장고 사진
 back
 back
-spot 침대
 spot 옷장 안에 숨기
 back
 back
 spot 창
 back
-turn
-have view V1
+have view W
 spot 신발
 back
 spot 인터폰
@@ -164,7 +159,6 @@ spot 불 끄기
 shot 06_dark
 spot 불 켜기
 spot 문
-turn
 # --- 초아 폰 ---
 until 01:07
 hud 초아 폰
@@ -223,7 +217,6 @@ tap 내리기
 until 02:32
 have flag det_waiting
 # --- 형사 ---
-turn
 spot 인터폰
 back
 spot 문
@@ -248,7 +241,6 @@ tap 이 사람들
 say
 have flag det_done
 spot 걸쇠 걸기
-turn
 # --- 회사 PC ---
 hud 언니 폰
 tap 설정
@@ -272,7 +264,6 @@ back
 tap 내리기
 # --- 주원 ---
 until 03:07
-turn
 spot 인터폰
 shot 16_tall
 back
@@ -283,7 +274,6 @@ say
 tap 알아요
 say
 have flag met_mj
-turn
 spot 창
 have clue car
 shot 17_car
@@ -389,7 +379,6 @@ back
 back
 tap 내리기
 # --- 노트북 ---
-spot 책상
 spot 책상 위
 spot 노트북
 type sundol
@@ -464,7 +453,6 @@ back
 tap 내리기
 # --- 05:30 문 앞 ---
 until 05:31
-turn
 spot 인터폰
 shot 32_suit
 back
@@ -489,7 +477,6 @@ say
 tap? (대답하지
 say
 have flag dg_arrested
-turn
 until 06:20
 shot 35_blue
 until 06:53

@@ -1,7 +1,6 @@
 # 엇갈림: 형사에게 틀린 이름을 넘긴다. 주원에게 문을 열지 않는다
 tap 기본 모드
 tap 시작
-spot 책상
 spot 책상 위
 spot 언니 휴대폰
 tap 눌러서 잠금 해제
@@ -49,8 +48,6 @@ back
 tap 내리기
 back
 until 02:30
-turn
-turn
 spot 문
 say
 tap 신분증
@@ -65,7 +62,6 @@ tap =주원
 tap 이 사람들
 say
 have flag det_done
-turn
 # 주원이 와도 열어 주지 않는다
 until 03:25
 have noflag met_mj
@@ -87,12 +83,10 @@ shot 05_wrong
 have flag culprit_sent
 tap 닫기
 until 05:32
-turn
 spot 문
 say
 tap 당신이 언니
 say
-turn
 until 07:00
 ending 엇갈림
 shot 06_stats

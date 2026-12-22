@@ -1,7 +1,6 @@
 # 잠긴 계정: 설정에서 다른 기기를 모두 로그아웃시킨다
 tap 기본 모드
 tap 시작
-spot 책상
 spot 책상 위
 spot 언니 휴대폰
 tap 눌러서 잠금 해제
@@ -38,8 +37,6 @@ back
 tap 내리기
 back
 until 02:30
-turn
-turn
 spot 문
 say
 tap 네. (걸쇠를
@@ -52,7 +49,6 @@ say
 tap 모르겠다
 say
 have flag det_done
-turn
 until 05:35
 have noflag dg_door
 until 07:00

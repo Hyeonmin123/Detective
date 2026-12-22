@@ -1,5 +1,6 @@
 # PS1식 재질: 불러온 glb의 재질을 이 셰이더로 바꿔 끼운다.
-# - 정점을 320×240 화면 격자에 붙인다(모서리가 살짝 흔들리는 느낌)
+# - 정점을 화면 격자에 붙이지 않는다: 꼭짓점이 카메라 뒤로 넘어가는 큰 면(천장, 벽)이 둘러볼 때 크게 어긋나고
+#   벽에 붙은 달력 같은 얇은 물건이 벽 속으로 사라졌다
 # - 반구광(three.js HemisphereLight와 같은 계산)을 직접 더한다
 # - 텍스처는 확대할 때 픽셀 그대로
 class_name PS1
@@ -9,7 +10,6 @@ const CODE := """
 shader_type spatial;
 render_mode {MODES};
 
-global uniform vec2 ps1_res;
 global uniform vec3 hemi_sky;
 global uniform vec3 hemi_ground;
 
@@ -19,15 +19,6 @@ uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 1.0;
 uniform sampler2D emission_tex : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 uniform float roughness = 1.0;
-
-void vertex() {
-	vec4 clip = PROJECTION_MATRIX * MODELVIEW_MATRIX * vec4(VERTEX, 1.0);
-	if (clip.w > 0.0) {
-		vec2 g = ps1_res * 0.5;
-		clip.xy = round(clip.xy / clip.w * g) / g * clip.w;
-	}
-	POSITION = clip;
-}
 
 void fragment() {
 	vec4 a = albedo_color * texture(albedo_tex, UV);
@@ -39,6 +30,21 @@ void fragment() {
 	vec3 e = emission_color * emission_energy * texture(emission_tex, UV).rgb;
 	{HEMI}
 	EMISSION = e;
+}
+{LIGHT}
+"""
+
+# 등에서 아주 가까운 벽(욕실 문, 옷장)이 하얗게 타지 않게 가까운 곳만 부드럽게 줄인다. 이 렌더러는 등을 하나씩
+# 더해 그리므로 화면 전체 톤 매핑으로는 안 되고 등마다 줄여야 한다. 먼 곳과 해(방향광)는 거의 그대로다
+const LIGHT := """
+void light() {
+	float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);
+	float at = LIGHT_IS_DIRECTIONAL ? ATTENUATION : ATTENUATION / (1.0 + ATTENUATION * 1.2);
+	vec3 e = LIGHT_COLOR * at * nl / PI;
+	DIFFUSE_LIGHT += e;
+	float sh = 2.0 / max(pow(ROUGHNESS, 4.0), 0.002) - 2.0;
+	float sp = pow(clamp(dot(NORMAL, normalize(LIGHT + VIEW)), 0.0, 1.0), max(sh, 1.0)) * (sh + 8.0) * 0.005 * SPECULAR_AMOUNT;
+	SPECULAR_LIGHT += min(e * sp, vec3(0.3));
 }
 """
 
@@ -65,6 +71,7 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool) -> Shader:
 	else:
 		# 반구광: 하늘색과 땅색을 법선의 위아래로 섞는다. three.js처럼 1/π
 		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) / 3.14159265;")
+	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
 	var s := Shader.new()
 	s.code = code
 	_cache[key] = s
