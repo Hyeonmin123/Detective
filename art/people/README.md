@@ -1,20 +1,33 @@
 # 사람 모델
 
-사용자가 그림을 보고 좋다고 하기 전에는 게임에 넣지 않는다. **윤도겸과 염기준 형사는 확정되어 게임에 들어갔다 [확정].**
+사용자가 그림을 보고 좋다고 하기 전에는 게임에 넣지 않는다. **윤도겸, 염기준 형사, 석주원은 확정되어 게임에 들어갔다 [확정].**
 
-- 몸: MakeHuman 기본 몸(자료는 CC0 1.0, 팔아도 된다). `base.obj`, `targets/macrodetails/*.target`, `rigs/default*.mhskel|mhw`를 `MH_DIR`에 받는다.
-- 얼굴: MakeHuman 얼굴 자료(`makehuman/data/targets`, CC0)를 섞어 만들고(`fc_base.py`), 피부·눈썹·입술·눈동자는 코드로 직접 그린다(`fc_paint.py`). 실제 사람의 사진은 쓰지 않는다.
-- 옷, 머리카락, 안경, 가방, 구두, 자세: 코드로 직접 만든다. 재킷과 바지의 주름은 Blender 천 시뮬레이션.
-- 차례: `pip install bpy` → `dg_sim.py`(약 2분) → `dg_detail.py 1536` → `dg_view.py f 이름 24` (f 앞, q 비스듬히, s 옆, b 뒤, h1~h4 얼굴, game 게임 불빛)
-- 환경 변수: `MH_DIR`(몸 자료), `MH_TARGETS`(얼굴 자료 `data/targets`), `OUT_DIR`(결과), `BPY_DIR`(bpy 위치).
-- 게임용: `dg_export.py` → `dogyeom.glb`(약 7만 삼각형, 3.5MB. 머리 `DG_HEAD`, 몸 `DG_BODY`, 눈 `DG_EYE_L`·`DG_EYE_R`, 구석 그늘은 정점 색) → `godot/assets/`에 넣는다.
-- 표정 [확정]: 늘 무표정이다. 웃는 얼굴(`fc2.py`)은 만들어 봤지만 "웃으니까 더 별로"여서 쓰지 않는다.
+## 바탕
+
+- 얼굴과 몸은 마이크로소프트가 공개한 [Rocketbox 아바타](https://github.com/microsoft/Microsoft-Rocketbox)를 바탕으로 한다. **MIT 라이선스**라 고치고 팔아도 된다. 저작권 문구를 게임에 함께 넣어야 한다: `godot/export/Rocketbox_LICENSE.txt` → 실행 파일의 '사용조건' 폴더.
+- 직접 빚은 얼굴(0.4.1, 0.4.2)은 부담스러워 보여서 버렸다. 그때 만든 코드는 커밋 `5d4bad2`에 남아 있다.
+- 얼굴을 어둠에 숨기는 방법도 생각했지만 쓰지 않기로 했다.
+
+| 사람 | 머리 | 몸 | 바꾼 것 |
+|---|---|---|---|
+| 윤도겸 (31) | Business_Male_02 | Business_Male_02 | 짙은 정장, 와인색 넥타이. 안경, 가방 끈, 노트북 가방 |
+| 염기준 (44) | Male_Adult_09 | Construction_Male_02 | 묶은 머리를 없애고 주름, 수염 자국, 옆머리의 흰머리를 더했다. 카키색 점퍼, 회색 셔츠. 신분증 |
+| 석주원 (29) | Male_Adult_10 | Medical_Male_01 | 흰 가운을 짙은 회색 긴 코트로 바꾸고 명찰과 펜을 지웠다. 밤을 새운 눈. 휴대폰 |
+
+## 정한 것
+
+- 표정 [확정]: 도겸은 늘 무표정이다. 웃는 얼굴은 "웃으니까 더 별로"여서 쓰지 않는다. 처음부터 범인처럼 보이지 않아야 한다.
 - 안경 [확정]: 뿌연 유리(`godot/shaders/lens.gdshader`). 하얗게 번쩍이는 안경은 쓰지 않는다. 문이 열릴 때는 맑고, 휴대폰을 달라고 할 때 뿌예진다.
+- 신분증은 읽을 수 없는 글자뿐이다(`yg_id.png`). 실제 경찰 표식은 쓰지 않는다.
+- 형사와 주원은 몸이 둘이다: 문이 닫혀 있을 때 물건을 든 몸(`_BODY`), 문이 열렸을 때 손을 내린 몸(`_BODY2`). 머리와 눈은 같이 쓴다.
+- 주원의 인터폰 그림은 얼굴이 빛에 번져 보이지 않는다(시나리오 03:05). 문을 열어야 얼굴이 보인다.
 
-## 염기준 형사 [확정]
+## 다시 만들기
 
-- 마흔넷. 카키색 점퍼, 회색 목폴라, 짙은 바지, 낡은 운동화. 피곤하지만 믿음이 가는 얼굴. 옆머리에 흰머리가 섞였다.
-- 신분증은 읽을 수 없는 글자뿐이다. 실제 경찰 표식은 쓰지 않는다.
-- 자세 둘: 문이 닫혀 있으면 신분증을 든 몸(`YG_BODY`), 문이 열리면 손을 내린 몸(`YG_BODY2`). 머리(`YG_HEAD`)와 눈은 같이 쓴다.
-- 몸·얼굴 코드는 도겸과 같이 쓰고 환경 변수 `WHO=yg`로 가른다. `POSE=down`이면 손을 내린다.
-- 차례: `WHO=yg python3 fc1.py`(얼굴 그림) → `yg_make.sh`(약 3분) → `yeom.glb`(약 11만 삼각형, 7.3MB) → `godot/assets/`. 그림은 `yg_view.py f 이름 24`.
+```bash
+RB_DIR=로켓박스폴더 BPY_DIR=bpy위치 art/people/rb_make.sh 작업폴더
+```
+
+- `rb_prep.py`(fbx → blend) → `rb_paint.py`(살빛, 주름, 옷 색) → `rb_build.py`(표정, 자세, 소품, 구석 그늘, glb). 소품은 `rb_props.py`, 그림은 `rb_view.py dg|mj|yg`.
+- 결과는 `dogyeom.glb`, `yeom.glb`, `juwon.glb`(하나에 약 3MB) → `godot/assets/`. 이름은 `DG_`·`YG_`·`MJ_` + `HEAD`(눈 감기 모양 `blink`), `BODY`, `BODY2`, `EYE_L`, `EYE_R`.
+- 인터폰 그림(`godot/assets/tex/intercom_suit|det|tall.png`, 128×96, 위아래를 뒤집어 저장)은 게임에서 `--ui="talk:dg;dgcam"`으로 찍은 화면을 줄인 것이다.

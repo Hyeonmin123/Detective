@@ -17,7 +17,7 @@ for f in data/*.json; do python3 -m json.tool "$f" >/dev/null; done
 (cd "$B/macos" && unzip -q 1.zip && rm 1.zip)
 for p in windows macos linux; do
 	cp export/읽어보세요.txt "$B/$p/"; mkdir "$B/$p/사용조건"
-	cp export/Godot_*.txt "$B/$p/사용조건/"; cp fonts/OFL_IBMPlex.txt "$B/$p/사용조건/IBMPlexSansKR_OFL.txt"; cp fonts/OFL_HiMelody.txt "$B/$p/사용조건/HiMelody_OFL.txt"
+	cp export/Godot_*.txt "$B/$p/사용조건/"; cp export/Rocketbox_LICENSE.txt "$B/$p/사용조건/Rocketbox_MIT.txt"; cp fonts/OFL_IBMPlex.txt "$B/$p/사용조건/IBMPlexSansKR_OFL.txt"; cp fonts/OFL_HiMelody.txt "$B/$p/사용조건/HiMelody_OFL.txt"
 	python3 - "$B/$p" "$B/1_$p.zip" <<'PY'
 # zip 명령은 한글 이름에 UTF-8 표시를 안 남겨 윈도우에서 깨진다. 파이썬은 남긴다 (실행 권한도 지킨다)
 import os, sys, zipfile

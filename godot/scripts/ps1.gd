@@ -69,7 +69,7 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := fa
 		modes.append("blend_mix")
 		modes.append("depth_draw_opaque")
 	var code := CODE.replace("{MODES}", ", ".join(modes))
-	code = code.replace("{ALPHA}", "ALPHA = a.a;" if alpha else "")
+	code = code.replace("{ALPHA}", ("ALPHA = a.a;\n\tALPHA_SCISSOR_THRESHOLD = 0.4;" if person else "ALPHA = a.a;") if alpha else "")   # 사람의 머리카락은 비치지 않게 잘라 그린다
 	if unshaded:
 		code = code.replace("{HEMI}", "e += a.rgb;")
 	else:
@@ -77,6 +77,8 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := fa
 		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k / 3.14159265;")
 	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
 	if person:
+		# 검은 머리카락과 눈썹이 허옇게 번들거리지 않게 어두운 데는 윤기를 뺀다
+		code = code.replace("ROUGHNESS = roughness;", "ROUGHNESS = roughness < 0.2 ? roughness : mix(1.0, roughness, smoothstep(0.03, 0.25, dot(a.rgb, vec3(0.3, 0.6, 0.1))));")
 		code = code.replace("filter_nearest_mipmap", "filter_linear_mipmap").replace("float nl = clamp(dot(NORMAL, LIGHT), 0.0, 1.0);", "float nl = clamp((dot(NORMAL, LIGHT) + 0.25) / 1.25, 0.0, 1.0);")
 	var s := Shader.new()
 	s.code = code
