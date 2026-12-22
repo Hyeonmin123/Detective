@@ -30,4 +30,4 @@ RB_DIR=로켓박스폴더 BPY_DIR=bpy위치 art/people/rb_make.sh 작업폴더
 
 - `rb_prep.py`(fbx → blend) → `rb_paint.py`(살빛, 주름, 옷 색) → `rb_build.py`(표정, 자세, 소품, 구석 그늘, glb). 소품은 `rb_props.py`, 그림은 `rb_view.py dg|mj|yg`.
 - 결과는 `dogyeom.glb`, `yeom.glb`, `juwon.glb`(하나에 약 3MB) → `godot/assets/`. 이름은 `DG_`·`YG_`·`MJ_` + `HEAD`(눈 감기 모양 `blink`), `BODY`, `BODY2`, `EYE_L`, `EYE_R`.
-- 인터폰 그림(`godot/assets/tex/intercom_suit|det|tall.png`, 128×96, 위아래를 뒤집어 저장)은 게임에서 `--ui="talk:dg;dgcam"`으로 찍은 화면을 줄인 것이다.
+- 인터폰 그림(`godot/assets/tex/intercom_suit|det|tall|empty|dark.png`, 128×96, 위아래를 뒤집어 저장)은 게임에서 `--ui="talk:dg;dgcam"`(어둠은 `dgcam:dark`, 빈 복도는 `dgcam`만)으로 찍은 화면을 줄인 것이다.

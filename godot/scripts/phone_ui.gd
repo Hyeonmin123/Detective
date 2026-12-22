@@ -1035,6 +1035,8 @@ func _measure(list: Array, i: int, group: bool) -> Dictionary:
 	var f: String = m["f"]
 	if f == "day":
 		return {"h": 22}
+	if f == "typing":
+		return {"h": 24}
 	if f == "note":
 		var nl := wrapt(m["t"], SW - 30)
 		return {"h": nl.size() * LH + 6, "lines": nl}
@@ -1079,6 +1081,13 @@ func _draw_msgs(ph: String, list: Array, ct: float, cb: float, group: bool) -> v
 			"note":
 				var lines: Array = mm["lines"]
 				draw_lines(lines, SX + SW / 2 - wrap_w(lines) / 2, y + 3, th["dim"], th, region)
+			"typing":
+				rr(Rect2(SX + 8, y + 6, 30, 16), 8, th["them"])
+				for d in 3:
+					var up: float = maxf(0.0, sin(clock * 6.0 - d * 0.9)) * 2.0
+					var dc: Color = th["them_t"]
+					dc.a = 0.35 + up * 0.25
+					rr(Rect2(SX + 8 + 7 + d * 6, y + 12.6 - up, 4, 4), 2, dc)
 			"them", "del":
 				var yy: float = y + mm["gap"]
 				if mm["name"]:
@@ -1144,7 +1153,10 @@ func _v_chat(ph: String, sy: float) -> void:
 	elif not choice.is_empty():
 		panel = _choice_h(choice)
 	cb -= panel
-	_draw_msgs(ph, S.msgs(ph, id), ct, cb, c.get("group", false))
+	var ml: Array = S.msgs(ph, id)
+	if ph == "choa" and id == "unni" and S.typing:
+		ml = ml + [{"f": "typing", "t": "…"}]   # 저쪽에서 쓰고 있다
+	_draw_msgs(ph, ml, ct, cb, c.get("group", false))
 	if ph == "unni":
 		if cmp.is_empty():
 			_compose_bar(ph, cb, id)

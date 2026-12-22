@@ -234,6 +234,10 @@
 
   "events": [
     { "at": "05:20", "do": "flash", "t": "수첩 '추리'에 정리할 것이 생겼다", "flag": "d5_open" },
+    { "at": "05:26", "do": "dg_car", "live": true },
+    { "at": "05:28", "do": "dg_early", "live": true },
+    { "at": "05:28:45", "do": "think", "t": "…벨도, 노크도 없어. 그냥 서 있어.", "cond": { "flag": "dg_early" }, "alt": [ { "cond": { "flag": "box_in" }, "t": "또 배송인가. …내려놓는 소리가 안 나." } ] },
+    { "at": "05:29:20", "do": "think", "t": "센서등이 꺼졌어. 가는 소리는 안 났는데.", "cond": { "flag": "dg_early" } },
     { "at": "05:30", "do": "dg_visit" },
     { "at": "05:52", "do": "msg", "phone": "unni", "chat": "mom", "t": "초롱아 일어났니? 저녁에 전화해", "cond": { "noflag": "gave_phone" } },
     { "at": "06:00", "do": "det_clue", "id": "loclog" },

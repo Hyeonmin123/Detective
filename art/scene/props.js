@@ -60,9 +60,10 @@ export function frontDoor({ latch, lit, y0, open = 0 }) {
 
   // 레버 손잡이 (도어락 아래)
   lathe(L, [[0, 0], [0.034, 0], [0.034, 0.004], [0.028, 0.012], [0.014, 0.016], [0, 0.016]], 12, chrome, [lx, 0.92, 0.042], [PI / 2, 0, 0]);
-  cyl(L, 0.012, 0.012, 0.04, 10, chrome, [lx, 0.92, 0.072], [PI / 2, 0, 0]);
-  tube(L, [[lx, 0.92, 0.092], [lx + 0.04, 0.918, 0.1], [lx + 0.1, 0.914, 0.104], [lx + 0.135, 0.906, 0.098]], 0.009, chrome, 12, 8);
-  sph(L, 0.0095, chrome, [lx + 0.135, 0.906, 0.098], [1.2, 1, 1]);
+  const lever = new THREE.Group(); lever.name = 'DoorLever'; lever.position.set(lx, 0.92, 0); L.add(lever);   // Godot가 돌린다 (문고리)
+  cyl(lever, 0.012, 0.012, 0.04, 10, chrome, [0, 0, 0.072], [PI / 2, 0, 0]);
+  tube(lever, [[0, 0, 0.092], [0.04, -0.002, 0.1], [0.1, -0.006, 0.104], [0.135, -0.014, 0.098]], 0.009, chrome, 12, 8);
+  sph(lever, 0.0095, chrome, [0.135, -0.014, 0.098], [1.2, 1, 1]);
 
   // ---------- 바깥쪽 (복도에서 보는 면, -z) ----------
   for (const [cy, h] of [[1.46, 0.74], [0.47, 0.82]]) slab(L, 0.6, h, 0.001, 0.03, 0.005, panelM, [0, cy, 0], [0, PI, 0]);
@@ -72,7 +73,8 @@ export function frontDoor({ latch, lit, y0, open = 0 }) {
   const keys = Object.assign(M({ color: 0, emissive: 0xffffff, emissiveMap: TEX.lockKeys(), emissiveIntensity: 1.2 }), { name: 'SCREEN_LOCK' });
   add(L, new THREE.PlaneGeometry(0.062, 0.12), keys, [lx, 1.26, -0.0375], [0, PI, 0], { cast: false });
   lathe(L, [[0, 0], [0.03, 0], [0.03, 0.004], [0.024, 0.012], [0, 0.014]], 12, chrome, [lx, 0.9, 0], [-PI / 2, 0, 0]);
-  tube(L, [[lx, 0.9, -0.01], [lx, 0.9, -0.055], [lx + 0.05, 0.898, -0.064], [lx + 0.135, 0.89, -0.06]], 0.009, chrome, 12, 8);
+  const leverOut = new THREE.Group(); leverOut.name = 'DoorLeverOut'; leverOut.position.set(lx, 0.9, 0); L.add(leverOut);
+  tube(leverOut, [[0, 0, -0.01], [0, 0, -0.055], [0.05, -0.002, -0.064], [0.135, -0.01, -0.06]], 0.009, chrome, 12, 8);
   add(L, new THREE.PlaneGeometry(0.11, 0.15), M({ map: TEX.flyer(73, '#fff0d8', '#b02020', '#e09020') }), [0.12, 1.24, -0.0075], [0, PI, 0.05], { cast: false });
 
   // 도어 클로저 (경첩 쪽 위)

@@ -103,6 +103,7 @@
         { "t": "언니 없어요. 휴대폰만 두고 나갔어요.", "flag": "mj_told" },
         { "t": "…언니 자요.", "sus": ["mj", 10, ""], "then": [ { "say": "주원", "t": "안 자잖아. 방금까지 나한테 답했어." } ] }
       ] },
+      { "when": "mj_early_left", "then": [ { "say": "주원", "t": "아까도 올라왔었어. 문 앞에 서 있다가… 벨을 못 누르겠더라." } ] },
       { "say": "주원", "t": "초롱이가 헤어지자고 했어. 그런데 그거 초롱이 말투가 아니야. 초롱이는 마침표 안 찍어." },
       { "opts": [
         { "t": "알아요. 저도 이상했어요.", "flag": "mj_ally", "then": [
@@ -157,6 +158,9 @@
   "spots": {
     "C3": { "think": "복도는 비어 있다.", "alt": [
       { "cond": { "world": { "intercom": "tall" } }, "think": "얼굴이 하얗게 번져 안 보여. 키 큰 남자." },
+      { "cond": { "flag": "mj_early" }, "think": "누가 서 있어. 벨은 안 누르고… 문만 보고 있어." },
+      { "cond": { "flag": "box_man" }, "think": "불은 켜져 있는데… 아무도 안 보여. 카메라 아래에 있나." },
+      { "cond": { "flag": "dg_early" }, "think": "누가 서 있어. 벨도 안 누르고. …움직이질 않아." },
       { "cond": { "world": { "intercom": "det" } }, "think": "점퍼 입은 남자가 신분증을 들어 보인다. 형사다." } ] },
     "V5": { "think": "건물 앞 주차장과 편의점 간판. 아직 비어 있다.", "alt": [
       { "cond": { "world": { "car": "juwon" } }, "think": "저 차, 계속 서 있어. 운전석에 휴대폰 불빛.", "flag": "saw_car", "clue": "car" } ] }
@@ -178,8 +182,12 @@
     { "at": "02:41:30", "do": "think", "t": "그럼… 도겸은 가짜 언니가 아니야? 같은 사람이면 2초 만에 이럴 수 없잖아.", "story_only": true },
     { "at": "02:49", "do": "seen", "phone": "unni", "chat": "sh" },
     { "at": "02:50", "do": "msg", "phone": "unni", "chat": "sh", "t": "?? 이게 무슨 말입니까. 박 팀장님이랑 얘기된 겁니까?", "flag": "sh_asked", "clue": "sh_bt" },
+    { "at": "02:57", "do": "sound", "live": true, "t": "계단을 올라오는 발소리. 문 앞에서 멈춘다.", "flag": "mj_early", "cond": { "noflags": ["det_waiting", "met_mj"] } },
+    { "at": "02:57:50", "do": "think", "t": "…누구지. 벨을 안 눌러.", "cond": { "flag": "mj_early" } },
+    { "at": "02:59:20", "do": "sound", "t": "발소리가 멀어진다. 계단을 내려간다.", "flag": "mj_early_left", "noflag": "mj_early", "cond": { "flag": "mj_early" } },
     { "at": "03:00", "do": "det_sms" },
-    { "at": "03:05", "do": "sound", "t": "초인종.", "world": { "intercom": "tall" }, "flag": "mj_door" },
+    { "at": "03:04:36", "do": "sound", "live": true, "t": "계단을 올라오는 빠른 발소리. 문 앞에서 멈춘다.", "flag": "mj_up", "cond": { "noflags": ["det_waiting", "met_mj"] } },
+    { "at": "03:05", "do": "sound", "t": "초인종.", "world": { "intercom": "tall" }, "flag": "mj_door", "noflag": "mj_up" },
     { "at": "03:05:10", "do": "msg", "phone": "unni", "chat": "mj", "t": "나 앞이야 문 열어" },
     { "at": "03:06", "do": "msg", "phone": "unni", "chat": "mj", "t": "초롱아 안에 있는 거 알아. 불 켜져 있잖아",
       "alt": [ { "cond": { "world": { "light": "off" } }, "t": "초롱아 안에 있는 거 알아" } ] },

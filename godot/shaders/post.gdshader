@@ -5,12 +5,21 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float fade = 0.0;   // 0 = 그대로, 1 = 검정 (장면 전환)
 uniform float blur = 0.0;
 uniform float cctv = 0.0;
+uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
 const float CAM_H = 140.0 / 240.0;   // 카메라 화면의 높이 (phone_ui.gd의 CAM_H)
 
 float rnd(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
+}
+
+vec3 fearful(vec3 c, vec2 uv) {
+	vec2 q = (uv - 0.5) * vec2(1.12, 1.0);
+	float v = smoothstep(0.24, 0.80, length(q));
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	c = mix(c, vec3(l) * vec3(0.94, 0.98, 1.04), dread * 0.38);
+	return c * (1.0 - v * dread * 0.66);
 }
 
 void fragment() {
@@ -41,9 +50,9 @@ void fragment() {
 			vec2 o = vec2(cos(a), sin(a)) * sqrt(f / 24.0) * 0.016 * blur;
 			c += texture(screen_tex, uv + vec2(o.x * 0.75, o.y)).rgb;
 		}
-		COLOR = vec4(c / 24.0 * (1.0 - fade), 1.0);
+		COLOR = vec4(fearful(c / 24.0, uv) * (1.0 - fade), 1.0);
 	} else {
-		vec3 c = texture(screen_tex, uv).rgb * (1.0 - fade);
+		vec3 c = fearful(texture(screen_tex, uv).rgb, uv) * (1.0 - fade);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float t = BAYER[p.y * 4 + p.x] / 16.0 - 0.5;
 		vec3 q = clamp(floor(c * 31.0 + 0.5 + t), 0.0, 31.0);

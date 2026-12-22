@@ -440,6 +440,8 @@ func until(target: float) -> void:
 	while S().t < target and S().ending.is_empty():
 		if target - S().t < 90.0:
 			await speed(30.0)
+		elif m().time_scale == 6.0:
+			await speed(120.0)   # 누가 문 앞에 오면 시간이 제 빠르기로 돌아온다
 		await frames(1)
 		stuck = stuck + 1 if S().t == last else 0
 		last = S().t

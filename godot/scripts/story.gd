@@ -50,6 +50,9 @@ var ca_next := 0.0           # 범인의 반격: 다음 반격이 올 수 있는
 var pro := ""                # 프롤로그: "" | bus | hall (이 동안 시간은 흐르지 않는다)
 var csms_opts: Array = []    # 초아 폰: 언니에게 보낼 수 있는 문자
 var csms_new := 0            # 초아 폰: 언니에게서 온 안 읽은 문자
+var typing := false          # 초아 폰의 언니 대화방에 '입력 중'이 떠 있다 (dread.gd)
+var _skip_sfx: Array = []
+var skipping := false        # 시간을 건너뛰는 중: 그 자리에서 겪어야 하는 기척(live)은 일어나지 않는다
 var ending := {}             # 엔딩: {id, title, steps, i, epi, hint, page}
 
 func _init(paths := ["res://data/act0.json", "res://data/act1.json", "res://data/act2.json", "res://data/act3.json", "res://data/act4.json"]) -> void:
@@ -195,14 +198,21 @@ func tick(dt: float) -> void:
 # 게임 시간을 건너뛴다 (그 사이 사건은 모두 일어난다)
 func advance(s: float) -> void:
 	var target := t + s
+	skipping = true
 	while t < target and not flags.has("end"):
 		var was := t
 		tick(1.0)
 		if t <= was:
-			return   # 시간이 멈춰 있는 동안(문 앞 대화, 첫 메시지 전)에는 기다리지 않는다
+			break   # 시간이 멈춰 있는 동안(문 앞 대화, 첫 메시지 전)에는 기다리지 않는다
+	skipping = false
+	if _skip_sfx.size() and t - float(_skip_sfx[1]) < 90.0:
+		sfx.emit(_skip_sfx[0])
+	_skip_sfx = []
 
 func _fire(ev: Dictionary) -> void:
 	if ev.get("story_only", false) and mode != "story":
+		return
+	if ev.get("live", false) and skipping:
 		return
 	match ev["do"]:
 		"think":
@@ -259,6 +269,14 @@ func _fire(ev: Dictionary) -> void:
 			_sundol()
 		"dg_visit":
 			_dg_visit()
+		"dg_car":
+			if _dg_comes() and not flags.has("det_waiting"):
+				hear("골목에서 차가 멈춘다. 시동이 꺼진다.")
+		"dg_early":
+			# 노크하기 2분 전부터 문 앞에 서 있다
+			if _dg_comes() and not flags.has("det_waiting"):
+				flags["dg_early"] = minute()
+				hear("계단을 올라오는 발소리. 문 앞에서 멈춘다.")
 		"light":
 			# 창밖이 밝아진다 (방 불을 켜 두었으면 그대로)
 			if String(world.get("light", "")) != "on":
@@ -347,7 +365,10 @@ func set_world(w: Dictionary) -> void:
 func hear(text: String) -> void:
 	_log("[소리] " + text)
 	heard.emit(text)
-	sfx.emit(text)
+	if skipping:
+		_skip_sfx = [text, t]   # 건너뛴 시간의 소리가 한꺼번에 쏟아지지 않게, 마지막 것만 낸다
+	else:
+		sfx.emit(text)
 
 func _pc(at: String) -> void:
 	pc_at = at
@@ -874,13 +895,14 @@ func do_report(how: String, facts: Array, quiet: bool) -> void:
 	changed.emit()
 
 func _det_arrive() -> void:
-	if flags.has("dg_door") and not flags.has("dg_gone"):
+	if flags.has("dg_early") or (flags.has("dg_door") and not flags.has("dg_gone")):
+		flags.erase("dg_early")
 		# 도겸이 문 앞에 있을 때 형사가 오면 도겸이 먼저 자리를 뜬다
 		hear("계단을 올라오는 발소리. 문 앞의 발소리가 급히 멀어진다.")
 		flags["dg_saw_det"] = minute()
 		flags["dg_gone"] = minute()
 	flags["det_waiting"] = minute()
-	hear("노크 두 번.")
+	hear("복도 발소리. 노크 두 번.")
 	var w := {"intercom": "det"}
 	if not flags.has("rep_quiet"):
 		w["police"] = "on"
@@ -966,6 +988,8 @@ func _talk_end() -> void:
 	var id: String = talk["id"]
 	talk = {}
 	_log("(대화 끝) " + id)
+	if id == "dg":
+		flags["dg_quit"] = t
 	changed.emit()
 	if mins > 0:
 		advance(mins * 60.0)
@@ -1554,9 +1578,17 @@ func _loc_found() -> void:
 		say("이걸 경찰한테 알려야 해. 초아 폰에서 112에 신고하면 바로 넘길 수 있어.")
 
 # ---------- 4막: 05:30 문 앞 (4-3) ----------
+# 계정을 잠갔거나 순돌이 문장이 들켰으면 오지 않는다
+func _dg_comes() -> bool:
+	return not (flags.has("locked") or flags.has("sundol_blown") or flags.has("door_open"))
+
 func _dg_visit() -> void:
-	if flags.has("locked") or flags.has("sundol_blown") or flags.has("door_open"):
-		return   # 계정을 잠갔거나 순돌이 문장이 들켰으면 오지 않는다
+	var early := flags.has("dg_early")
+	flags.erase("dg_early")
+	if not _dg_comes():
+		if early:
+			hear("발소리가 멀어진다. 계단을 내려간다.")   # 서 있는 동안 계정이 잠겼다
+		return
 	if flags.has("det_waiting") and not flags.has("det_done"):
 		# 형사가 문 앞에 서 있다: 도겸은 복도 끝에서 돌아선다
 		hear("복도 발소리가 다가오다가, 멈춘다. 그리고 멀어진다.")
@@ -1564,7 +1596,8 @@ func _dg_visit() -> void:
 		flags["dg_gone"] = minute()
 		return
 	flags["dg_door"] = minute()
-	hear("복도 발소리. 노크 세 번. 초인종이 아니라 노크다.")
+	flags["dg_at"] = t
+	hear("노크 세 번. 초인종이 아니라 노크다." if early else "복도 발소리. 노크 세 번. 초인종이 아니라 노크다.")
 	set_world({"intercom": "suit"})
 	say("정장 차림의 남자. 노트북 가방을 멨다.")
 	if flags.has("det_on_dg") and not flags.has("police_eta"):
@@ -1600,6 +1633,15 @@ func _door_watch() -> void:
 		hear("문 앞의 발소리가 멀어진다.")
 		flags["dg_gone"] = minute()
 		set_world({"intercom": "0"})
+	elif not flags.has("dg_lever") and not skipping and leave - t > 60.0 and t - _dg_since() >= 150.0:
+		# 문을 열어 주지 않으면, 소리 없이 문고리를 한 번 돌려 본다. 그러고는 그대로 서 있다
+		flags["dg_lever"] = minute()
+		hear("문고리가 소리 없이 내려갔다가, 올라온다.")
+		say("…방금 열어 보려고 했어. 아무 말도 없이.")
+
+# 도겸이 마지막으로 말을 걸거나 노크한 때
+func _dg_since() -> float:
+	return maxf(float(flags.get("dg_at", 1e9)), float(flags.get("dg_quit", 0.0)))
 
 func _arrest() -> void:
 	if flags.has("dg_arrested"):

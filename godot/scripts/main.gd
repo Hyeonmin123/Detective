@@ -95,6 +95,10 @@ var bus_lamp: Light3D
 var bus_t := 0.0
 var door_a := 0.0            # 현관문이 열린 각도 (복도 쪽으로)
 var pro: Prologue
+var dread: Dread            # 문밖의 기척 (문 밑 빛, 그림자, 센서등, 심장 소리)
+var door_to := 0.0           # 현관문이 가려는 각도와 지금 각도, 빠르기
+var door_now := 0.0
+var door_v := 0.0
 var title_t := 0.0
 var _title_lit := false
 var _cine_p := -1
@@ -153,7 +157,7 @@ func _ready() -> void:
 	for k in lights_data["views"]:
 		var v: Dictionary = lights_data["views"][k]
 		views[k] = {"pos": _v3(v["pos"]), "look": _v3(v["look"]), "fov": float(v["fov"])}
-	for k in ["empty", "tall", "suit", "police", "det"]:
+	for k in ["empty", "tall", "suit", "police", "det", "dark"]:
 		tex["intercom_" + k] = load("res://assets/tex/intercom_%s.png" % k)
 	tex["dog_front"] = load("res://assets/tex/dog_front.png")
 	tex["dog_back"] = load("res://assets/tex/dog_back.png")
@@ -257,6 +261,9 @@ func _ready() -> void:
 	story.sfx.connect(sfx.play_text)
 	story.notified.connect(func(ph, chat, _w, _t): sfx.notify(ph, String(chat)))
 	_build_ui()
+	dread = Dread.new()
+	add_child(dread)
+	dread.setup(self)
 	_parse_args()
 	get_viewport().size_changed.connect(_fit_room)
 	_fit_room()
@@ -281,6 +288,7 @@ func _ready() -> void:
 			story.tick(1.0)
 		ui.cine = {}
 	apply_state()
+	door_now = door_to
 	_jump(view)
 	if _shot_path != "":
 		_take_shot()
@@ -490,7 +498,9 @@ func apply_state() -> void:
 
 	# 문, 걸쇠, 옷장
 	var pivot := _find(room, "DoorPivot")
-	pivot.rotation.y = (-0.62 if story != null and story.talk.get("id", "") in ["dg", "det", "mj"] else -0.24) if state["door"] == "crack" else -door_a
+	door_to = (-0.62 if story != null and story.talk.get("id", "") in ["dg", "det", "mj"] else -0.24) if state["door"] == "crack" else 0.0
+	if door_a > 0.0:
+		pivot.rotation.y = -door_a
 	var arm := _find(room, "GuardArm")
 	if state["latch"] == "on":
 		var stud: Vector3 = (arm.get_parent() as Node3D).to_local((_find(room, "GuardStud") as Node3D).global_position)
@@ -818,7 +828,7 @@ func _apply_cam() -> void:
 			cam.set_perspective(56.0, 0.05, 90.0)
 			cam.transform = Transform3D(Basis.looking_at(Vector3(0.35, 0.0, 1.0)), Vector3(2.05, 1.4, 7.08))
 		return
-	cam.fov = base_fov
+	cam.fov = base_fov - (3.5 * dread.fear if view == "W" else 0.0)   # 겁이 나면 시야가 좁아진다
 	if peek > 0.0:
 		var pk := peek * peek * (3.0 - 2.0 * peek)
 		cam.transform = cam.transform.interpolate_with(Transform3D(Basis.looking_at((PEEK_LOOK - PEEK_CAM).normalized()), PEEK_CAM), pk)
@@ -830,6 +840,12 @@ func _apply_cam() -> void:
 		phone_light.global_position = base_pos + fwd * 0.25 + Vector3(0, -0.3, 0)
 
 # ---------- 입력, 화면 ----------
+# 초아의 귀: 물건을 가까이 보거나 문 카메라를 봐도 몸은 서 있던 자리에 있다
+func _ear() -> void:
+	var b := _walk_basis() if view == "W" or view == "C6" or cam_feed else cam.global_basis
+	var p := pp if view in ["W", "C6"] or cam_feed else cam.global_position
+	sfx.ear.global_transform = Transform3D(b.orthonormalized(), p)
+
 func get_theme_default_font() -> Font:
 	return ThemeDB.fallback_font
 
@@ -892,12 +908,14 @@ func _process(delta: float) -> void:
 	ui.lock_code = pro.code if place == "hall" and view == "HL" else null
 	sfx.hush = not ui.cards.is_empty() or not ui.cine.is_empty()
 	sfx.car_idle = state["car"] == "juwon"
+	_ear()
 	_update_mouse()
 	if walking():
 		_walk(delta)
 	var free := not ui.blocking() and not moving
 	ui.back_hint = free and view != "W"
 	ui.dot = free and view == "W"
+	_door_swing(delta)
 	_door_cam(delta)
 	_det_man(delta)
 	_door_man(delta)
@@ -1031,11 +1049,30 @@ func _find_marks(free: bool) -> void:
 
 # 문 앞 카메라: 문이 닫힌 채 문 앞 사람과 이야기하는 동안 방 대신 복도를 보여 준다.
 # 초인종 자리에 달린 카메라가 복도를 내다보는 그림. 사람 모델이 정해지면 여기에 세운다(지금은 빈 복도).
+# 걸쇠 걸린 문: 용수철처럼 움직인다. 걸쇠에 걸리면 조금 되튄다
+func _door_swing(delta: float) -> void:
+	if door_a > 0.0:
+		door_now = 0.0
+		return
+	if absf(door_now - door_to) < 0.001 and absf(door_v) < 0.01:
+		return
+	var h := minf(delta, 0.04) / 4.0
+	var damp := 15.0 if door_to < -0.1 else 26.0
+	for i in 4:
+		door_v += ((door_to - door_now) * 150.0 - door_v * damp) * h
+		door_now = minf(0.0, door_now + door_v * h)
+	if absf(door_now - door_to) < 0.002 and absf(door_v) < 0.03:
+		door_now = door_to
+		door_v = 0.0
+	_find(room, "DoorPivot").rotation.y = door_now
+	if door_now == door_to:
+		_update_place()
+
 const DOOR_CAM := Vector3(1.75, 1.42, 7.14)
 const DOOR_LOOK := Vector3(2.75, 1.36, 8.4)
 
 func _door_cam(delta: float) -> void:
-	var on := ui.cam_on() and place == "room"
+	var on: bool = (ui.cam_on() or cam_shot) and place == "room"
 	if on != cam_feed:
 		cam_feed = on
 		ui.cam_t = 0.0
@@ -1334,6 +1371,8 @@ func _act(k: String) -> void:
 			elif story.flags.has("mj_door") and not story.flags.has("met_mj"):
 				ui.down()
 				story.talk_start("mj")
+			elif dread.who != "":
+				story.say("누가 서 있어. 벨도 노크도 없이. …지금 열면 안 돼.")
 			else:
 				story.say("문 밖은 조용하다. 지금 열 이유는 없어.")
 	ui.queue_redraw()
@@ -1429,7 +1468,7 @@ func fade_out(t: float, then: Callable) -> void:
 
 # 장소마다 보이는 것
 func _update_place() -> void:
-	var open: bool = door_a > 0.0 or state["door"] == "crack" or cam_feed
+	var open: bool = door_a > 0.0 or state["door"] == "crack" or door_now < -0.004 or cam_feed
 	room.visible = place != "bus"
 	hall.visible = place == "hall" or (place == "room" and open)
 	hall_root.visible = place == "hall" or (place == "room" and open)
@@ -1459,12 +1498,12 @@ func _on_start(skip: bool) -> void:
 		pro.begin()
 
 func open_door() -> void:
-	sfx.play("unlock", -10.0)
+	sfx.play("unlock", -10.0, 1.0, "lever")
 	go("W")
 	var tw := create_tween()
 	tw.tween_interval(0.9)
 	tw.tween_callback(func():
-		sfx.play("creak", -13.0)
+		sfx.play("creak", -13.0, 1.0, "door")
 		door_a = 0.01
 		_update_place())
 	tw.tween_method(func(a):
@@ -1482,8 +1521,8 @@ func close_door() -> void:
 		door_a = a
 		_find(room, "DoorPivot").rotation.y = -a, door_a, 0.0, 0.9).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	tw.tween_callback(func():
-		sfx.play("door", -7.0)
-		sfx.later("relock", 0.5, -14.0)
+		sfx.play("door", -7.0, 1.0, "door")
+		sfx.later("relock", 0.5, -14.0, "lever")
 		_update_place())
 
 # 아무도 없는 계단 쪽 센서등이 켜진다
@@ -1491,7 +1530,7 @@ func sens_trip() -> void:
 	sens[1][1] = 0.0
 	sens[2][1] = 0.0
 	sens[0][1] = 7.0
-	sfx.play("click", -20.0)
+	sfx.play("click", -20.0, 1.0, "stair")
 
 func _places(delta: float) -> void:
 	if ui.title:
@@ -1520,7 +1559,7 @@ func _places(delta: float) -> void:
 		for i in 3:
 			if absf(pp.x - SENS_X[i]) < 1.7 and (vel.length() > 0.3 or (i == 0 and turned < 0.02)):
 				if sens[i][1] <= 0.0:
-					sfx.play("click", -24.0, 1.2)
+					sfx.play("click", -24.0, 1.2, Vector3(SENS_X[i], 2.3, 7.95))
 				sens[i][1] = 5.0
 			sens[i][1] = maxf(0.0, sens[i][1] - delta)
 			if sens_force.size():
@@ -1588,6 +1627,17 @@ func _run_ui(cmds: String) -> void:
 					story.tick(1.0)
 			"scroll": ui.nav[ui.up]["scroll"] = float(a)
 			"sleep": await get_tree().create_timer(float(a)).timeout
+			"move": go(a)   # 녹화용: 가까이 보는 자리로 (C3 인터폰, W 걷는 화면)
+			"glide":   # 녹화용: 걷는 화면을 천천히 옮긴다 (x,z,좌우,위아래,초)
+				var gq := a.split(",")
+				var g0 := [pp, yaw, pitch]
+				var g1 := [Vector3(float(gq[0]), EYE - (STEP_DOWN if float(gq[1]) > 6.13 else 0.0), float(gq[1])), deg_to_rad(float(gq[2])), deg_to_rad(float(gq[3]))]
+				var gt := create_tween()
+				gt.tween_method(func(k: float):
+					pp = (g0[0] as Vector3).lerp(g1[0], k)
+					yaw = lerpf(g0[1], g1[1], k)
+					pitch = lerpf(g0[2], g1[2], k), 0.0, 1.0, float(gq[4])).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+				await gt.finished
 			"cscroll":
 				await RenderingServer.frame_post_draw
 				var cm: Dictionary = ui.nav[ui.up]["cmp"]
@@ -1603,13 +1653,20 @@ func _run_ui(cmds: String) -> void:
 				ui._title_start(false)
 				ui._card_next(true)
 			"skip": pro.skip()
-			"dgcam":   # 인터폰 그림 만들기
+			"dgcam":   # 인터폰 그림 만들기 (dgcam:dark = 센서등이 꺼진 복도)
 				cam_shot = true
+				await get_tree().process_frame
+				await get_tree().process_frame
+				if a == "dark":
+					sens[2][0].visible = false
+					cam_light.visible = false
+					_glow("GLOW_SENS2", false)
 			"dgleft":
 				dg_left = float(a)
 				dg_hold = true
 			"noui":   # 배경만 찍기 (UI 시안용)
 				ui.visible = false
+			"showui": ui.visible = true
 			"down": ui.down()
 			"spot": story.spot(a)
 			"act": _act("!" + a)
