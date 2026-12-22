@@ -91,6 +91,38 @@ func _init(paths := ["res://data/act0.json", "res://data/act1.json", "res://data
 	calls = D["calls"].duplicate(true)
 	pc_at = D.get("devices_pc", pc_at)
 
+# ---------- 저장 ----------
+# 문 앞 대화(talk)와 엔딩은 담지 않는다: 그동안에는 저장하지 않는다 (main.gd의 can_save)
+const KEEP := ["t", "mode", "chats", "sms", "calls", "got", "clues", "thoughts", "flags", "sus", "bm", "pending", "open_choice",
+	"laptop_at", "pc_at", "seen_think", "report", "ded", "sconv", "lap", "det_q", "ca_next", "csms_opts", "csms_new", "task_force"]
+
+func snapshot() -> Dictionary:
+	var d := {}
+	for k in KEEP:
+		var v = get(k)
+		d[k] = v.duplicate(true) if v is Dictionary or v is Array else v
+	return d
+
+func restore(d: Dictionary) -> void:
+	for k in KEEP:
+		if not d.has(k):
+			continue
+		var v = d[k]
+		if v is Dictionary or v is Array:
+			v = v.duplicate(true)
+		# 저장한 뒤에 새로 생긴 대화방이나 사람은 처음 상태로 둔다
+		if k == "chats":
+			for ph in chats:
+				v[ph].merge(chats[ph])
+		elif k in ["sms", "sus"]:
+			v.merge(get(k))
+		set(k, v)
+	# 지나간 사건은 차례 번호가 아니라 시각으로 가린다 (자료가 고쳐져도 옛 저장이 어긋나지 않게)
+	fired.clear()
+	for i in D["events"].size():
+		if sec(D["events"][i]["at"]) <= t:
+			fired["e%d" % i] = true
+
 # 데이터 파일 합치기: 사전은 안으로 들어가 합치고, 배열은 이어 붙이고, 나머지는 덮어쓴다
 static func _merge(a: Dictionary, b: Dictionary) -> void:
 	for k in b:
@@ -150,6 +182,11 @@ func _stamp(w: String) -> float:
 static func hm(s: float) -> String:
 	var m := int(s) / 60
 	return "%02d:%02d" % [(m / 60) % 24, m % 60]
+
+# '새벽 3시 12분'
+static func spoken(s: float) -> String:
+	var m := int(s) / 60
+	return ("새벽" if m < 6 * 60 else "아침") + " %d시" % (m / 60) + (" %d분" % (m % 60) if m % 60 else "")
 
 func now() -> String:
 	return hm(t)
@@ -257,8 +294,8 @@ func _fire(ev: Dictionary) -> void:
 					n += 1
 			_log("(회사 PC) 대화방 %d개 읽음" % n)
 			if n > 0:
-				say("…'1'이 한꺼번에 없어졌어. 내가 안 열었는데." if n > 1 else "…'1'이 없어졌어. 내가 안 열었는데.")
-				say("노트북은 아까부터 조용한데.")
+				say("어? '1'이 한꺼번에 없어졌어. 나 안 열었는데." if n > 1 else "어? '1'이 없어졌어. 나 안 열었는데.")
+				say("가짜 언니는 아까부터 조용했는데. 그럼 누가 읽은 거야.")
 				clue("pc_read")
 		"det_sms":
 			_det_sms()
@@ -274,12 +311,12 @@ func _fire(ev: Dictionary) -> void:
 			cue.emit(ev["k"])   # 자막 없는 기척 (dread.gd)
 		"dg_car":
 			if _dg_comes() and not flags.has("det_waiting"):
-				hear("골목에서 차가 멈춘다. 시동이 꺼진다.")
+				hear("골목에서 차가 멈춘다")
 		"dg_early":
 			# 노크하기 3분 전부터 문 앞에 서 있다
 			if _dg_comes() and not flags.has("det_waiting"):
 				flags["dg_early"] = minute()
-				hear("계단을 올라오는 발소리. 문 앞에서 멈춘다.")
+				hear("계단을 올라오는 발소리가 문 앞에서 멈춘다")
 		"light":
 			# 창밖이 밝아진다 (방 불을 켜 두었으면 그대로)
 			if String(world.get("light", "")) != "on":
@@ -322,8 +359,8 @@ func _do_pending(p: Dictionary) -> void:
 			_det_arrive()
 		"knock":
 			if flags.has("det_waiting"):
-				hear("다시 노크 두 번.")
-				say("누가 문을 두드려. 형사님인가.")
+				hear("다시 노크 두 번")
+				say("누가 문 두드리는데. 형사님인가?")
 		"det_sms":
 			_det_sms()
 		"report_ack":
@@ -345,7 +382,7 @@ func _do_pending(p: Dictionary) -> void:
 			say(p["t"])
 		"relogin":
 			if not flags.has("locked"):
-				say("…다시 들어왔어. 1분도 안 돼서. 비밀번호가 저장돼 있었던 거야.")
+				say("1분도 안 돼서 다시 들어왔네. 비밀번호가 저장돼 있나 봐.")
 				_lockout()
 		"end_open":
 			flags["end"] = true
@@ -426,7 +463,7 @@ func sms_in(th: String, text: String) -> void:
 	var s: Dictionary = sms[th]
 	s["msgs"].append({"f": "them", "t": text, "w": now(), "read": false})
 	_log("(문자) %s: %s" % [th, text])
-	notified.emit("unni", "sms:" + th, s["name"] + " · 문자", text)
+	notified.emit("unni", "sms:" + th, s["name"] + " (문자)", text)
 
 func sms_out(th: String, text: String) -> void:
 	sms[th]["msgs"].append({"f": "me", "t": text, "w": now(), "read": true})
@@ -508,7 +545,7 @@ func csms() -> Array:
 func csms_in(text: String) -> void:
 	sms["cho"]["msgs"].append({"f": "me", "t": text, "w": now(), "read": true})
 	csms_new += 1
-	notified.emit("choa", "csms", "언니 · 문자", text)
+	notified.emit("choa", "csms", "언니 (문자)", text)
 
 func csms_pick(i: int) -> void:
 	var text: String = csms_opts[i]
@@ -529,7 +566,7 @@ func task() -> Dictionary:
 		if k.get("ded", false):
 			for d in deductions():
 				if not solved(d):
-					return {"t": k["t"], "sub": "물음: " + String(D["deduce"][d]["q"])}
+					return {"t": k["t"], "sub": String(D["deduce"][d]["q"])}
 			continue
 		return k
 	return {}
@@ -582,7 +619,7 @@ func clue(id: String) -> void:
 	if id == "" or clues.has(id):
 		return
 	clues[id] = minute()
-	flashed.emit("단서 · " + D["clues"][id]["name"])
+	flashed.emit("새 단서: " + D["clues"][id]["name"])
 	_log("(단서) " + id)
 
 # 가짜 언니의 말은 1막 추리(d1)를 정리한 뒤에야 따로 모을 수 있다
@@ -595,7 +632,7 @@ func collect(id: String) -> void:
 		return
 	got[id] = minute()
 	var e: Dictionary = D["exprs"][id]
-	flashed.emit("수첩에 적었다 · %s · %s '%s'" % [D["pairs"][e["pair"]], e["cat"], e["text"]])
+	flashed.emit("수첩에 적었습니다: %s, %s '%s'" % [D["pairs"][e["pair"]], e["cat"], e["text"]])
 	_log("(수첩) " + id)
 	if got.has("dgs_dot") and (got.has("fk_dot") or got.has("fk_hhdot")):
 		clue("dot_both")
@@ -660,15 +697,15 @@ func app_opened(app: String) -> void:
 		"memo":
 			if not seen_think.has("memo"):
 				seen_think["memo"] = true
-				say("메모장. 언니는 뭐든 적어 두는 사람이었지.")
+				say("언니는 뭐든 메모해 놓으니까 여기 뭐가 있을 거야.")
 		"settings":
 			if not seen_think.has("settings"):
 				seen_think["settings"] = true
-				say("노트북 하나가 있다. 이게 언니 노트북인가? 아니, 언니 노트북은 여기 있잖아.")
+				say("노트북이 로그인돼 있네. 근데 언니 노트북은 여기 있잖아. 그럼 이건 누구 거지?")
 			clue("laptop")
 			if flags.has("pc_woke") and not seen_think.has("pc_woke"):
 				seen_think["pc_woke"] = true
-				say("PC도 깨어 있어. 언니 회사 자리 PC가, 이 새벽에?")
+				say("PC도 켜져 있어. 이거 언니 회사 자리에 있는 건데 이 새벽에 누가 쓰는 거지?")
 				clue("pc_device")
 	changed.emit()
 
@@ -868,17 +905,17 @@ func do_report(how: String, facts: Array, quiet: bool) -> void:
 	var c: Dictionary = chats["choa"]["police"]
 	if flags.has("loc_ready"):
 		# 위치를 알아낸 뒤의 신고: 형사는 원룸에 오지 않고 전화로만 받는다 (4-2)
-		c["msgs"].append({"f": "note", "t": "112에 위치를 알렸다 · %s" % now()})
+		c["msgs"].append({"f": "note", "t": "%s 112에 위치를 알렸다" % now()})
 		c["last"] = t
 		flags["det_done"] = minute()
 		_log("(신고) 위치를 알고 신고: 형사는 오지 않는다")
-		flashed.emit("신고했다 · 위치를 넘겼다")
+		flashed.emit("신고했습니다. 언니가 있는 곳을 알렸습니다")
 		_det_clue("report_loc", false)
 		_det_flush(60.0)
 		changed.emit()
 		return
 	if how == "call":
-		c["msgs"].append({"f": "note", "t": "112에 전화했다 · %s · 2분" % now()})
+		c["msgs"].append({"f": "note", "t": "%s 112에 전화해서 2분 동안 통화했다" % now()})
 		# 02:20 이후라면 복도와 창밖으로 목소리가 샌다
 		if String(world.get("car", "none")) == "juwon" or flags.has("mj_door"):
 			flags["mj_heard"] = minute()
@@ -894,18 +931,18 @@ func do_report(how: String, facts: Array, quiet: bool) -> void:
 		arrive = sec("03:20")
 	pending.append({"at": arrive, "k": "det_arrive"})
 	_log("(신고) %s, 조각 %s, 조용히 %s → 형사 %s" % [how, facts, quiet, hm(arrive)])
-	flashed.emit("신고했다 · 형사가 오기로 했다")
+	flashed.emit("신고했습니다. 형사가 오기로 했습니다")
 	changed.emit()
 
 func _det_arrive() -> void:
 	if flags.has("dg_early") or (flags.has("dg_door") and not flags.has("dg_gone")):
 		flags.erase("dg_early")
 		# 도겸이 문 앞에 있을 때 형사가 오면 도겸이 먼저 자리를 뜬다
-		hear("계단을 올라오는 발소리. 문 앞의 발소리가 급히 멀어진다.")
+		hear("누가 계단을 올라오는 소리에 문 앞의 발소리가 급히 멀어진다")
 		flags["dg_saw_det"] = minute()
 		flags["dg_gone"] = minute()
 	flags["det_waiting"] = minute()
-	hear("복도 발소리. 노크 두 번.")
+	hear("복도 발소리, 노크 두 번")
 	var w := {"intercom": "det"}
 	if not flags.has("rep_quiet"):
 		w["police"] = "on"
@@ -1164,8 +1201,8 @@ func _ded_solve(id: String, helped := false) -> void:
 	if helped:
 		flags["helped_" + id] = minute()
 	_ded_st(id)["msg"] = ""
-	flashed.emit("정리했다")
-	say(("…그래, 이거였어. " if helped else "") + String(d["ok"]))
+	flashed.emit("추리를 풀었습니다")
+	say(("아, 이거였구나. " if helped else "") + String(d["ok"]))
 	_log("(추리) %s %s" % [id, "초아가 짚어 줌" if helped else "맞힘"])
 	if d.get("accuse", false):
 		flags["culprit"] = d["answers"][int(d["correct"])]
@@ -1188,13 +1225,13 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 		changed.emit()
 		return false
 	if all.size() < mini(int(d["need"]), ded_cards(id).size()):
-		st["msg"] = "근거를 %d개는 골라야 한다." % int(d["need"])
+		st["msg"] = "단서를 %d개는 골라야 한다." % int(d["need"])
 		changed.emit()
 		return false
 	var ok_ans: bool = not d.has("answers") or answer == int(d["correct"])
 	var enough: bool = d["pieces"].filter(func(c): return clues.has(c)).size() >= int(d["need"])
 	if ok_ans and not enough:
-		st["msg"] = "그럴 것 같은데, 아직 모은 단서로는 모자라다. 더 찾아보자."   # 틀린 횟수로 세지 않는다
+		st["msg"] = "그런 것 같긴 한데 지금 있는 단서로는 모자라다. 좀 더 찾아보자."   # 틀린 횟수로 세지 않는다
 		changed.emit()
 		return false
 	var wrong: Array = all.filter(func(c): return not c in d["pieces"])
@@ -1210,7 +1247,7 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 	if not ok_ans:
 		if not answer in st["aout"]:
 			st["aout"].append(answer)
-		st["msg"] = "%s. 아니야. 그렇게 보면 안 맞는 게 있어." % String(d["answers"][answer]).split(".")[0]
+		st["msg"] = "그건 아닌 것 같아. 그러면 앞뒤가 안 맞잖아."
 		if d.get("accuse", false):
 			# 틀린 이름도 형사에게 간다. 고치지 않으면 '엇갈림'으로 간다
 			var name: String = d["answers"][answer]
@@ -1218,7 +1255,7 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 			flags["culprit_at"] = minute()
 			flags["misled"] = int(st["tries"])
 			_det_clue("culprit_wrong", false, name)
-			st["msg"] = "%s. 이름이 형사에게 갔다. …그런데 조각들이 이 사람을 가리키지 않는다. 다시 고칠 수 있다." % name
+			st["msg"] = "형사한테 %s 이름을 말했다. 근데 고른 단서랑은 잘 안 맞는 것 같다. 이름은 나중에 고칠 수 있다." % name
 	else:
 		for c in all:
 			if c in wrong:
@@ -1227,17 +1264,17 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 				st["kept"].append(c)
 		var good: int = st["kept"].size()
 		if wrong.size() and good:
-			st["msg"] = "%d개는 맞아. 지운 건 상관없는 거야." % good
+			st["msg"] = "%d개는 맞는 것 같아. 나머지는 상관없는 거였네." % good
 		elif wrong.size():
-			st["msg"] = "이건 상관없어. 다른 걸 보자."
+			st["msg"] = "이건 상관없는 것 같아. 다른 걸 보자."
 		else:
-			st["msg"] = "여기까지는 맞아."
+			st["msg"] = "여기까진 맞는 것 같은데."
 		if gmiss.size():
-			st["msg"] += " 빠진 것: " + ", ".join(gmiss)
+			st["msg"] += " 아직 없는 것: " + ", ".join(gmiss)
 	_log("(추리) %s 틀림: %s" % [id, st["msg"]])
 	var pen: Dictionary = d.get("penalty", {})
 	if not ok_ans and not pen.is_empty() and answer == int(pen["answer"]):
-		st["msg"] += " (생각하느라 %d분이 갔다)" % int(pen["mins"])
+		st["msg"] += " (생각하다 보니 %d분이 지났다)" % int(pen["mins"])
 		_bm(int(pen["bm"]), "추리를 잘못 짚었다")
 		advance(float(pen["mins"]) * 60.0)
 	elif not ok_ans and d.get("accuse", false):
@@ -1249,7 +1286,7 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 			_ded_solve(id, true)
 		return false
 	if int(st["tries"]) >= 2:
-		st["msg"] += " · 힌트: " + String(d["hint"])
+		st["msg"] += " 힌트: " + String(d["hint"])
 	changed.emit()
 	return false
 
@@ -1361,7 +1398,7 @@ func _counter() -> bool:
 				_fake("hn", F["ca60"])
 			90:
 				_fake("cho", F["ca90"])
-				say("마침표까지. 알고 있어. 내가 여기 있는 걸.")
+				say("마침표 봐. 내가 여기 있는 거 다 알고 있어.")
 			100:
 				_lockout()
 		return true
@@ -1374,7 +1411,7 @@ func logout_all() -> void:
 		return
 	flags["logout_self"] = minute()
 	_log("(로그아웃) 초아가 다른 기기를 모두 로그아웃시켰다")
-	say("됐다. 노트북도, 회사 PC도 쫓아냈어.")
+	say("됐다. 노트북도 회사 PC도 다 로그아웃됐어.")
 	pending.append({"at": t + 50.0, "k": "relogin"})
 	changed.emit()
 
@@ -1383,8 +1420,8 @@ func _lockout() -> void:
 	pending = pending.filter(func(p): return p["k"] != "sundol")
 	_log("(잠금) 언니 계정 비밀번호가 바뀌었다")
 	notified.emit("unni", "chats", "말풍선", "다른 기기에서 로그아웃했습니다.")
-	say("로그아웃…? 비밀번호가 바뀌었어. 메신저가 다 날아갔어.")
-	say("그래도 문자, 사진, 메모, 노트북은 남아 있어.")
+	say("뭐야, 로그아웃됐어. 비밀번호를 바꿨나 봐. 이제 말풍선은 아예 못 쓰잖아.")
+	say("그래도 문자랑 사진, 메모는 볼 수 있어. 노트북도 있고.")
 
 # ---------- 밀어붙이기와 순돌이 문장 (3-9, 4-1) ----------
 func _push() -> void:
@@ -1396,13 +1433,13 @@ func _push() -> void:
 	pending.append({"at": at, "k": "sundol"})
 	_log("(밀어붙임) 순돌이 문장 %s" % hm(at))
 	if mode == "story":
-		pending.append({"at": t + 240, "k": "think", "t": "갑자기 조용해졌어. 어디 가는 거야?"})
+		pending.append({"at": t + 240, "k": "think", "t": "왜 갑자기 조용하지. 어디 가는 건가."})
 
 func _sundol() -> void:
 	if flags.has("sundol_in") or flags.has("locked"):
 		return
 	flags["sundol_in"] = minute()
-	hear("주머니에서 진동. 책상 위 언니 휴대폰도 짧게 울린다.")
+	hear("내 폰에서 진동 소리, 책상 위 언니 폰도 짧게 울린다")
 	_fake("cho", D["fake_lines"]["sundol"])
 	open_choice["choa/unni"] = "c_sundol"
 
@@ -1480,7 +1517,7 @@ func lap_file(id: String) -> void:
 			clue(f["clue"])
 			if id == "fri" and not seen_think.has("lap_fri"):
 				seen_think["lap_fri"] = true
-				say("시골집 B열. 다인 씨 대화방의 그 시골집이야.")
+				say("시골집 B열? 다인 씨가 말하던 그 시골집인가 봐.")
 	changed.emit()
 
 # 고발 자료 보내기: 형사(만났으면 언제든), 하늬(메일 주소를 들었으면)
@@ -1499,11 +1536,11 @@ func send_evidence(to: String) -> void:
 	flags[key] = minute()
 	flags["evidence_sent"] = minute()
 	_log("(자료 보냄) " + to)
-	flashed.emit("고발 자료를 보냈다 · " + ("형사" if to == "det" else "하늬"))
+	flashed.emit(("형사" if to == "det" else "하늬") + "한테 자료를 보냈습니다")
 	if to == "det":
 		_det_clue("evidence", false)
 	else:
-		pending.append({"at": t + 90, "k": "smsin", "th": "hn", "t": "받았음. 다 받았음. 이제 폰이랑 노트북 뺏겨도 자료는 남음."})
+		pending.append({"at": t + 90, "k": "smsin", "th": "hn", "t": "다 받았음 이제 폰이랑 노트북 뺏겨도 자료는 남음"})
 	changed.emit()
 
 # ---------- 메모와 '자료' 앨범 ----------
@@ -1540,9 +1577,9 @@ func album_unlock() -> void:
 	changed.emit()
 
 # 주원이 답장 미리보기에 한 줄 평을 붙인다 (3-2, 주원과 손잡았을 때)
-const COACH := {"대답": "대답이 초롱이답지 않아", "호칭": "그 사람한텐 그렇게 안 불러", "말끝": "말끝이 달라. 초롱이는 그렇게 안 끝내",
-	"웃음": "웃음이 달라", "하트": "하트는 빼", "맞춤법": "맞춤법이 달라", "마침표": "마침표 빼. 걔 안 찍어"}
-const COACH_MJ := {"대답": "초롱이는 그럴 때 '웅' 해", "호칭": "나한텐 '주원아'라고 해", "말끝": "그건 너무 딱딱해", "웃음": "ㅋ는 네 개"}
+const COACH := {"대답": "초롱이는 대답 그렇게 안 해", "호칭": "그 사람한텐 그렇게 안 불러", "말끝": "말끝이 이상해 초롱이는 그렇게 안 써",
+	"웃음": "초롱이는 그렇게 안 웃어", "하트": "하트는 빼", "맞춤법": "초롱이는 그거 맨날 틀리게 써", "마침표": "마침표 빼 걔 그거 안 찍어"}
+const COACH_MJ := {"대답": "초롱이는 그럴 때 웅이라고 해", "호칭": "나한텐 주원아라고 불러", "말끝": "그건 너무 딱딱해", "웃음": "ㅋ는 네 개 써"}
 
 func coach(chat: String, k: Dictionary, s: Dictionary) -> String:
 	if not flags.has("mj_coach") or k.is_empty() or k.get("sms", false):
@@ -1557,10 +1594,10 @@ func coach(chat: String, k: Dictionary, s: Dictionary) -> String:
 		var v: String = s[slot]
 		var fine: bool = (v in ok[slot]) if ok.has(slot) else (v == BASE[slot])
 		if not fine:
-			return "주원 · " + String(COACH_MJ.get(slot, COACH[slot]) if chat == "mj" else COACH[slot])
+			return "주원: " + String(COACH_MJ.get(slot, COACH[slot]) if chat == "mj" else COACH[slot])
 	if build(k, s).length() > 24:
-		return "주원 · 그건 너무 길어"
-	return "주원 · 그거 초롱이 같아"
+		return "주원: 너무 길어"
+	return "주원: 오 초롱이 같아"
 
 func _det_flush(after: float) -> void:
 	for i in det_q.size():
@@ -1578,7 +1615,7 @@ func _loc_found() -> void:
 	elif flags.has("reported"):
 		det_q.append(["loc", ""])   # 형사를 만난 뒤 넘긴다
 	else:
-		say("이걸 경찰한테 알려야 해. 초아 폰에서 112에 신고하면 바로 넘길 수 있어.")
+		say("빨리 경찰에 알려야 돼. 내 폰으로 112에 신고하면 돼.")
 
 # ---------- 4막: 05:30 문 앞 (4-3) ----------
 # 계정을 잠갔거나 순돌이 문장이 들켰으면 오지 않는다
@@ -1590,17 +1627,17 @@ func _dg_visit() -> void:
 	flags.erase("dg_early")
 	if not _dg_comes():
 		if early:
-			hear("발소리가 멀어진다. 계단을 내려간다.")   # 서 있는 동안 계정이 잠겼다
+			hear("발소리가 계단을 내려가며 멀어진다")   # 서 있는 동안 계정이 잠겼다
 		return
 	if flags.has("det_waiting") and not flags.has("det_done"):
 		# 형사가 문 앞에 서 있다: 도겸은 복도 끝에서 돌아선다
-		hear("복도 발소리가 다가오다가, 멈춘다. 그리고 멀어진다.")
+		hear("복도 발소리가 다가오다가 멈추고 다시 멀어진다")
 		flags["dg_saw_det"] = minute()
 		flags["dg_gone"] = minute()
 		return
 	flags["dg_door"] = minute()
 	flags["dg_at"] = t
-	hear("노크 세 번. 초인종이 아니라 노크다." if early else "복도 발소리. 노크 세 번. 초인종이 아니라 노크다.")
+	hear("노크 세 번" if early else "복도 발소리, 노크 세 번")
 	set_world({"intercom": "suit"})
 	if flags.has("det_on_dg") and not flags.has("police_eta"):
 		flags["police_eta"] = sec("05:38")
@@ -1629,10 +1666,10 @@ func _door_watch() -> void:
 	var eta := float(flags.get("police_eta", 1e9))
 	var leave := _dg_leave_at()
 	if t >= eta and eta <= leave:
-		hear("계단을 올라오는 여러 사람의 발소리. \"윤도겸 씨.\" 짧은 침묵. 발소리가 멀어진다.")
+		hear("계단을 올라오는 여러 사람의 발소리. \"윤도겸 씨.\"")
 		_arrest()
 	elif t >= leave:
-		hear("문 앞의 발소리가 멀어진다.")
+		hear("문 앞의 발소리가 멀어진다")
 		flags["dg_gone"] = minute()
 		set_world({"intercom": "0"})
 	elif not flags.has("dg_lever") and not skipping and leave - t > 60.0 and t - _dg_since() >= 150.0:
@@ -1642,7 +1679,7 @@ func _door_watch() -> void:
 		cue.emit("pound")
 	elif flags.has("dg_pound") and not flags.has("dg_voice") and t - float(flags["dg_pound"]) >= 40.0:
 		flags["dg_voice"] = minute()
-		hear("(문 너머로) …초아 씨. 안에 계신 거 알아요.")
+		hear("문밖에서 \"초아 씨, 안에 계신 거 알아요.\"")
 
 # 도겸이 마지막으로 말을 걸거나 노크한 때
 func _dg_since() -> float:

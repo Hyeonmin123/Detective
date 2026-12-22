@@ -15,9 +15,9 @@ spot 불 끄기
 until 03:07
 spot 문
 say
-tap …언니 자요
+tap 언니 자요
 say
-tap …오늘은
+tap 오늘은 그냥
 say
 have flag met_mj
 until 03:42
@@ -39,7 +39,7 @@ tap 내리기
 until 05:32
 spot 문
 say
-tap (문은 열지 않고
+tap (문은 안 열고
 say
 spot 문
 shot 02_wait

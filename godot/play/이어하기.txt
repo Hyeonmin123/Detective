@@ -1,0 +1,86 @@
+# 이어 하기: 놀다가 처음 화면으로 나갔다가 이어 하고, 결말을 본 뒤에는 시각을 골라 다시 한다
+nosee 이어 하기
+tap 시작
+tap 기본 모드
+tap 프롤로그 건너뛰기
+spot 책상 위
+spot 언니 휴대폰
+expect 내 휴대폰
+black
+tap 눌러서 잠금 해제
+type 1103
+tap 말풍선
+tap 엄마
+tap =응
+back
+back
+tap 내리기
+back
+back
+until 02:05
+esc
+see 저장했습니다
+shot 01_pause
+tap 처음 화면으로
+await 이어 하기
+see 시각 고르기
+shot 02_title
+tap 이어 하기
+expect Tab
+have flag unni_open
+have got mom_eung
+hud 언니 폰
+nosee 눌러서 잠금 해제
+tap 말풍선
+tap 주원
+back
+back
+tap 내리기
+# 초인종이 울린 채로 나갔다가 돌아와도 문 앞에 있다
+until 03:07
+esc
+tap 처음 화면으로
+await 이어 하기
+tap 이어 하기
+expect Tab
+have flag mj_door
+spot 문
+say
+tap 언니 없어요
+say
+tap 저도 이상하다고
+say
+have flag met_mj
+until 05:32
+spot 문
+say
+tap (문은 안 열고
+say
+until 07:00
+ending 늦은 아침
+see 처음부터 다시
+shot 03_end
+tap 시각 골라 다시
+await 어느 시각부터
+nosee 이어 하기
+shot 04_marks
+tap 새벽 3시 40분
+expect Tab
+have flag met_mj
+have noflag dg_door
+hud 언니 폰
+tap 문자
+see 주원
+back
+tap 내리기
+esc
+tap 처음 화면으로
+await 이어 하기
+tap 처음부터
+see 기록은 지워집니다
+shot 05_new
+tap 뒤로
+tap 시각 고르기
+tap 새벽 5시 20분
+expect Tab
+have noflag dg_door

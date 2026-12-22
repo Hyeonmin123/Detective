@@ -5,7 +5,7 @@ config_version=5
 
 config/name="1"
 config/description="언니가 나에게 메시지를 보냈다"
-config/version="0.5.1"
+config/version="0.6.0"
 config/icon="res://icon.png"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")

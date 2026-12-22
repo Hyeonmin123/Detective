@@ -63,7 +63,7 @@ back
 spot 문
 say
 shot 03_dg
-tap 언니가 아까
+tap 언니한테 그런 얘기
 say
 shot 03_dg2
 tap (문을 열고 노트북을

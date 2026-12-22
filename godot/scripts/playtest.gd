@@ -580,7 +580,7 @@ func step(c: String, a: String) -> void:
 				check_layout()
 				if find("처음부터 다시").size():
 					break
-				var l := find("받는다", true)
+				var l := find("받기", true)
 				await click(l[0].get_center() if l.size() else Vector2(160, 120))
 			say("엔딩 '%s'" % S().ending["title"])
 		"have":

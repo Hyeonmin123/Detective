@@ -103,6 +103,21 @@ func setup(main) -> void:
 	S.world_changed.connect(_on_world)
 	S.cue.connect(_on_cue)
 
+# 저장한 자리에서 이어 한다: 문 앞에 누가 있었으면 걸어오는 것 없이 이미 서 있다
+func restore() -> void:
+	who = who_now()
+	foot = STAND if who != "" else AWAY
+	foot_to = foot
+	near = 0.0
+	near_to = 0.0
+	walk_in = 0.0
+	lamp = 0.0
+	last_t = -1.0
+	shakes = []
+	lever_q = []
+	lever_t = -1.0
+	jar = 0.0
+
 func who_now() -> String:
 	if m.place != "room" or S.pro != "" or m.ui.title or not S.ending.is_empty():
 		return ""
@@ -335,7 +350,7 @@ func heard_me() -> void:
 	stir()
 	if not S.seen_think.has("heard_me"):
 		S.seen_think["heard_me"] = true
-		S.say("…내 발소리를 들었나 봐. 문 쪽으로 다가왔어.")
+		S.say("내 발소리 들었나 봐. 문 앞으로 더 가까이 왔어.")
 
 func _lever(delta: float) -> void:
 	for q in lever_q:
@@ -420,7 +435,7 @@ func _typing(delta: float) -> void:
 		type_in = rng.randf_range(9.0, 26.0)
 		if not S.seen_think.has("typing"):
 			S.seen_think["typing"] = true
-			S.say("…뭔가 쓰다가 지웠어. 지금 저쪽에서도 이 화면을 보고 있어.")
+			S.say("방금 뭐 쓰다가 지웠어. 저쪽에서도 지금 이 대화방을 보고 있는 거야.")
 	else:
 		S.typing = true
 		type_in = rng.randf_range(2.2, 4.6)

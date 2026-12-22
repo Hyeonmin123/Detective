@@ -44,7 +44,7 @@ const HOTSPOTS := {
 		[Vector3(3.27, 1.38, 1.22), 0.16, "C7", "달력"],
 		[Vector3(2.68, 0.6, 0.5), 0.12, "C6", "서랍"],
 		[Vector3(1.65, 1.45, 0.02), 0.4, "V5", "창"],
-		[Vector3(0.66, 1.2, 3.05), 0.35, "V7G", "옷장 안에 숨기"],
+		[Vector3(0.66, 1.2, 3.05), 0.35, "V7G", "옷장에 숨기"],
 		[Vector3(2.97, 0.95, 4.93), 0.1, "C4", "컵라면"],
 		[Vector3(2.67, 1.07, 5.82), 0.1, "C5", "냉장고 사진"],
 		[Vector3(1.43, 1.1, 5.45), 0.3, "V6", "욕실"],
@@ -267,6 +267,8 @@ func _ready() -> void:
 	add_child(dread)
 	dread.setup(self)
 	_parse_args()
+	if _savedir != "" or _shot_path != "" or _play != "" or _ui_cmds != "" or _ff != "":
+		Save.dir = _savedir
 	get_viewport().size_changed.connect(_fit_room)
 	_fit_room()
 	# 시작 화면: 확인용으로 찍을 때는 건너뛴다 (--title로 볼 수 있다)
@@ -276,6 +278,8 @@ func _ready() -> void:
 	pro.setup(self)
 	ui.started.connect(_on_start)
 	ui.skipped.connect(pro.skip)
+	ui.loading.connect(_on_load)
+	ui.saving.connect(func(): save_now("auto"))
 	ui.clock = ui_clock
 	if ui.title:
 		state["light"] = "off"
@@ -734,8 +738,74 @@ func _update_mouse() -> void:
 func _notification(what: int) -> void:
 	# 다른 창으로 가면 멈춘다 (마우스를 놓아 주고 시간도 세운다)
 	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and ui and ui.cards.is_empty() and ui.cine.is_empty() and _play == "" and _shot_path == "" and not ui.title and S_running():
+		save_now("auto")
 		ui.pause = true
 		ui.queue_redraw()
+	elif what == NOTIFICATION_WM_CLOSE_REQUEST and ui:
+		save_now("auto")
+
+# ---------- 저장 ----------
+const SAVE_EVERY := 20.0      # 현실 초
+var save_in := SAVE_EVERY
+
+# 이야기가 한창인 때(문 앞 대화, 첫 메시지 장면, 프롤로그, 엔딩)는 저장하지 않는다. 바로 앞의 저장이 남는다
+func can_save() -> bool:
+	return Save.dir != "" and ui != null and not ui.title and story.pro == "" and place == "room" and story.ending.is_empty() \
+		and not story.flags.has("end") and not ui.talking() and ui.cards.is_empty() and ui.cine.is_empty() \
+		and door_a <= 0.0 and not pro.step in ["wait", "r_first"]
+
+func save_now(slot: String) -> bool:
+	if not can_save():
+		return false
+	save_in = SAVE_EVERY
+	var st := state.duplicate(true)
+	st["at"] = "W"
+	var ok := Save.write(slot, {"v": Save.VER, "hm": story.now(), "mode": story.mode, "day": Time.get_datetime_string_from_system(false, true).substr(0, 16),
+		"story": story.snapshot(), "state": st, "pos": pp, "yaw": yaw, "pitch": pitch,
+		"ui": {"have_unni": ui.have_unni, "unlocked": ui.unlocked, "ded_sel": ui.ded_sel.duplicate(true)},
+		"pro": {"step": pro.step, "done": pro.done.duplicate()}})
+	if ok:
+		ui.saved_hm = story.now()
+	return ok
+
+func _autosave(delta: float) -> void:
+	save_in -= delta
+	if not can_save():
+		return
+	for k in Save.MARKS:
+		if story.t >= Story.sec(Save.MARKS[k]) and not story.flags.has("mark_" + k):
+			story.flags["mark_" + k] = story.minute()
+			save_now(k)
+			save_in = 0.0
+	if save_in <= 0.0:
+		save_now("auto")
+
+func _on_load(slot: String) -> void:
+	var d := Save.read(slot)
+	if d.is_empty():
+		ui.load_failed()
+		return
+	story.restore(d["story"])
+	state.merge(d["state"], true)      # story.world와 같은 사전이라 새로 만들지 않는다
+	pro.step = d["pro"]["step"]
+	pro.done = d["pro"]["done"]
+	pro.at = 0.0
+	ui.restore(d["ui"])
+	ui.title = false
+	enter("room")
+	pp = d["pos"]
+	yaw = d["yaw"]
+	pitch = d["pitch"]
+	walked = 9.0
+	turned = 9.0
+	_jump("W")
+	dread.restore()
+	door_now = door_to
+	door_v = 0.0
+	_find(room, "DoorPivot").rotation.y = door_now
+	_update_place()
+	save_in = SAVE_EVERY
+	ui.show_card([Story.spoken(story.t)], fade_in.bind(1.0))
 
 func S_running() -> bool:
 	return story != null and story.ending.is_empty()
@@ -897,6 +967,7 @@ func _process(delta: float) -> void:
 	var vp := get_viewport()
 	if not ui.title and not ui.pause and story.pro == "" and ui.cards.is_empty() and ui.cine.is_empty() and place == "room":
 		story.tick(delta * time_scale)
+	_autosave(delta)
 	_places(delta)
 	if ui.cine.get("p", -1) != _cine_p:
 		_cine_p = ui.cine.get("p", -1)
@@ -1297,6 +1368,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 			go(spots()[hover][2])
 	elif ev is InputEventKey and ev.pressed and not ev.echo and ev.keycode == KEY_ESCAPE:
 		if foot:
+			save_now("auto")
 			ui.pause = true
 			ui.queue_redraw()
 		else:
@@ -1349,14 +1421,14 @@ func _act(k: String) -> void:
 		"!latch":
 			var on: bool = state["latch"] != "on"
 			set_state({"latch": "on" if on else "off"})
-			story.hear("철컥. 걸쇠를 걸었다." if on else "걸쇠를 풀었다.")
+			story.hear("걸쇠 거는 소리" if on else "걸쇠 푸는 소리")
 		"!light":
 			if power_out:
 				sfx.play("click", -8.0, 1.0, "switch")
-				story.say("…안 켜져.")
+				story.say("안 켜지네.")
 			elif state["light"] in ["on", "off"]:
 				set_state({"light": "off" if state["light"] == "on" else "on"})
-				story.hear("딸깍.")
+				story.hear("딸깍")
 		"!flip":
 			var back: bool = state["drawer_side"] == "front"
 			set_state({"drawer_side": "back" if back else "front"})
@@ -1366,14 +1438,14 @@ func _act(k: String) -> void:
 			if story.flags.has("act3") or story.lap["open"]:
 				ui.open_laptop()
 			else:
-				story.say("언니 노트북. 지금은 언니 휴대폰이 먼저야.")
+				story.say("언니 노트북이네. 일단 폰부터 보자.")
 		"!door":
 			if story.flags.has("det_waiting"):
 				ui.down()
 				story.talk_start("det")
 			elif story.flags.has("dg_door") and not story.flags.has("dg_gone"):
 				if story.flags.has("dg_talked"):
-					story.say("문 너머에서 기다리고 있어. 열면 안 돼.")
+					story.say("아직 문 앞에 서 있어. 열면 안 돼.")
 				else:
 					ui.down()
 					story.talk_start("dg")
@@ -1381,9 +1453,9 @@ func _act(k: String) -> void:
 				ui.down()
 				story.talk_start("mj")
 			elif dread.who != "":
-				story.say("누가 서 있어. 벨도 노크도 없이. …지금 열면 안 돼.")
+				story.say("누가 서 있는데 벨도 안 눌러. 지금 열면 안 될 것 같아.")
 			else:
-				story.say("문 밖은 조용하다. 지금 열 이유는 없어.")
+				story.say("밖에 아무도 없는데 열 필요 없지.")
 	ui.queue_redraw()
 
 # ---------- 프롤로그의 장소 ----------
@@ -1583,7 +1655,7 @@ func pick_up_phone() -> void:
 	set_state({"phone": "hand"})
 	ui.have_unni = true
 	story.clue("phone")
-	story.say("주원 오빠가 아홉 통? 무슨 일이야.")
+	story.say("주원 오빠가 아홉 개나 보냈네. 무슨 일이지?")
 	ui.open("unni")
 
 # ---------- 자동 확인용: godot -- --view=V2 --light=off --shot=out.png ----------
@@ -1601,6 +1673,7 @@ var _ui_cmds := ""                   # 확인용: 휴대폰 조작 순서 (READM
 var _force_title := false            # 확인용: 찍을 때도 시작 화면을 보인다
 var _play := ""                      # 클릭 점검 대본 (playtest.gd)
 var _play_out := ""
+var _savedir := ""                   # 확인용: 저장을 이 폴더에 한다 (없으면 찍기와 점검에서는 저장하지 않는다)
 
 func _run_ui(cmds: String) -> void:
 	for c in cmds.split(";", false):
@@ -1629,7 +1702,9 @@ func _run_ui(cmds: String) -> void:
 			"collect": story.collect(a)
 			"book":
 				ui.book = true
-				ui.book_tab = int(a)
+				ui.book_tab = int(a.get_slice(":", 0))   # book:3:d4 = 추리 쪽에서 그 질문을 펼친다
+				if a.contains(":"):
+					ui.ded_at = a.get_slice(":", 1)
 			"wait":
 				var target := story.t + float(a)
 				while story.t < target and story.talk.is_empty():
@@ -1719,6 +1794,9 @@ func _run_ui(cmds: String) -> void:
 			"bm": story._bm(int(a), "(확인용)")
 			"enext": story.ending_next()
 			"pause": ui.pause = true
+			"save": save_now(a)
+			"load": ui.loading.emit(a)
+			"tmarks": ui.title_page = 2
 			"tmode": ui.title_page = 1
 			"ans": ui._ded_ans(ui.ded_at, int(a))
 			"pick": ui._ded_clue(ui.ded_at, a)
@@ -1765,6 +1843,7 @@ func _parse_args() -> void:
 			"go": _go_to = kv[1]
 			"hs": _show_hs = true
 			"title": _force_title = true
+			"savedir": _savedir = kv[1]
 			"sfxdump": sfx.dump(kv[1])
 			"mouse":
 				var mp := kv[1].split(",")

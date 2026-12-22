@@ -50,7 +50,7 @@ func begin() -> void:
 
 func _bus() -> void:
 	m.enter("bus")
-	S.task_force = {"t": "언니 집으로 간다", "sub": "버스가 도착할 때까지 기다린다."}
+	S.task_force = {"t": "언니 집으로 가는 중", "sub": "버스가 도착할 때까지 기다리세요."}
 	later(1.2, S.say.bind(P["bus_1"]))
 	to("b_look")
 
@@ -62,7 +62,7 @@ func _hall() -> void:
 	ui.nav["choa"]["view"] = "csms"
 	ui.nav["choa"]["scroll"] = 0.0
 	S.csms_opts = P["door_opts"].duplicate()
-	S.task_force = {"t": "언니 집 402호로 간다", "sub": "복도를 따라 걷는다."}
+	S.task_force = {"t": "언니 집 402호로 가기", "sub": "복도를 따라 걸어가세요."}
 	later(1.0, S.say.bind(P["hall_1"]))
 	to("h_walk")
 
@@ -101,7 +101,7 @@ func _sensor() -> void:
 func _open() -> void:
 	to("h_in")
 	ui.prompt = {}
-	S.task_force = {"t": "안으로 들어간다"}
+	S.task_force = {"t": "안으로 들어가기"}
 	m.open_door()
 	S.say(P["open"])
 
@@ -173,7 +173,7 @@ func _process(delta: float) -> void:
 				S.csms_in(P["sms_in"])
 				ui.nav["choa"]["view"] = "csms"
 				S.csms_opts = P["sms_opts"].duplicate()
-				S.task_force = {"t": "언니 문자에 답장한다", "sub": "휴대폰을 들고 보낼 말을 고른다."}
+				S.task_force = {"t": "언니 문자에 답장하기", "sub": "휴대폰을 들고 보낼 말을 고르세요."}
 				to("b_sms")
 		"b_sms", "b_reply":
 			if ui.up == "choa":
@@ -184,7 +184,7 @@ func _process(delta: float) -> void:
 			ui.prompt = {}
 			if at > 1.8:
 				S.csms_in(P["sms_re"])
-				S.task_force = {"t": "언니 집으로 간다"}
+				S.task_force = {"t": "언니 집으로 가는 중"}
 				to("b_read")
 		"b_read":
 			if ui.up != "" and at > 1.2:
@@ -204,14 +204,14 @@ func _process(delta: float) -> void:
 				ui.prompt = {}
 			if m.pp.x > 0.7:
 				S.say(P["hall_2"])
-				S.task_force = {"t": "언니 집에 들어간다", "sub": "초인종을 누르거나 도어락에 번호를 넣는다."}
+				S.task_force = {"t": "언니 집에 들어가기", "sub": "초인종을 누르거나 도어락에 번호를 입력하세요."}
 				ui.prompt = {}
 				to("h_door")
 		"h_door":
 			if m.view == "HL" and ui.up == "":
 				if once("lock"):
 					S.say(P["lock"])
-					S.task_force = {"t": "도어락 번호를 찾아 문을 연다", "sub": "언니가 문자로 보내 줬다. 휴대폰을 들고 휠을 굴려 위쪽 문자를 본다."}
+					S.task_force = {"t": "도어락 번호를 찾아서 문 열기", "sub": "언니가 문자로 보내 줬습니다. 휴대폰을 들고 휠을 굴려 위쪽 문자를 확인하세요."}
 				if at > 1.0:
 					ask(["Tab"], "문자 보기") if not done.has("looked") else ask(["클릭"], "번호 누르기")
 			elif ui.up == "choa":

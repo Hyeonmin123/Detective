@@ -13,7 +13,7 @@ back
 tap 설정
 back
 tap 사진
-tap 주원이랑 · 차
+tap 주원이랑 차
 back
 tap 말풍선
 # 회사 사람에게 어색한 답장
@@ -44,7 +44,7 @@ until 01:55
 hud 초아 폰
 tap 112 신고하기
 tap =전화
-tap 엄마에게 13초
+tap 엄마한테 13초
 tap 언니가 나에게
 tap 신고하기
 back
@@ -57,7 +57,7 @@ tap 신분증
 say
 tap 언니가 나에게
 say
-tap 그만 보여 준다
+tap 그만 보여 주기
 say
 tap 알겠어요
 say
@@ -72,15 +72,15 @@ until 04:52
 hud 수첩
 tap 추리
 shot 03_list
-tap 가짜 언니는 누구인가
-tap 정리하기
+tap 가짜 언니는 누굴까
+tap 답 맞춰 보기
 see 골라야 한다
 tap =석주원
 tap 주원 오빠 차
 tap 건물 앞의 차
 tap 옛날 번호를
 shot 04_wrong
-tap 정리하기
+tap 답 맞춰 보기
 see 고칠 수 있다
 shot 05_wrong
 have flag culprit_sent

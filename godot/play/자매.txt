@@ -32,11 +32,11 @@ expect 걷기
 shot 00f_hall
 spot 401호
 spot 초인종
-expect 안 나오네
+expect 왜 안 나오지
 spot 도어락
 expect 문자 보기
 type 1234
-expect 이 번호가 아니야
+expect 언니 문자 다시 봐야겠다
 hud 초아 폰
 see 0917
 tap 언니 나 문 앞이야
@@ -60,7 +60,7 @@ expect 입력 중
 shot 00k_first
 expect 초아야 미안
 shot 00l_first
-expect 언니 폰은 여기 있는데
+expect 언니 폰 여기 있는데
 black
 expect 잠금을 풀고
 shot 00m_goal
@@ -163,7 +163,7 @@ have clue sos
 back
 back
 tap 사진
-tap 주원이랑 · 차
+tap 주원이랑 차
 shot 04_photos
 back
 tap 설정
@@ -194,7 +194,7 @@ back
 spot 냉장고 사진
 back
 back
-spot 옷장 안에 숨기
+spot 옷장에 숨기
 back
 back
 spot 창
@@ -238,8 +238,8 @@ tap 수첩
 tap 추리
 shot 09_d1
 tap 언니가 나에게 보낸 메시지
-tap 엄마에게 13초
-tap 정리하기
+tap 엄마한테 13초
+tap 답 맞춰 보기
 have flag solved_d1
 tap 단서
 tap 생각
@@ -263,8 +263,8 @@ tap 초아 폰
 tap 112 신고하기
 tap =문자
 tap 언니가 나에게 보낸
-tap 엄마에게 13초
-tap 사라진 슬리퍼
+tap 엄마한테 13초
+tap 없어진 슬리퍼
 tap 경찰차 없이
 shot 11_report
 tap 신고하기
@@ -285,9 +285,9 @@ say
 shot 13_det_show
 tap 언니가 나에게 보낸
 say
-tap 엄마에게 13초
+tap 엄마한테 13초
 say
-tap 사라진 슬리퍼
+tap 없어진 슬리퍼
 say
 tap 알겠어요
 say
@@ -329,7 +329,7 @@ spot 문
 say
 tap 언니 없어요
 say
-tap 알아요
+tap 저도 이상하다고
 say
 have flag met_mj
 spot 창
@@ -342,8 +342,8 @@ hud 수첩
 tap 추리
 tap 언니 회사 PC를
 tap 한꺼번에 사라진
-tap 세 번째로 쓰는
-tap 정리하기
+tap 언니 계정을 쓰는 또
+tap 답 맞춰 보기
 have flag solved_d2
 shot 18_d2
 tap 닫기
@@ -376,13 +376,13 @@ pass 2
 have flag hn_mail
 back
 tap 다인
-tap 다인 씨, 저 초롱
+tap 다인 씨 저 초롱
 await 언니가 다인 씨 이름은
 tap 언니가 다인 씨 이름은
 await 시골집이 뭐예요
 tap 시골집이 뭐예요
-await 도겸 씨 차가
-tap 도겸 씨 차가
+await 도겸 씨 차는
+tap 도겸 씨 차는
 await 창고 열쇠는
 tap 창고 열쇠는
 pass 1
@@ -393,12 +393,12 @@ back
 tap 주원
 await 오빠 저 초아예요
 tap 오빠 저 초아예요
-await 아니요. 메신저로
-tap 아니요. 메신저로
-await 오빠, 언니 말투
-tap 오빠, 언니 말투
-await 언니가 오빠한테 요즘
-tap 언니가 오빠한테 요즘
+await 아니요 누가 메신저로
+tap 아니요 누가 메신저로
+await 오빠 언니 말투
+tap 오빠 언니 말투
+await 언니가 요즘 오빠한테
+tap 언니가 요즘 오빠한테
 await 경찰이 회색 차를
 tap 경찰이 회색 차를
 pass 2
@@ -420,7 +420,7 @@ tap 자료
 type 1103
 have flag jaryo_open
 tap 다인이 줄 감
-tap 자료 · 창고
+tap 창고 박스 12장
 have clue yulli
 have clue wh_boxes
 shot 23_album
@@ -465,11 +465,11 @@ back
 until 04:12
 hud 수첩
 tap 추리
-tap 도겸이 혼자 두 창으로
-tap 도착하자마자 읽힌
+tap 못 믿는다
+tap 오자마자 읽힌
 tap 회색 공용차
 shot 27_d3
-tap 정리하기
+tap 답 맞춰 보기
 have flag solved_d3
 tap 닫기
 # --- 순돌이 문장 ---
@@ -492,15 +492,15 @@ tap 추리
 tap =윤도겸
 tap 회색 공용차
 tap 회사 주차 스티커
-tap 도착하자마자 읽힌
-tap 정리하기
+tap 오자마자 읽힌
+tap 답 맞춰 보기
 have flag solved_d4
 shot 29_d4
-tap 언니는 어디 있나
-tap 사진 정보
+tap 언니는 지금 어디
+tap 사진 찍은 곳은
 tap 7번 버스
-tap 시골집 = 회사
-tap 정리하기
+tap 시골집은 회사
+tap 답 맞춰 보기
 have flag solved_d5
 shot 30_d5
 tap 닫기
@@ -521,18 +521,18 @@ tap 잠깐만요
 say
 tap 회사 노트북 맞아요
 say
-tap 언니가 아까
+tap 언니한테 그런 얘기
 say
 tap (형사에게
 say
 shot 34_dg
-tap? (대답하지
+tap? (아무 말
 say
-tap? (대답하지
+tap? (아무 말
 say
-tap? (대답하지
+tap? (아무 말
 say
-tap? (대답하지
+tap? (아무 말
 say
 have flag dg_arrested
 until 06:20

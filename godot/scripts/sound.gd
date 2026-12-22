@@ -220,7 +220,7 @@ func play_text(s: String) -> void:
 		play("latch", -6.0, 1.0, "lever")
 	if s.contains("딸깍"):
 		play("click", -8.0, 1.0, "switch")
-	if s.contains("문이 닫힌다"):
+	if s.contains("문이 닫히"):
 		play("door", -6.0, 1.0, "door")
 	if s.contains("차 문"):
 		play("cardoor", -15.0, 1.0, "window", "Win")
