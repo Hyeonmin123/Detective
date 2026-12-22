@@ -196,7 +196,10 @@ func tick(dt: float) -> void:
 func advance(s: float) -> void:
 	var target := t + s
 	while t < target and not flags.has("end"):
+		var was := t
 		tick(1.0)
+		if t <= was:
+			return   # 시간이 멈춰 있는 동안(문 앞 대화, 첫 메시지 전)에는 기다리지 않는다
 
 func _fire(ev: Dictionary) -> void:
 	if ev.get("story_only", false) and mode != "story":
@@ -1152,15 +1155,16 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 		st["msg"] = "답을 먼저 골라야 한다."
 		changed.emit()
 		return false
-	if d["pieces"].filter(func(c): return clues.has(c)).size() < int(d["need"]):
-		st["msg"] = "아직 모은 단서로는 모자라다. 더 찾아보자."
-		changed.emit()
-		return false
-	if all.size() < int(d["need"]):
+	if all.size() < mini(int(d["need"]), ded_cards(id).size()):
 		st["msg"] = "근거를 %d개는 골라야 한다." % int(d["need"])
 		changed.emit()
 		return false
 	var ok_ans: bool = not d.has("answers") or answer == int(d["correct"])
+	var enough: bool = d["pieces"].filter(func(c): return clues.has(c)).size() >= int(d["need"])
+	if ok_ans and not enough:
+		st["msg"] = "그럴 것 같은데, 아직 모은 단서로는 모자라다. 더 찾아보자."   # 틀린 횟수로 세지 않는다
+		changed.emit()
+		return false
 	var wrong: Array = all.filter(func(c): return not c in d["pieces"])
 	var gmiss: Array = []
 	for g in d.get("groups", {}):
@@ -1206,7 +1210,7 @@ func deduce(id: String, answer: int, picked: Array) -> bool:
 		advance(float(pen["mins"]) * 60.0)
 	elif not ok_ans and d.get("accuse", false):
 		advance(600.0)
-	if int(st["tries"]) >= DED_TRIES and not d.get("hard", false):
+	if int(st["tries"]) >= DED_TRIES and enough and not d.get("hard", false):
 		advance(900.0)
 		if ending.is_empty():
 			st["kept"] = d["pieces"].filter(func(c): return clues.has(c)).slice(0, maxi(int(d["need"]), good_n(st)))

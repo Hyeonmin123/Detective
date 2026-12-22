@@ -492,7 +492,7 @@ tap 추리
 tap =윤도겸
 tap 회색 공용차
 tap 회사 주차 스티커
-tap 출장 때 로그인
+tap 도착하자마자 읽힌
 tap 정리하기
 have flag solved_d4
 shot 29_d4

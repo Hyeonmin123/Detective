@@ -76,7 +76,8 @@ until 05:41
 hud 초아 폰
 tap 언니
 shot 05_choa
-tap 내리기
+# 1분 뒤 엔딩이 시작되면 휴대폰은 저절로 내려간다
+tap? 내리기
 until 05:50
 ending 열린 문
 shot 06_stats

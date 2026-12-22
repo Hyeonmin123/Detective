@@ -36,6 +36,7 @@ func _ready() -> void:
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	_run()
 
+var RL_LOW := "--rl=240" in OS.get_cmdline_user_args()   # 빨리 돌리는 점검: 흐리게 하기는 찍을 때만
 var _keep3d := false
 var _skip3d := false
 
@@ -43,6 +44,7 @@ var _skip3d := false
 func _process(_d: float) -> void:
 	if m() and ui():
 		ui().rec_on = true   # '처음부터 다시' 뒤에도
+		ui().no_blur = RL_LOW and not _keep3d
 		get_viewport().disable_3d = not _keep3d and (_skip3d or ui().blocking())
 
 func secs(t: float) -> int:
@@ -103,15 +105,15 @@ func visible_labels() -> Array:
 				hid = true
 				break
 		if not hid:
-			out.append([r, rec[i][1]])
+			out.append([r, rec[i][1], rec[i].size() > 2])   # 셋째: 줄이 바뀐 글의 통째 이름
 	return out
 
 # 눌리는 글인가. 마침표처럼 좁은 글은 옆 글의 누르는 자리에 걸치기도 해서, 제 자리가 있어야 한다
 func _can(r: Rect2) -> bool:
 	var c := r.get_center()
-	if r.size.x >= 6.0:
+	if r.size.x >= 3.6:
 		return ui().over_button(c)
-	return ui().hits.any(func(h): return (h[0] as Rect2).has_point(c) and absf((h[0] as Rect2).get_center().x - c.x) < 1.5)
+	return ui().hits.any(func(h): return (h[0] as Rect2).has_point(c) and absf((h[0] as Rect2).get_center().x - c.x) < 0.9)
 
 # 꼭 같은 글자 → 그 글자로 시작 → 그 글자가 든 것. 같은 급이면 눌리는 것, 그다음 맨 나중에 그린 것
 func find(s: String, exact := false) -> Array:
@@ -144,21 +146,21 @@ func check_layout() -> void:
 	for i in ls.size():
 		var a: Rect2 = ls[i][0]
 		var s: String = ls[i][1]
-		if s.strip_edges() == "":
+		if s.strip_edges() == "" or ls[i][2]:
 			continue
 		if a.position.x < 0 or a.end.x > 320.5:
 			warn("화면 밖으로 나간 글: '%s' x=%d~%d" % [s, a.position.x, a.end.x])
 		elif a.position.y < -1 and u.up == "" and not u.book:
 			warn("위로 잘린 글: '%s'" % s)
-		elif u.book and a.end.x > 309:
+		elif u.book and a.end.x > 317:
 			warn("수첩 밖으로 나간 글: '%s'" % s)
-		elif u.rise == 1.0 and u.up != "" and not u.book and not u.talking() and S().ending.is_empty() and a.position.x < 200 and a.end.x > PhoneUI.SX + PhoneUI.SW + 0.5:
+		elif u.rise == 1.0 and u.up != "" and not u.book and not u.talking() and S().ending.is_empty() and a.position.x < PhoneUI.GLASS.end.x and a.end.x > PhoneUI.GLASS.end.x + 0.5:
 			warn("휴대폰 밖으로 나간 글: '%s' ~%d" % [s, a.end.x])
 		for j in range(i + 1, ls.size()):
-			if ls[j][1] == s or String(ls[j][1]).strip_edges() == "":
+			if ls[j][2] or ls[j][1] == s or String(ls[j][1]).strip_edges() == "":
 				continue
-			var x := a.grow(-1.5).intersection((ls[j][0] as Rect2).grow(-1.5))
-			if x.size.x > 1.5 and x.size.y > 1.5:
+			var x := a.grow(-0.9).intersection((ls[j][0] as Rect2).grow(-0.9))
+			if x.size.x > 0.9 and x.size.y > 0.9:
 				warn("겹친 글: '%s' × '%s'" % [s, ls[j][1]])
 
 func warn(s: String) -> void:
@@ -503,11 +505,15 @@ func step(c: String, a: String) -> void:
 				if not ui().blocking():
 					await fail("'%s'가 열리지 않는다" % a)
 				return
-			await move(Vector2(316 - (items.size() - items.find(a)) * 19 + 8, 224))
+			var spot := Vector2.ZERO
+			for it in ui().hud_items():
+				if it[0] == a:
+					spot = (it[2] as Rect2).get_center()
+			await move(spot)
 			await frames(3)
 			if not m().label.visible or m().label.text != a:
 				await fail("'%s' 그림 위에 이름이 뜨지 않는다" % a)
-			await click(Vector2(316 - (items.size() - items.find(a)) * 19 + 8, 224))
+			await click(spot)
 			lim = secs(3)
 			while Time.get_ticks_msec() < lim and ui().up != "" and ui().rise < 1.0:
 				await frames(1)

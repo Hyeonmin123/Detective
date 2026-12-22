@@ -1444,6 +1444,11 @@ func _run_ui(cmds: String) -> void:
 			"flag": story.flags[a] = story.minute()
 			"bm": story._bm(int(a), "(확인용)")
 			"enext": story.ending_next()
+			"pause": ui.pause = true
+			"tmode": ui.title_page = 1
+			"ans": ui._ded_ans(ui.ded_at, int(a))
+			"pick": ui._ded_clue(ui.ded_at, a)
+			"dgo": ui._ded_go(ui.ded_at)
 			"ending": story.start_ending(a)
 			"photo": story.photo_tap(int(a))
 			"world":

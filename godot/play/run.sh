@@ -9,7 +9,7 @@ for f in data/*.json; do python3 -m json.tool "$f" >/dev/null || { echo "JSON이
 names=("$@"); [ $# = 0 ] && for f in play/*.txt; do names+=("$(basename "$f" .txt)"); done
 one() {
 	mkdir -p "$OUT/$1"
-	timeout 400 "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-320x240}" -- "--rl=${RL:-240}" "--play=play/$1.txt" "--playout=$OUT/$1" > "$OUT/$1.log" 2>&1
+	timeout 400 "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-640x480}" -- "--rl=${RL:-240}" "--play=play/$1.txt" "--playout=$OUT/$1" > "$OUT/$1.log" 2>&1
 	local rc=$?
 	grep -a "SCRIPT ERROR\|Parse Error" "$OUT/$1.log" | sort | uniq -c | head -5
 	grep -a "play\] \(실패\|살필\|=====\)" "$OUT/$1.log"

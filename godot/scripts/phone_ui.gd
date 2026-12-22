@@ -474,8 +474,10 @@ func cam_on() -> bool:
 	return talking() and S.world.get("door", "closed") == "closed" and not S.talk.get("cur", {}).is_empty()
 
 # 뒤의 방을 흐리게 할 정도 (main.gd가 후처리에 넘긴다)
+var no_blur := false          # 점검용: 그래픽 장치 없이 돌릴 때 느려서 끈다
+
 func blur() -> float:
-	return maxf(rise, 1.0 if book else 0.0)
+	return 0.0 if no_blur else maxf(rise, 1.0 if book else 0.0)
 
 func _banner_on() -> bool:
 	return not banner.is_empty() and clock < banner["until"]
@@ -703,7 +705,7 @@ func _draw_toast() -> void:
 	if book:
 		y = 226.0
 	elif laptop:
-		y = 213.0
+		y = 1.5   # 노트북 위쪽 (아래는 생각 자막 자리)
 	elif talking():
 		y = 124.0   # 카메라 화면 아래쪽
 	rr(Rect2(160 - w / 2, y, w, 12.6), 4, Color(PANEL, 0.88))
@@ -751,7 +753,11 @@ func _draw_side() -> void:
 			_tone_table(String(v["chat"]), y)
 	_draw_prompt()
 	# 아래: 키와 이름 (누를 수도 있다)
-	var btns: Array = [["우클릭", "내리기", down]]
+	var btns: Array = []
+	if String(prompt.get("t", "")).contains("내리기"):
+		hit(Rect2(SIDE - 2, 203, 120, 18), down)   # 위의 조작 안내가 이미 말해 준다
+	else:
+		btns.append(["우클릭", "내리기", down])
 	if S.pro == "":
 		btns.append(["N", "수첩", _open_book])
 	if have_unni:
@@ -1255,6 +1261,7 @@ func _composer(ph: String, py: float, id: String) -> void:
 	# 아래에 더 있으면 표시 (휠로 내린다)
 	if cm["scroll"] < cm["max"] - 1:
 		grad(Rect2(SX, region.end.y - 14, SW + 1, 14), Color(th["head"], 0.0), th["head"])
+		fill(Rect2(SX, region.end.y - 11, SW + 1, 11), th["head"])
 		txc(SX + SW / 2, region.end.y - 8, "▼ 더 있다 (휠)", th["dim"], 7)
 	# 주원이 봐 준다 (3막, 주원과 손잡았을 때)
 	var cc := S.coach(id, k, cm["s"])
@@ -1684,6 +1691,7 @@ func _draw_book() -> void:
 	at()
 	if book_scroll < book_max - 1:
 		grad(Rect2(17, 206, 136, 16), Color(PAPER, 0.0), PAPER)
+		fill(Rect2(17, 212, 136, 10), PAPER)
 		at(Vector2(85, 214), SM)
 		txc(0, 0, "▼ 더 있다 (휠)", INK_DIM, 7)
 		at()
@@ -2188,9 +2196,11 @@ func _ded_show(id: String) -> void:
 
 func _ded_ans(id: String, i: int) -> void:
 	ded_sel[id]["a"] = i
+	S._ded_st(id)["msg"] = ""
 
 func _ded_clue(id: String, c: String) -> void:
 	var a: Array = ded_sel[id]["c"]
+	S._ded_st(id)["msg"] = ""
 	if c in a:
 		a.erase(c)
 	else:
@@ -2798,7 +2808,7 @@ func _draw_title() -> void:
 	if title_page == 1:
 		_draw_title_mode()
 		return
-	_one(34, 74, 6.4, YELLOW)
+	_one(47, 78, 5.6, YELLOW)
 	at(Vector2(23, 120), 0.9)
 	tx(0, 0, "언니가 나에게", C(29, 30, 30), 9)
 	tx(0, 15, "메시지를 보냈다", C(29, 30, 30), 9)
@@ -3001,7 +3011,7 @@ func _draw_cine() -> void:
 		at(Vector2(238 + shake, 50), 0.62)
 		txc(0, 0, "01:06", Color.WHITE, 24)
 		at(Vector2(206 + shake, 84), SM)
-		rr(Rect2(0, 0, 103, 26 if p == 1 else 80), 9, Color(0.97, 0.95, 0.91))
+		rr(Rect2(0, 0, 103, 26 if p == 1 else 60), 9, Color(0.97, 0.95, 0.91))
 		tx(9, 8, "언니", H("8a7f70"), 7)
 		if p == 1:
 			tx(32, 8, "입력 중" + ".".repeat(1 + int(t * 3) % 3), H("8a7f70"), 7)
