@@ -6,7 +6,7 @@
 
   "deduce": {
     "d5": { "open": "d5_open", "q": "언니는 어디 있나? (지역, 가는 길, 표지 하나씩)",
-      "pieces": ["yulli", "loc_log", "memo_bus", "sigol", "persimmon"], "need": 3,
+      "decoys": ["hn_cafe", "sh_jeju", "card_pay", "wh_key", "trip_login", "fri10"], "hard": true, "pieces": ["yulli", "loc_log", "memo_bus", "sigol", "persimmon"], "need": 3,
       "groups": { "지역": ["yulli", "loc_log"], "가는 길": ["memo_bus"], "표지": ["sigol", "persimmon"] },
       "hint": "사진의 위치 정보, 메모의 버스, 다인이 말한 시골집. 셋을 겹쳐 보자.",
       "ok": "송촌군 율리면. 7번 버스 종점에서 걸어서 20분. 감나무가 있는 회사 창고. 언니는 거기 있다." }

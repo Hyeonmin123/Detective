@@ -117,12 +117,12 @@
 
   "deduce": {
     "d1": { "open": "d1_open", "q": "01:06의 메시지를 보낸 사람은 언니가 아니다. 왜?",
-      "pieces": ["first", "fast", "phone"], "need": 2,
+      "decoys": ["ramen", "slipper", "hn_call", "fri10", "sundol", "sos"], "pieces": ["first", "fast", "phone"], "need": 2,
       "hint": "언니 휴대폰은 그때 어디 있었지? 언니는 엄마에게 보통 언제 답하지?",
       "ok": "언니 계정을 쓰는 가짜가 있다. 수첩에 '가짜 언니' 줄이 생겼다. 이제 가짜 언니의 말도 모을 수 있다." },
     "d2": { "open": "d2_open", "q": "새벽에 '1'을 지우는 건 누구인가?",
       "answers": ["가짜 언니 (노트북)", "언니 회사 PC를 쓰는 다른 사람", "주원 오빠"], "correct": 1,
-      "pieces": ["pc_read", "pc_device", "third", "sh_bt"], "need": 2,
+      "decoys": ["laptop", "fast", "car", "sh_fear", "hn_call", "mj_car"], "pieces": ["pc_read", "pc_device", "third", "sh_bt"], "need": 2,
       "hint": "설정에서 노트북과 PC의 마지막 활동 시각을 견줘 보자. 02:34의 말투는 가짜 언니 것이었나?",
       "ok": "보고 있는 사람과 쓰고 있는 사람은 다르다. 언니 회사 PC를 쓰는 사람이 따로 있다. 박 팀장일 가능성이 크다.",
       "rule": "새벽 2시 이후, 회사 사람에게 회사 말투로 한 말은 가짜 언니가 박 팀장의 짓으로 여길 수 있다." }

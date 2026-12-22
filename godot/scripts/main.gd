@@ -132,11 +132,10 @@ var pitch := -0.12
 var vel := Vector2.ZERO
 var walked := 0.0            # 걸은 거리 (처음 조작 안내를 언제 거둘지)
 var turned := 0.0
-var marks: Control           # 볼 곳 표시와 가운데 점
 var moving := false
 var post: ColorRect
-var label: Label
-var back_label: Label
+var label := {"visible": false, "text": "", "position": Vector2.ZERO, "key": false}   # 가리킨 것의 이름 (그리는 건 phone_ui.gd)
+var cam_feed := false          # 문 앞 카메라를 보는 중
 var hover := -1
 
 # 이야기와 휴대폰
@@ -264,7 +263,7 @@ func _fit_window() -> void:
 		return
 	var r := DisplayServer.screen_get_usable_rect(w.current_screen)
 	var k := maxi(1, mini(r.size.x / 320, (r.size.y - 40) / 240))   # 40: 창 제목 줄
-	w.min_size = Vector2i(320, 240)
+	w.min_size = Vector2i(640, 480)
 	w.size = Vector2i(320, 240) * k
 	w.position = r.position + Vector2i((r.size.x - w.size.x) / 2, maxi(32, (r.size.y - w.size.y) / 2))
 
@@ -748,6 +747,13 @@ func _after_move() -> void:
 func _apply_cam() -> void:
 	var b := Basis(Vector3.UP, -look.x * deg_to_rad(25.0)) * base_basis * Basis(Vector3.RIGHT, -look.y * deg_to_rad(12.0))
 	cam.transform = Transform3D(b, base_pos)
+	if cam_feed:
+		# 위쪽 140줄에만 보이므로 그림의 가운데를 그만큼 올린다
+		var near := 0.05
+		var size := near * tan(deg_to_rad(41.0)) * 2.0 * 240.0 / 140.0
+		cam.set_frustum(size, Vector2(0, -size * 50.0 / 240.0), near, 90.0)
+		cam.transform = Transform3D(Basis.looking_at((DOOR_LOOK - DOOR_CAM).normalized()), DOOR_CAM)
+		return
 	cam.fov = base_fov
 	if phone_light.visible:
 		var fwd := -base_basis.z
@@ -759,10 +765,10 @@ func _apply_cam() -> void:
 func get_theme_default_font() -> Font:
 	return ThemeDB.fallback_font
 
-# IBM Plex Sans KR: 320×240 도트가 아니라 창 해상도 그대로 그려서 획이 가늘고 또렷하다
-# (project.godot의 use_oversampling이 창 크기에 맞춰 글자를 다시 뜬다)
+# IBM Plex Sans KR: 창 픽셀에 맞는 크기로 떠서 1:1로 얹는다 (phone_ui.gd의 tx)
 static func smooth_font(weight: String) -> FontFile:
 	var f := load("res://fonts/IBMPlexSansKR-%s.ttf" % weight) as FontFile
+	f.generate_mipmaps = false
 	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	f.hinting = TextServer.HINTING_NONE
 	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
@@ -788,36 +794,14 @@ func _build_ui() -> void:
 	pm.shader = load("res://shaders/post.gdshader")
 	post.material = pm
 	cl.add_child(post)
-	var cl2 := CanvasLayer.new()
-	cl2.layer = 2
-	add_child(cl2)
-	ui = PhoneUI.new()
-	ui.setup(story, font_small, font_main, font_bold)
-	cl.add_child(ui)
 	# ui는 post 다음에 그린다: 방만 색 줄이기, 디더링을 거치고 글씨는 깨끗하게 남는다
-	label = Label.new()
-	label.add_theme_font_override("font", font_main)
-	label.add_theme_font_size_override("font_size", 12)
-	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 3)
-	label.visible = false
-	marks = Control.new()
-	marks.set_anchors_preset(Control.PRESET_FULL_RECT)
-	marks.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	marks.draw.connect(_draw_marks)
-	cl2.add_child(marks)
-	cl2.add_child(label)
-	back_label = Label.new()
-	back_label.add_theme_font_override("font", font_small)
-	back_label.add_theme_font_size_override("font_size", 10)
-	back_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
-	back_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	back_label.add_theme_constant_override("outline_size", 3)
-	back_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	back_label.position = Vector2(0, 226)
-	back_label.size = Vector2(320, 12)
-	back_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cl2.add_child(back_label)
+	ui = PhoneUI.new()
+	var hand := load("res://fonts/HiMelody-Regular.ttf") as FontFile
+	hand.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	hand.hinting = TextServer.HINTING_NONE
+	ui.setup(story, font_small, font_main, font_bold, hand)
+	ui.label = label
+	cl.add_child(ui)
 
 func _process(delta: float) -> void:
 	var vp := get_viewport()
@@ -844,8 +828,10 @@ func _process(delta: float) -> void:
 	if walking():
 		_walk(delta)
 	var free := not ui.blocking() and not moving
-	back_label.visible = free
-	back_label.text = "" if view == "W" else "▼ 돌아가기"
+	ui.back_hint = free and view != "W"
+	ui.dot = free and view == "W"
+	_door_cam(delta)
+	post.material.set_shader_parameter("blur", ui.blur())
 	_apply_cam()
 	if not free:
 		label.visible = false
@@ -858,8 +844,7 @@ func _process(delta: float) -> void:
 		_update_hover(_fake_mouse)
 	if ui.blocking():
 		Input.set_default_cursor_shape(Input.CURSOR_POINTING_HAND if ui.over_button(vp.get_mouse_position()) else Input.CURSOR_ARROW)
-	marks.visible = free
-	marks.queue_redraw()
+	_find_marks(free)
 	# 경찰차 경광등: 붉은빛과 푸른빛이 번갈아
 	if state["police"] == "on":
 		police_t += delta
@@ -916,13 +901,14 @@ func _update_hover(m: Vector2) -> void:
 		hover = -1
 	if hover >= 0 or hn != "":
 		label.text = hn if hn != "" else _hs_label(hs[hover])
-		var lw := label.get_minimum_size().x
-		label.position = (m + Vector2(6, -14)).floor()
+		label.key = view == "W" and hn == ""
+		var lw: float = ui.tw(label.text) * 0.68 + (10.0 if label.key else 0.0)
+		label.position = m + Vector2(6, -14)
 		if hn == "":
 			# 표시 바로 아래 가운데에
 			var at := MID if view == "W" else cam.unproject_position(_hs_pos(hs[hover]))
-			label.position = (at + Vector2(-lw / 2, 9)).floor()
-		label.position = label.position.clamp(Vector2(4, 0), Vector2(316 - lw, 210))
+			label.position = at + Vector2(-lw / 2, 10)
+		label.position = (label.position as Vector2).clamp(Vector2(8, 4), Vector2(312 - lw, 206))
 		if view == "C6" and hn == "":
 			label.position = Vector2(132, 171)   # 사진 뒷면의 글씨를 가리지 않게 사진 아래에
 		label.visible = true
@@ -949,7 +935,10 @@ func _unread(k: String) -> bool:
 	return story.spot_new(k)
 
 # 볼 곳 표시: 안 본 곳은 노란 '1' (메신저의 안 읽음 표시와 같다), 본 곳은 가까이 갔을 때만 작은 흰 점
-func _draw_marks() -> void:
+func _find_marks(free: bool) -> void:
+	ui.marks = []
+	if not free:
+		return
 	var hs := spots()
 	for i in hs.size():
 		if view == "HL":
@@ -963,29 +952,28 @@ func _draw_marks() -> void:
 			continue
 		if view == "C6":
 			at = Vector2(124, 178)
-		if at.y > 172 and ui.clock < ui.thought_until:
+		if at.y > 178 and ui.clock < ui.thought_until:
 			continue   # 생각 자막 위에 겹치지 않게
 		if at.x < 170 and at.y > 18 and at.y < ui._task_h:
-			continue   # 할 일 상자 위에도
-		if fresh:
-			var k := 1.0 if rch == 2 else 0.7
-			marks.draw_set_transform(at, 0.0, Vector2(k, k))
-			marks.draw_rect(Rect2(-5, -6, 10, 12), Color(0, 0, 0, 0.75))
-			marks.draw_rect(Rect2(-4, -5, 8, 10), Color("#ffd621"))
-			marks.draw_rect(Rect2(0, -3, 2, 6), Color("#1a1608"))
-			marks.draw_rect(Rect2(-2, -2, 2, 1), Color("#1a1608"))
-			marks.draw_set_transform(Vector2.ZERO)
-		else:
-			marks.draw_rect(Rect2(at - Vector2(2, 2), Vector2(4, 4)), Color(0, 0, 0, 0.6))
-			marks.draw_rect(Rect2(at - Vector2(1, 1), Vector2(2, 2)), Color(1, 1, 1, 0.9))
-		if i == hover:
-			for c in [[-1, -1], [1, -1], [-1, 1], [1, 1]]:
-				var q := at + Vector2(c[0] * 9, c[1] * 9)
-				marks.draw_rect(Rect2(q - Vector2(4 if c[0] > 0 else 0, 0.5), Vector2(4, 1)), Color.WHITE)
-				marks.draw_rect(Rect2(q - Vector2(0.5, 4 if c[1] > 0 else 0), Vector2(1, 4)), Color.WHITE)
-	if view == "W":
-		marks.draw_rect(Rect2(MID - Vector2(1.5, 1.5), Vector2(3, 3)), Color(0, 0, 0, 0.5))
-		marks.draw_rect(Rect2(MID - Vector2(0.75, 0.75), Vector2(1.5, 1.5)), Color(1, 1, 1, 0.9))
+			continue   # 할 일 글 위에도
+		ui.marks.append({"at": at, "k": 1.0 if rch == 2 else 0.75, "fresh": fresh, "on": i == hover})
+
+# 문 앞 카메라: 문이 닫힌 채 문 앞 사람과 이야기하는 동안 방 대신 복도를 보여 준다.
+# 초인종 자리에 달린 카메라가 복도를 내다보는 그림. 사람 모델이 정해지면 여기에 세운다(지금은 빈 복도).
+const DOOR_CAM := Vector3(1.75, 1.42, 7.14)
+const DOOR_LOOK := Vector3(2.75, 1.36, 8.4)
+
+func _door_cam(delta: float) -> void:
+	var on := ui.cam_on() and place == "room"
+	if on != cam_feed:
+		cam_feed = on
+		ui.cam_t = 0.0
+		_update_place()
+		if not on:
+			cam.set_perspective(base_fov, 0.03, 90.0)
+	if on:
+		ui.cam_t += delta
+	post.material.set_shader_parameter("cctv", 1.0 if on else 0.0)
 
 func _unhandled_input(ev: InputEvent) -> void:
 	var mp := get_viewport().get_mouse_position()
@@ -1022,6 +1010,8 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if ev.keycode == KEY_ESCAPE and ui.blocking():
 			ui.back()
 			return
+		if ui.talking():
+			ui.talk_key(ev)
 		if ui.title or ui.pause or ui.cards.size() or not ui.cine.is_empty() or ui.talking() or ui.laptop or not story.ending.is_empty():
 			return   # 시작 화면, 문 앞 대화, 노트북, 엔딩에서는 휴대폰·수첩·시간 키가 듣지 않는다
 		if ev.keycode == KEY_TAB:
@@ -1236,7 +1226,7 @@ func fade_out(t: float, then: Callable) -> void:
 
 # 장소마다 보이는 것
 func _update_place() -> void:
-	var open: bool = door_a > 0.0 or state["door"] == "crack"
+	var open: bool = door_a > 0.0 or state["door"] == "crack" or cam_feed
 	room.visible = place != "bus"
 	hall.visible = place == "hall" or (place == "room" and open)
 	hall_root.visible = place == "hall" or (place == "room" and open)
@@ -1412,9 +1402,6 @@ func _run_ui(cmds: String) -> void:
 			"skip": pro.skip()
 			"noui":   # 배경만 찍기 (UI 시안용)
 				ui.visible = false
-				marks.modulate.a = 0.0
-				label.modulate.a = 0.0
-				back_label.modulate.a = 0.0
 			"down": ui.down()
 			"spot": story.spot(a)
 			"act": _act("!" + a)

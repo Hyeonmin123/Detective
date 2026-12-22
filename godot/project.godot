@@ -21,7 +21,7 @@ window/stretch/scale_mode="integer"
 
 [gui]
 
-fonts/dynamic_fonts/use_oversampling=true
+fonts/dynamic_fonts/use_oversampling=false
 
 [rendering]
 

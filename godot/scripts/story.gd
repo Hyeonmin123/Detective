@@ -501,7 +501,7 @@ func task() -> Dictionary:
 			continue
 		if k.get("ded", false):
 			for d in deductions():
-				if not solved(d) and not ded.get(d, {}).get("locked", false):
+				if not solved(d):
 					return {"t": k["t"], "sub": "물음: " + String(D["deduce"][d]["q"])}
 			continue
 		return k
@@ -1094,81 +1094,131 @@ func deductions() -> Array:
 func solved(id: String) -> bool:
 	return flags.has("solved_" + id)
 
+const DED_CARDS := 6          # 물음 하나에 보여 주는 단서 수
+const DED_TRIES := 3          # 이만큼 틀리면 초아가 답을 짚어 준다 ("hard"인 물음은 빼고)
+
+func _ded_st(id: String) -> Dictionary:
+	if not ded.has(id):
+		ded[id] = {"tries": 0, "msg": "", "kept": [], "out": [], "aout": []}
+	return ded[id]
+
+# 이 물음에 늘어놓을 단서: 맞는 것 넷까지 + 헷갈리는 것. 모은 단서에서만 고른다
+func ded_cards(id: String) -> Array:
+	var d: Dictionary = D["deduce"][id]
+	var st := _ded_st(id)
+	var have := func(c): return clues.has(c)
+	var out: Array = st["kept"].duplicate()
+	for g in d.get("groups", {}):   # 지역, 가는 길, 표지에서 하나씩은 꼭
+		var l: Array = d["groups"][g].filter(have)
+		if l.size() and not l.any(func(c): return c in out):
+			out.append(l[0])
+	for c in d["pieces"].filter(have):
+		if out.size() < 4 and not c in out:
+			out.append(c)
+	for c in d.get("decoys", []).filter(have) + clues.keys():
+		if out.size() >= DED_CARDS:
+			break
+		if not c in out and not c in d["pieces"]:
+			out.append(c)
+	out.sort_custom(func(x, y): return (x + id).hash() < (y + id).hash())
+	return out
+
+func _ded_solve(id: String, helped := false) -> void:
+	var d: Dictionary = D["deduce"][id]
+	flags["solved_" + id] = minute()
+	if helped:
+		flags["helped_" + id] = minute()
+	_ded_st(id)["msg"] = ""
+	flashed.emit("정리했다")
+	say(("…그래, 이거였어. " if helped else "") + String(d["ok"]))
+	_log("(추리) %s %s" % [id, "초아가 짚어 줌" if helped else "맞힘"])
+	if d.get("accuse", false):
+		flags["culprit"] = d["answers"][int(d["correct"])]
+		_det_clue("culprit_dg", false)
+	if d.has("groups"):
+		_loc_found()
+	changed.emit()
+
+# 추리 한 번. 맞게 고른 단서는 남고(kept), 틀린 단서와 답만 지워진다(out, aout).
+# 두 번 틀리면 힌트, 세 번 틀리면 초아가 답을 짚는다. 대신 게임 시간이 15분 간다.
 func deduce(id: String, answer: int, picked: Array) -> bool:
 	var d: Dictionary = D["deduce"][id]
-	var st: Dictionary = ded.get(id, {"tries": 0, "msg": ""})
-	ded[id] = st
-	if st.get("locked", false):
+	var st := _ded_st(id)
+	var all: Array = st["kept"].duplicate()
+	for c in picked:
+		if not c in all:
+			all.append(c)
+	if d.has("answers") and answer < 0:
+		st["msg"] = "답을 먼저 골라야 한다."
+		changed.emit()
 		return false
-	if d.get("accuse", false):
-		# 범인 고르기: 이름 하나와 조각 셋. 틀린 이름은 형사에게 간다 (한 번은 고칠 수 있다)
-		if answer < 0 or picked.size() < int(d["need"]):
-			st["msg"] = "용의자 한 명과 조각 %d개를 골라야 한다." % int(d["need"])
-			changed.emit()
-			return false
-		if answer != int(d["correct"]):
-			st["wrong"] = int(st.get("wrong", 0)) + 1
+	if d["pieces"].filter(func(c): return clues.has(c)).size() < int(d["need"]):
+		st["msg"] = "아직 모은 단서로는 모자라다. 더 찾아보자."
+		changed.emit()
+		return false
+	if all.size() < int(d["need"]):
+		st["msg"] = "근거를 %d개는 골라야 한다." % int(d["need"])
+		changed.emit()
+		return false
+	var ok_ans: bool = not d.has("answers") or answer == int(d["correct"])
+	var wrong: Array = all.filter(func(c): return not c in d["pieces"])
+	var gmiss: Array = []
+	for g in d.get("groups", {}):
+		if not all.any(func(c): return c in d["groups"][g]):
+			gmiss.append(g)
+	if ok_ans and wrong.is_empty() and gmiss.is_empty():
+		st["kept"] = all
+		_ded_solve(id)
+		return true
+	st["tries"] = int(st["tries"]) + 1
+	if not ok_ans:
+		if not answer in st["aout"]:
+			st["aout"].append(answer)
+		st["msg"] = "%s. 아니야. 그렇게 보면 안 맞는 게 있어." % String(d["answers"][answer]).split(".")[0]
+		if d.get("accuse", false):
+			# 틀린 이름도 형사에게 간다. 고치지 않으면 '엇갈림'으로 간다
 			var name: String = d["answers"][answer]
 			flags["culprit"] = name
 			flags["culprit_at"] = minute()
-			flags["misled"] = int(st["wrong"])
+			flags["misled"] = int(st["tries"])
 			_det_clue("culprit_wrong", false, name)
-			_log("(추리) %s 틀린 이름: %s" % [id, name])
-			st["msg"] = "%s. 이름이 형사에게 갔다. …그런데 조각들이 이 사람을 가리키지 않는다." % name
-			if int(st["wrong"]) >= 2:
-				st["locked"] = true
-				st["msg"] += " 더는 고칠 수 없다."
-			else:
-				st["msg"] += " 한 번은 고칠 수 있다."
-			changed.emit()
-			advance(600.0)
-			return false
-	var right := 0
-	var wrong := 0
-	for c in picked:
-		if c in d["pieces"]:
-			right += 1
-		else:
-			wrong += 1
-	var ok_ans: bool = not d.has("answers") or answer == int(d["correct"])
-	var gmiss := ""
-	for g in d.get("groups", {}):
-		if not picked.any(func(c): return c in d["groups"][g]):
-			gmiss = g if gmiss == "" else gmiss + ", " + g
-	if ok_ans and wrong == 0 and right >= int(d["need"]) and gmiss == "":
-		flags["solved_" + id] = minute()
-		st["msg"] = ""
-		flashed.emit("정리했다")
-		say(d["ok"])
-		_log("(추리) %s 맞힘" % id)
-		if d.get("accuse", false):
-			flags["culprit"] = d["answers"][int(d["correct"])]
-			_det_clue("culprit_dg", false)
-		if d.has("groups"):
-			_loc_found()
-		changed.emit()
-		return true
-	st["tries"] = int(st["tries"]) + 1
-	if d.has("answers") and answer < 0:
-		st["msg"] = "답을 먼저 골라야 한다."
-	elif not ok_ans:
-		st["msg"] = "아니야. 그렇게 보면 맞지 않는 게 있어."
-	elif wrong > 0:
-		st["msg"] = "상관없는 조각이 섞여 있다."
-	elif gmiss != "":
-		st["msg"] = "빠진 것이 있다: " + gmiss
+			st["msg"] = "%s. 이름이 형사에게 갔다. …그런데 조각들이 이 사람을 가리키지 않는다. 다시 고칠 수 있다." % name
 	else:
-		st["msg"] = "조각이 모자라다. %d개는 있어야 한다." % int(d["need"])
-	if int(st["tries"]) >= 2:
-		st["msg"] += " · 힌트: " + String(d["hint"])
+		for c in all:
+			if c in wrong:
+				st["out"].append(c)
+			elif not c in st["kept"]:
+				st["kept"].append(c)
+		var good: int = st["kept"].size()
+		if wrong.size() and good:
+			st["msg"] = "%d개는 맞아. 지운 건 상관없는 거야." % good
+		elif wrong.size():
+			st["msg"] = "이건 상관없어. 다른 걸 보자."
+		else:
+			st["msg"] = "여기까지는 맞아."
+		if gmiss.size():
+			st["msg"] += " 빠진 것: " + ", ".join(gmiss)
 	_log("(추리) %s 틀림: %s" % [id, st["msg"]])
-	changed.emit()
 	var pen: Dictionary = d.get("penalty", {})
-	if not pen.is_empty() and answer == int(pen["answer"]):
+	if not ok_ans and not pen.is_empty() and answer == int(pen["answer"]):
 		st["msg"] += " (생각하느라 %d분이 갔다)" % int(pen["mins"])
 		_bm(int(pen["bm"]), "추리를 잘못 짚었다")
 		advance(float(pen["mins"]) * 60.0)
+	elif not ok_ans and d.get("accuse", false):
+		advance(600.0)
+	if int(st["tries"]) >= DED_TRIES and not d.get("hard", false):
+		advance(900.0)
+		if ending.is_empty():
+			st["kept"] = d["pieces"].filter(func(c): return clues.has(c)).slice(0, maxi(int(d["need"]), good_n(st)))
+			_ded_solve(id, true)
+		return false
+	if int(st["tries"]) >= 2:
+		st["msg"] += " · 힌트: " + String(d["hint"])
+	changed.emit()
 	return false
+
+func good_n(st: Dictionary) -> int:
+	return st["kept"].size()
 
 # ---------- 문자로 나누는 대화 (3막: 정체를 밝히고 손잡기, 목소리 ③) ----------
 # 범인은 문자를 못 본다. 그러나 정체를 밝힌 상대가 범인이거나 범인에게 말을 옮기면 그 말은 범인에게 간다.
