@@ -13,6 +13,12 @@ FACE={'nose/nose-width2-decr':.3,'nose/nose-width3-decr':.4,'nose/nose-hump-incr
  'eyes/*-eye-height2-incr':.28,'eyes/*-eye-height1-incr':.12,'eyes/*-eye-height3-incr':.12,'eyes/*-eye-scale-incr':.22,'eyes/*-eye-bag-incr':.3,'eyebrows/eyebrows-trans-forward':.25,'forehead/forehead-temple-decr':.15,
  'mouth/mouth-scale-horiz-incr':.15,'mouth/mouth-upperlip-volume-decr':.2,'mouth/mouth-lowerlip-middle-up':.25,'mouth/mouth-upperlip-middle-down':.1,'mouth/mouth-angles-up':.32,'eyebrows/eyebrows-angle-up':.0}
 import ast, os
+if WHO=='yg':   # 마흔넷의 형사: 각진 턱, 처진 눈매, 눈 밑 주머니, 팔자 주름. 피곤하지만 믿음이 가는 얼굴
+    FACE={'head/head-square':.35,'head/head-fat-incr':.12,'chin/chin-width-incr':.35,'chin/chin-prominent-incr':.15,'cheek/*-cheek-bones-incr':.45,'cheek/*-cheek-volume-decr':.15,
+     'nose/nose-width2-incr':.15,'nose/nose-flaring-incr':.15,'nose/nose-hump-incr':.25,'nose/nose-scale-depth-incr':.25,
+     'eyes/*-eye-bag-incr':.6,'eyes/*-eye-corner2-down':.35,'eyes/*-eye-height2-incr':.36,'eyes/*-eye-height1-incr':.10,'eyes/*-eye-height3-incr':.05,'eyes/*-eye-scale-incr':.15,'eyebrows/eyebrows-trans-forward':.35,
+     'mouth/mouth-laugh-lines-in':.45,'mouth/mouth-scale-horiz-incr':.25,'mouth/mouth-upperlip-volume-decr':.35,'mouth/mouth-lowerlip-volume-decr':.15,'mouth/mouth-lowerlip-middle-up':.25,'mouth/mouth-upperlip-middle-down':.1,'mouth/mouth-angles-up':.32,
+     'expression/units/asian/eyebrows-left-inner-up':.4,'expression/units/asian/eyebrows-right-inner-up':.4}
 def facedelta(FACE=FACE):
     d=np.zeros_like(V)
     for n,w in FACE.items():
@@ -25,3 +31,9 @@ def uvs():
         if p and p[0]=='vt': T.append([float(p[1]),float(p[2])])
         elif p and p[0]=='f': U.append([int(q.split('/')[1])-1 for q in p[1:]])
     return np.array(T),U
+
+def hairline(x,y,az):
+    """염기준의 머리선: 눈높이에서 얼마나 위인지. 앞은 각도로, 옆은 귀 자리(앞뒤 위치)로 정한다"""
+    front=np.interp(az,[0,28,46,60,75],[.070,.070,.062,.053,.044])
+    side=np.interp(y,[-.150,-.125,-.106,-.094,-.086,-.073,-.069,-.034,-.024,-.006,.02,.05],[.052,.046,.036,.018,-.010,-.014,.021,.023,.0,-.028,-.045,-.050])
+    return np.where((np.abs(x)>.055)&(y>-.150)|(az>120),side,front)

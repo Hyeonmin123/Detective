@@ -51,7 +51,57 @@ def aim(n,d,roll=0.0,amt=1.0):
 def turn(n,ax,deg):
     pb=ao.pose.bones[n]; bpy.context.view_layer.update(); M=pb.matrix.copy()
     pb.matrix=Matrix.Translation(M.translation)@Matrix.Rotation(math.radians(deg),4,ax)@Matrix.Translation(-M.translation)@M
+ROLLR=[0.0]; DOWN=os.environ.get('POSE')=='down'      # 손을 내린 자세 (문이 열린 뒤의 대화)
+def pose_yg(t=1.0):
+    # 염기준: 두 발로 고르게 서서 오른손으로 신분증을 들어 보인다. 왼팔은 내린다
+    for pb in ao.pose.bones: pb.matrix_basis=Matrix()
+    A=lambda n,d,r=0: aim(n,d,r*t,t)
+    T=lambda n,ax,g: turn(n,ax,g*t)
+    for s,k in (('L',1),('R',-1)):
+        A('upperleg01.'+s,(0.045*k,-0.02,-1)); A('upperleg02.'+s,(0.040*k,-0.02,-1)); A('lowerleg01.'+s,(0.030*k,0.04,-1)); A('lowerleg02.'+s,(0.025*k,0.04,-1)); aim('foot.'+s,(0.26*k,-0.83,-0.5),0,t)
+    T('spine03','X',1); T('spine02','X',2); T('spine01','X',3); T('neck01','X',3); T('head','X',0); T('head','Z',-3)
+    T('clavicle.L','Y',5); T('clavicle.R','Y',-2)
+    A('upperarm01.L',(0.20,0.06,-1)); A('upperarm02.L',(0.18,0.05,-1)); A('lowerarm01.L',(0.07,-0.24,-1),ROLL*0.3); A('lowerarm02.L',(0.05,-0.26,-1),ROLL*0.4); A('wrist.L',(0.0,-0.18,-1),ROLL*0.3)
+    if DOWN:
+        A('upperarm01.R',(-0.19,0.05,-1)); A('upperarm02.R',(-0.17,0.04,-1)); A('lowerarm01.R',(-0.05,-0.20,-1),-ROLL*0.3); A('lowerarm02.R',(-0.03,-0.23,-1),-ROLL*0.4); A('wrist.R',(0.0,-0.16,-1),-ROLL*0.3)
+    else:
+        q=ROLLR[0]
+        A('upperarm01.R',(-0.24,-0.10,-1),q*.05); A('upperarm02.R',(-0.24,-0.12,-1),q*.05); A('lowerarm01.R',(0.05,-0.74,0.62),q*.25); A('lowerarm02.R',(0.07,-0.70,0.66),q*.40); A('wrist.R',(0.05,-0.06,1.0),q*.25)
+    for s in 'LR':
+        d=(ao.pose.bones['finger3-1.'+s].matrix.to_3x3()@Vector((0,1,0)))
+        for f in '245': aim('finger%s-1.%s'%(f,s),d,0,(0.65 if s=='L' or DOWN else .85)*t)
+    for s,c in (('L',(21,24,16)),('R',(24,26,17) if DOWN else (-2,9,7))):
+        for f in '2345':
+            for k in '123':
+                b='finger%s-%s.%s'%(f,k,s); pb=ao.pose.bones[b]; bpy.context.view_layer.update(); M=pb.matrix.copy()
+                a=ao.pose.bones['finger2-1.'+s].matrix.translation; z=ao.pose.bones['finger5-1.'+s].matrix.translation
+                ax=(z-a).normalized()*(1 if s=='L' else -1)
+                pb.matrix=Matrix.Translation(M.translation)@Matrix.Rotation(math.radians(c[int(k)-1]*t*(1+.12*(int(f)-2) if s=='L' or DOWN else 1)),4,ax)@Matrix.Translation(-M.translation)@M
+    P=lambda n:ao.pose.bones[n].matrix.translation.copy(); bpy.context.view_layer.update()
+    aim('finger1-1.L',P('finger2-2.L')-P('finger1-1.L'),0,0.35*t); aim('finger1-2.L',P('finger2-3.L')-P('finger1-2.L'),0,0.5*t)
+    if DOWN:
+        aim('finger1-1.R',P('finger2-2.R')-P('finger1-1.R'),0,0.35*t); aim('finger1-2.R',P('finger2-3.R')-P('finger1-2.R'),0,0.5*t); bpy.context.view_layer.update(); return
+    # 오른손: 손가락은 신분증 뒤에 곧게 대고, 엄지는 앞에서 아래쪽을 누른다
+    c,u,x,n=card(); m=c+u*.022+n*.011
+    aim('finger1-1.R',m+n*.030-u*.012-P('finger1-1.R'),0,.9*t); aim('finger1-2.R',m+n*.010-u*.004-P('finger1-2.R'),0,.95*t); aim('finger1-3.R',m+u*.012-n*.002-P('finger1-3.R'),0,.9*t)
+    bpy.context.view_layer.update()
+def card():   # 신분증이 놓일 자리: 아래 가운데, 위쪽, 옆, 앞
+    bpy.context.view_layer.update(); B_=ao.pose.bones; P=lambda n:B_[n].matrix.translation.copy()
+    base=P('finger2-1.R').lerp(P('finger3-1.R'),.6); tip=(B_['finger2-3.R'].tail+B_['finger3-3.R'].tail)/2
+    u=((tip-base).normalized()*.5+Vector((.03,.16,1)).normalized()).normalized()      # 위쪽을 조금 눕혀 머리 위 등의 빛을 받는다
+    x=(P('finger2-1.R')-P('finger5-1.R')).normalized()+Vector((1,.1,0)); x=(x-u*x.dot(u)).normalized(); n=x.cross(u).normalized()
+    if n.y>0: n=-n
+    pads=[P('finger%d-%d.R'%(f,k)) for f in (2,3) for k in (2,3)]+[B_['finger%d-3.R'%f].tail for f in (2,3)]
+    return base+n*(max(max((p-base).dot(n) for p in pads)+.0095,.015))+u*.008,u,x,n
+def palm():   # 오른손 손바닥이 보는 쪽
+    bpy.context.view_layer.update(); P=lambda n:ao.pose.bones[n].matrix.translation
+    u=P('finger3-1.R')-P('wrist.R'); k=P('finger5-1.R')-P('finger2-1.R'); n=u.cross(k).normalized(); th=P('finger1-3.R')-P('finger3-1.R')
+    return n if n.dot(th)>0 else -n
 def pose(t=1.0):
+    if WHO=='yg':
+        if ROLLR[0]==0 and not DOWN:   # 손바닥이 앞을 보도록 팔을 얼마나 돌릴지 찾는다
+            best=max((k*.2 for k in range(-12,13)),key=lambda r:(ROLLR.__setitem__(0,r),pose_yg(1),palm().dot(Vector((.15,-1,0))))[2]); ROLLR[0]=best or 1e-6; print('손 돌리기',best)
+        return pose_yg(t)
     # t: 0 = 처음 자세(팔 벌림), 1 = 끝 자세
     for pb in ao.pose.bones: pb.matrix_basis=Matrix()
     A=lambda n,d,r=0: aim(n,d,r*t,t)

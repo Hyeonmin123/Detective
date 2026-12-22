@@ -874,6 +874,11 @@ func do_report(how: String, facts: Array, quiet: bool) -> void:
 	changed.emit()
 
 func _det_arrive() -> void:
+	if flags.has("dg_door") and not flags.has("dg_gone"):
+		# 도겸이 문 앞에 있을 때 형사가 오면 도겸이 먼저 자리를 뜬다
+		hear("계단을 올라오는 발소리. 문 앞의 발소리가 급히 멀어진다.")
+		flags["dg_saw_det"] = minute()
+		flags["dg_gone"] = minute()
 	flags["det_waiting"] = minute()
 	hear("노크 두 번.")
 	var w := {"intercom": "det"}
