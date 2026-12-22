@@ -710,9 +710,9 @@ func go(k: String) -> void:
 	var tw := create_tween()
 	if teleport:
 		# 다른 장면으로 건너뛸 때는 검게 끊는다
-		tw.tween_method(func(f): post.material.set_shader_parameter("fade", f), 0.0, 1.0, 0.25)
+		tw.tween_method(_set_fade, 0.0, 1.0, 0.25)
 		tw.tween_callback(func(): _jump(k))
-		tw.tween_method(func(f): post.material.set_shader_parameter("fade", f), 1.0, 0.0, 0.25)
+		tw.tween_method(_set_fade, 1.0, 0.0, 0.25)
 	else:
 		var p0 := base_pos
 		var q0 := Quaternion(base_basis)
@@ -759,22 +759,24 @@ func _apply_cam() -> void:
 func get_theme_default_font() -> Font:
 	return ThemeDB.fallback_font
 
-# 갈무리(Galmuri) 픽셀 글꼴: 만든 크기(11은 12px, 9는 10px) 그대로, 번지지 않게
-const FONT_MAIN := "res://fonts/Galmuri11.ttf"
-const FONT_SMALL := "res://fonts/Galmuri9.ttf"
-
-static func pixel_font(path: String) -> FontFile:
-	var f := load(path) as FontFile
-	f.antialiasing = TextServer.FONT_ANTIALIASING_NONE
+# IBM Plex Sans KR: 320×240 도트가 아니라 창 해상도 그대로 그려서 획이 가늘고 또렷하다
+# (project.godot의 use_oversampling이 창 크기에 맞춰 글자를 다시 뜬다)
+static func smooth_font(weight: String) -> FontFile:
+	var f := load("res://fonts/IBMPlexSansKR-%s.ttf" % weight) as FontFile
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
 	f.hinting = TextServer.HINTING_NONE
-	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_DISABLED
-	f.generate_mipmaps = false
-	f.multichannel_signed_distance_field = false
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
 	return f
 
+# 장면 전환의 어둠: 방은 셰이더로, 그 위의 글씨는 옅어지게
+func _set_fade(f: float) -> void:
+	post.material.set_shader_parameter("fade", f)
+	ui.modulate.a = 1.0 - f
+
 func _build_ui() -> void:
-	var font_main := pixel_font(FONT_MAIN)
-	var font_small := pixel_font(FONT_SMALL)
+	var font_main := smooth_font("Medium")
+	var font_small := smooth_font("Regular")
+	var font_bold := smooth_font("SemiBold")
 	ThemeDB.fallback_font = font_main
 	ThemeDB.fallback_font_size = 12
 	var cl := CanvasLayer.new()
@@ -790,14 +792,14 @@ func _build_ui() -> void:
 	cl2.layer = 2
 	add_child(cl2)
 	ui = PhoneUI.new()
-	ui.setup(story, pixel_font("res://fonts/Galmuri7.ttf"), font_small, font_main, pixel_font("res://fonts/Galmuri11-Bold.ttf"))
+	ui.setup(story, font_small, font_main, font_bold)
 	cl.add_child(ui)
-	cl.move_child(ui, 0)   # 휴대폰 화면도 방과 같은 색 줄이기, 디더링을 거친다
+	# ui는 post 다음에 그린다: 방만 색 줄이기, 디더링을 거치고 글씨는 깨끗하게 남는다
 	label = Label.new()
 	label.add_theme_font_override("font", font_main)
 	label.add_theme_font_size_override("font_size", 12)
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
-	label.add_theme_constant_override("outline_size", 2)
+	label.add_theme_constant_override("outline_size", 3)
 	label.visible = false
 	marks = Control.new()
 	marks.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -810,7 +812,7 @@ func _build_ui() -> void:
 	back_label.add_theme_font_size_override("font_size", 10)
 	back_label.add_theme_color_override("font_color", Color(1, 1, 1, 0.6))
 	back_label.add_theme_color_override("font_outline_color", Color.BLACK)
-	back_label.add_theme_constant_override("outline_size", 2)
+	back_label.add_theme_constant_override("outline_size", 3)
 	back_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	back_label.position = Vector2(0, 226)
 	back_label.size = Vector2(320, 12)
@@ -1222,15 +1224,15 @@ func enter(p: String) -> void:
 	fade_in(1.4)
 
 func fade_in(t: float) -> void:
-	post.material.set_shader_parameter("fade", 1.0)
-	create_tween().tween_method(func(f): post.material.set_shader_parameter("fade", f), 1.0, 0.0, t)
+	_set_fade(1.0)
+	create_tween().tween_method(_set_fade, 1.0, 0.0, t)
 
 func fade_out(t: float, then: Callable) -> void:
 	var tw := create_tween()
-	tw.tween_method(func(f): post.material.set_shader_parameter("fade", f), 0.0, 1.0, t)
+	tw.tween_method(_set_fade, 0.0, 1.0, t)
 	tw.tween_callback(func():
 		then.call()
-		post.material.set_shader_parameter("fade", 0.0))
+		_set_fade(0.0))
 
 # 장소마다 보이는 것
 func _update_place() -> void:
@@ -1408,6 +1410,11 @@ func _run_ui(cmds: String) -> void:
 				ui._title_start(false)
 				ui._card_next(true)
 			"skip": pro.skip()
+			"noui":   # 배경만 찍기 (UI 시안용)
+				ui.visible = false
+				marks.modulate.a = 0.0
+				label.modulate.a = 0.0
+				back_label.modulate.a = 0.0
 			"down": ui.down()
 			"spot": story.spot(a)
 			"act": _act("!" + a)

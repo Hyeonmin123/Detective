@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://bmqt61ttm0chg"
-path="res://.godot/imported/Galmuri11-Bold.ttf-a838045532345cad50fe0c4c96544918.fontdata"
+uid="uid://cmgqnxr7e8sm"
+path="res://.godot/imported/IBMPlexSansKR-Medium.ttf-e55d1a1be167445aaea86063d2a99d77.fontdata"
 
 [deps]
 
-source_file="res://fonts/Galmuri11-Bold.ttf"
-dest_files=["res://.godot/imported/Galmuri11-Bold.ttf-a838045532345cad50fe0c4c96544918.fontdata"]
+source_file="res://fonts/IBMPlexSansKR-Medium.ttf"
+dest_files=["res://.godot/imported/IBMPlexSansKR-Medium.ttf-e55d1a1be167445aaea86063d2a99d77.fontdata"]
 
 [params]
 

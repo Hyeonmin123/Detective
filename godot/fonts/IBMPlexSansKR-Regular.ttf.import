@@ -2,13 +2,13 @@
 
 importer="font_data_dynamic"
 type="FontFile"
-uid="uid://dwm1nucgdqry1"
-path="res://.godot/imported/Galmuri7.ttf-d1f48ebb232a880a60ba963efe5d85a0.fontdata"
+uid="uid://cfg62udu3b3nc"
+path="res://.godot/imported/IBMPlexSansKR-Regular.ttf-b98e40c4572551d690835e3c8123aefe.fontdata"
 
 [deps]
 
-source_file="res://fonts/Galmuri7.ttf"
-dest_files=["res://.godot/imported/Galmuri7.ttf-d1f48ebb232a880a60ba963efe5d85a0.fontdata"]
+source_file="res://fonts/IBMPlexSansKR-Regular.ttf"
+dest_files=["res://.godot/imported/IBMPlexSansKR-Regular.ttf-b98e40c4572551d690835e3c8123aefe.fontdata"]
 
 [params]
 

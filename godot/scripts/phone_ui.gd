@@ -1,10 +1,10 @@
 # 「1」 손에 드는 두 휴대폰(언니 것, 초아 것)과 초아의 수첩.
-# 방과 같은 320×240 화면에 갈무리 도트 글꼴로 직접 그린다. 그린 뒤 방과 같은 15비트 색, 디더링을 거친다.
+# 320×240 좌표로 그리되 글씨는 IBM Plex Sans KR을 창 해상도 그대로 띄운다. 디더링은 방에만 건다.
 # 모든 버튼은 그릴 때 hits에 자리를 남기고, 클릭은 그 자리로 찾는다(웹 프로토타입과 같은 방식).
 #
 # 읽기 쉽게 하려고 지키는 것 (2판):
-# - 글씨 크기는 세 단계. 제목·이름 12px(Galmuri11), 본문 10px(Galmuri9), 시각·표시 8px(Galmuri7).
-# - 본문 줄 간격 13px(글자 10 + 3), 말풍선 안 여백 가로 5 · 세로 3, 다른 사람 말 사이 7px.
+# - 글씨 크기는 세 단계. 제목·이름 12px, 본문 11px, 시각·표시 8px.
+# - 본문 줄 간격 13px(글자 11 + 2), 말풍선 안 여백 가로 5 · 세로 3, 다른 사람 말 사이 7px.
 # - 글씨 뒤에는 반투명이 아닌 꽉 찬 색만 깐다(반투명은 디더링 잡음이 생겨 글씨가 지글거린다).
 # - 한 번에 보이는 글을 줄인다: 오른쪽 칸에는 지금 생각 하나만. 지난 생각은 수첩에.
 class_name PhoneUI
@@ -16,10 +16,9 @@ signal skipped                  # 멈춤 화면에서 프롤로그를 건너뛰�
 signal cine_done(id: String)
 
 var S: Story
-var F7: Font
-var F9: Font
-var F11: Font
-var F11B: Font
+var FR: Font                  # 본문
+var FM: Font                  # 이름, 제목, 작은 글씨
+var FB: Font                  # 굵은 제목
 
 # ---------- 색 (15비트에 딱 맞는 값만 쓴다: 0~31) ----------
 static func C(r: int, g: int, b: int, a := 1.0) -> Color:
@@ -119,12 +118,11 @@ var lap_in := ""              # 노트북 비밀번호 입력
 var lap_sel := ""             # 노트북에서 고른 파일
 var lap_send := false         # '자료 보내기'를 누른 상태
 
-func setup(story: Story, f7: Font, f9: Font, f11: Font, f11b: Font) -> void:
+func setup(story: Story, fr: Font, fm: Font, fb: Font) -> void:
 	S = story
-	F7 = f7
-	F9 = f9
-	F11 = f11
-	F11B = f11b
+	FR = fr
+	FM = fm
+	FB = fb
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	S.changed.connect(queue_redraw)
@@ -191,31 +189,31 @@ func frame(r: Rect2, c: Color) -> void:
 	draw_rect(Rect2(x, y + 1, 1, r.size.y - 2), c)
 	draw_rect(Rect2(x + r.size.x - 1, y + 1, 1, r.size.y - 2), c)
 
-# 글씨: k = 7(8px 작은 글씨), 9(10px 본문), 11(12px 제목), 12(12px 굵게), 24(큰 시계)
+# 글씨: k = 7(시각·표시), 9(본문), 11(이름·제목), 12(굵은 제목), 24(큰 시계)
 func _font(k: int) -> Font:
 	match k:
-		7: return F7
-		11, 24: return F11
-		12: return F11B
-	return F9
+		7, 11: return FM
+		12: return FB
+	return FR
+
+const SIZES := {7: 8, 9: 11, 11: 12, 12: 13, 24: 26}
+# 줄 위쪽에서 글자 밑선까지. 한글이 줄 칸 한가운데 오게 맞춘 값
+const BASE := {7: 7.0, 9: 9.0, 11: 10.5, 12: 11.0, 24: 21.0}
 
 func _size(k: int) -> int:
-	return {7: 8, 9: 10, 11: 12, 12: 12, 24: 24}[k]
+	return SIZES[k]
 
 func tx(x: float, y: float, s: String, c: Color, k := 9) -> void:
-	var f := _font(k)
-	var sz := _size(k)
 	if rec_on:
-		rec.append([Rect2(x, y, tw(s, k), sz), s])
-	draw_string(f, Vector2(roundf(x), roundf(y) + f.get_ascent(sz)), s, HORIZONTAL_ALIGNMENT_LEFT, -1, sz, c)
+		rec.append([Rect2(x, y, tw(s, k), {7: 8, 9: 10, 11: 12, 12: 12, 24: 24}[k]), s])
+	draw_string(_font(k), Vector2(x, y + BASE[k]), s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k), c)
 
 func tw(s: String, k := 9) -> float:
 	return _font(k).get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k)).x
 
-# 글씨에 검은 테를 둘러 방 위에 올린다
+# 방 위에 바로 올리는 글씨: 얇은 검은 테를 두른다
 func tx_out(x: float, y: float, s: String, c: Color, k := 11) -> void:
-	for o in [Vector2(-1, 0), Vector2(1, 0), Vector2(0, -1), Vector2(0, 1)]:
-		tx(x + o.x, y + o.y, s, Color.BLACK, k)
+	draw_string_outline(_font(k), Vector2(x, y + BASE[k]), s, HORIZONTAL_ALIGNMENT_LEFT, -1, _size(k), 3, Color(0, 0, 0, 0.85))
 	tx(x, y, s, c, k)
 
 func clip(s: String, w: float, k := 9) -> String:
@@ -267,7 +265,7 @@ static func plain(s: String) -> String:
 	return o
 
 func cw(ch: String) -> float:
-	return F9.get_char_size(ch.unicode_at(0), 10).x
+	return FR.get_char_size(ch.unicode_at(0), SIZES[9]).x
 
 # 줄마다 [[글자, id], ...] 와 너비
 func wrapt(s: String, maxw: float) -> Array:
@@ -336,10 +334,12 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 				var have: bool = S.got.has(id)
 				if have:
 					fill(Rect2(xx - 1, yy - 1, w + 2, 12), th["got"])
-				for k in int(w):
+				# 마침표 하나처럼 좁은 글은 밑줄과 누르는 자리를 넓힌다
+				var ex := maxf(0.0, (7.0 - w) / 2)
+				for k in int(w + ex * 2):
 					if have or k % 2 == 0:
-						draw_rect(Rect2(xx + k, yy + 11, 1, 1), th["pick"])
-				hit(Rect2(xx - 2, yy - 2, w + 4, LH + 1), S.collect.bind(id), region)
+						draw_rect(Rect2(xx - ex + k, yy + 11, 1, 1), th["pick"])
+				hit(Rect2(xx - 2 - ex, yy - 2, w + 4 + ex * 2, LH + 1), S.collect.bind(id), region)
 			tx(xx, yy, s, c)
 			xx += w
 
@@ -390,7 +390,8 @@ func note(x: float, y: float, w: float, text: String, c: Color, pad := 5.0) -> f
 
 # ---------- 방에 있을 때의 화면 ----------
 func _draw_hud() -> void:
-	tx_out(6, 5, Story.hm(S.talk_now()), C(30, 30, 29), 11)   # 문 앞에서 시간을 끌면 시계도 간다
+	rr(Rect2(3, 3, tw(Story.hm(S.talk_now()), 11) + 9, 15), 3, Color(PANEL, 0.72))
+	tx(7.5, 4, Story.hm(S.talk_now()), C(30, 30, 29), 11)   # 문 앞에서 시간을 끌면 시계도 간다
 	_draw_task()
 	_draw_prompt()
 	if lock_code != null:

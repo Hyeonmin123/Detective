@@ -106,6 +106,13 @@ func visible_labels() -> Array:
 			out.append([r, rec[i][1]])
 	return out
 
+# 눌리는 글인가. 마침표처럼 좁은 글은 옆 글의 누르는 자리에 걸치기도 해서, 제 자리가 있어야 한다
+func _can(r: Rect2) -> bool:
+	var c := r.get_center()
+	if r.size.x >= 6.0:
+		return ui().over_button(c)
+	return ui().hits.any(func(h): return (h[0] as Rect2).has_point(c) and absf((h[0] as Rect2).get_center().x - c.x) < 1.5)
+
 # 꼭 같은 글자 → 그 글자로 시작 → 그 글자가 든 것. 같은 급이면 눌리는 것, 그다음 맨 나중에 그린 것
 func find(s: String, exact := false) -> Array:
 	var best: Array = []
@@ -121,7 +128,7 @@ func find(s: String, exact := false) -> Array:
 			sc = 2
 		if sc < 0:
 			continue
-		if ui().over_button((l[0] as Rect2).get_center()):
+		if _can(l[0]):
 			sc += 1
 		if sc >= score:
 			score = sc
@@ -214,7 +221,7 @@ func _sig() -> String:
 func seek(s: String, exact := false, need_hit := true) -> Array:
 	await RenderingServer.frame_post_draw
 	var l := find(s, exact)
-	if l.size() and (not need_hit or ui().over_button(l[0].get_center()) or not ui()._regions.size()):
+	if l.size() and (not need_hit or _can(l[0]) or not ui()._regions.size()):
 		return l
 	if ui()._regions.is_empty():
 		var lim := secs(0.8)   # 깜빡이는 글자는 켜질 때까지
@@ -229,7 +236,7 @@ func seek(s: String, exact := false, need_hit := true) -> Array:
 			var before := _sig()
 			await wheel(d)
 			var l2 := find(s, exact)
-			if l2.size() and (not need_hit or ui().over_button(l2[0].get_center())):
+			if l2.size() and (not need_hit or _can(l2[0])):
 				return l2
 			if _sig() == before:
 				break

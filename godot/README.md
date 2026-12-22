@@ -19,7 +19,7 @@ cd art && npm install && cd ..
 GODOT=godot TPL=받은곳/templates godot/export/export.sh
 ```
 
-`TPL`은 Godot 4.3-stable의 export templates(.tpz)를 푼 폴더다. 저장소 맨 위 `build/`(커밋하지 않는다)에 `1_windows.zip`, `1_macos.zip`, `1_linux.zip`이 생긴다. 안내문(`export/읽어보세요.txt`)과 Godot, 갈무리의 사용 조건이 함께 들어간다. 윈도우판의 아이콘은 `art/exe_icon.mjs`가 틀에 미리 넣는다. 서명은 하지 않아서 윈도우와 맥에서 처음 켤 때 경고가 뜬다.
+`TPL`은 Godot 4.3-stable의 export templates(.tpz)를 푼 폴더다. 저장소 맨 위 `build/`(커밋하지 않는다)에 `1_windows.zip`, `1_macos.zip`, `1_linux.zip`이 생긴다. 안내문(`export/읽어보세요.txt`)과 Godot, 글꼴의 사용 조건이 함께 들어간다. 윈도우판의 아이콘은 `art/exe_icon.mjs`가 틀에 미리 넣는다. 서명은 하지 않아서 윈도우와 맥에서 처음 켤 때 경고가 뜬다.
 
 - 켜면 창을 화면에 들어가는 가장 큰 정수 배(320×240의 몇 배)로 맞춘다.
 - 나온 파일도 클릭 점검을 돌릴 수 있다: `1.x86_64 -- --play=/절대경로/play/자매.txt --playout=/절대경로`
@@ -109,7 +109,7 @@ GODOT=godot play/run.sh 열린문       # 하나만 (1분쯤)
 | `data/act3.json` | 3막(03:40~05:20)과 4-1 순돌이 문장. 문자로 나누는 대화(`sms_talks`), 범인의 반격 대사, 노트북, 메모, '자료' 앨범, 경찰 단서, 추리 둘 |
 | `data/act4.json` | 4막(05:20~07:00)과 엔딩 다섯. 추리 '위치', 05:30 문 앞의 도겸(`talks.dg`), 체포, 경찰 단서, 엔딩 장면과 에필로그(`endings`) |
 | `scripts/story.gd` | 게임 시각, 사건, 읽음 '1', 두 휴대폰이 마주 보는 대화방, 답장 판정, 의심도(범인 의심도는 숨김) |
-| `scripts/phone_ui.gd` | 언니 폰, 초아 폰, 수첩을 320×240에 갈무리 글꼴로 직접 그린다. 방과 같은 15비트 색, 디더링을 거친다 |
+| `scripts/phone_ui.gd` | 언니 폰, 초아 폰, 수첩을 320×240 좌표로 직접 그린다. 글씨는 창 해상도로 또렷하게 뜨고, 디더링은 방에만 건다 |
 
 **화면 구성**
 
@@ -270,15 +270,15 @@ GODOT=... xvfb-run godot --path . -- --view=C9 --t=01:14 "--ui=phone;unlock;chat
 
 ## 글꼴
 
-`fonts/`의 **갈무리(Galmuri) 2.40.3** (quiple, SIL Open Font License 1.1, 라이선스 전문은 `fonts/OFL.md`). 게임에 넣어 팔아도 되며, 글꼴 파일만 따로 팔 수는 없다.
+`fonts/`의 **IBM Plex Sans KR** (IBM, SIL Open Font License 1.1, 전문은 `fonts/OFL_IBMPlex.txt`). 게임에 넣어 팔아도 되며, 글꼴 파일만 따로 팔 수는 없다.
 
-| 파일 | 쓰는 곳 | 크기 |
+| 굵기 | 쓰는 곳 | `tx()`의 k |
 |---|---|---|
-| Galmuri11.ttf | 이름표, 기본 글꼴 | 12px |
-| Galmuri11-Bold.ttf | 수첩 제목, 단서 이름 | 12px |
-| Galmuri9.ttf | 말풍선, 생각, '돌아서기' 같은 작은 글씨 | 10px |
-| Galmuri7.ttf | 휴대폰의 시각, 이름표, 안내 글 | 8px |
+| Regular | 본문, 말풍선 | 9 (11px), 24 (26px 시계) |
+| Medium | 이름, 시각, 표시 | 7 (8px), 11 (12px) |
+| SemiBold | 큰 제목 | 12 (13px) |
 
-세 글꼴 모두 🤍, ❤ 같은 그림 문자가 없어서 대본의 🤍은 ♡로 적는다(♡ ♥ ① ▼ ㅠ는 있다).
-
-픽셀 글꼴이라 정해진 크기(12px, 10px, 8px)나 그 정수배로만 쓴다. `main.gd`의 `pixel_font()`가 번짐(안티에일리어싱)과 힌팅을 끈다.
+- 크기는 320×240 기준이지만 **글자는 창 해상도 그대로** 다시 뜬다(`project.godot`의 `use_oversampling=true`). 예전 갈무리 도트 글꼴은 획 하나가 화면에서 4픽셀 두께가 되어 받침이 뭉쳤다.
+- UI는 후처리(`post`) 다음에 그린다. 방만 15비트 색과 디더링을 거치고 글씨에는 잡음이 없다. 장면 전환의 어둠은 `_set_fade()`가 둘에 함께 건다.
+- 밑줄 친 마침표처럼 좁은 글은 `draw_lines()`가 밑줄과 누르는 자리를 7px까지 넓힌다.
+- 대본의 🤍은 ♡로 적는다(그림 문자가 없다).
