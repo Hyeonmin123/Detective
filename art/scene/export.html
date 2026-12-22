@@ -10,6 +10,8 @@ import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { TEX } from './ps1.js';
 import { build, VIEWS, drawerScene } from './room.js';
 import { street } from './outside.js';
+import { hallway } from './hall.js';
+import { busScene } from './bus.js';
 
 const out = { files: {} };
 
@@ -140,6 +142,10 @@ for (const time of ['night', 'blue', 'dawn', 'morning']) {
   const g = street({ time, carKind: 'all' });
   prepare(g);
   out.files[`street_${time}.glb`] = await glb(g);
+}
+// ---------- 복도와 버스 (프롤로그) ----------
+for (const [name, make] of [['hall', hallway], ['bus', busScene]]) {
+  const g = make(); prepare(g); out.files[`${name}.glb`] = await glb(g);
 }
 // ---------- 서랍 ----------
 {

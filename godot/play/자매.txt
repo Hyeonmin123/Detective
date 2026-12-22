@@ -1,11 +1,69 @@
 # 새벽의 자매: 할 수 있는 것을 거의 다 하고 끝까지 가는 길
 shot 00_title
+tap 시작
 tap 기본 모드
 tap 이야기 모드
-tap 시작
+shot 00a_mode
+tap 시작하기
+# --- 프롤로그: 버스 ---
+black
+expect 둘러보기
+shot 00b_bus
+look -0.5
+look 0.6
+expect 노란
+spot 창밖
+expect 막내 어디쯤이야
+expect 휴대폰 들기
+shot 00c_bus_msg
+hud 초아 폰
+see 막내 도어락 번호 바꿨어
+expect 보낼 말 고르기
+shot 00d_sms
+tap 언니 나 버스 늦어서
+expect 막내 비번 알지
+expect 휴대폰 내리기
+shot 00e_sms
+back
+expect 새벽 12시 58분
+black
+# --- 프롤로그: 4층 복도 ---
+expect 걷기
+shot 00f_hall
+spot 401호
+spot 초인종
+expect 안 나오네
+spot 도어락
+expect 문자 보기
+type 1234
+expect 이 번호가 아니야
+hud 초아 폰
+see 0917
+tap 언니 나 문 앞이야
+expect 문 안쪽에서
+shot 00g_hall_sms
+back
+have view HL
+shot 00h_lock
+type 0917
+expect 나 왔어
+pass 0
+walk 2.35 7.9
+shot 00i_open
+walk 2.35 6.45
+expect 노란 '1'이 뜬 곳
+shot 00j_room
 # --- 방: 책상 ---
 spot 책상 위
 spot 언니 휴대폰
+expect 입력 중
+shot 00k_first
+expect 초아야 미안
+shot 00l_first
+expect 언니 폰은 여기 있는데
+black
+expect 잠금을 풀고
+shot 00m_goal
 have clue phone
 tap 눌러서 잠금 해제
 tap =1
@@ -483,9 +541,10 @@ until 06:53
 ending 새벽의 자매
 shot 36_stats
 tap 처음부터 다시
-await 이야기 모드
-see 이야기 모드
+await 끝내기
 shot 37_title
 tap 시작
+see 이야기 모드
+tap 프롤로그 건너뛰기
 hud 초아 폰
 see 말풍선

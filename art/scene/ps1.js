@@ -374,6 +374,11 @@ export const TEX = {
     g.fillStyle = 'rgba(230,236,255,0.9)'; g.fillRect(8, 12, 16, 5);
     g.fillStyle = '#50d060'; g.fillRect(12, h - 14, 8, 3); g.fillStyle = 'rgba(230,236,255,0.6)'; g.fillRect(11, h - 15, 10, 1);
   }, { h: 64, seed: 319 }),
+  // 도어락 번호판 (손을 대면 켜진다): 3×4 숫자가 푸르게 빛난다
+  lockKeys: () => canvasTex(48, (g, n, r, h) => {
+    g.fillStyle = '#000'; g.fillRect(0, 0, n, h); g.fillStyle = '#7ab0ff'; g.font = 'bold 15px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', '*', '0', '#'].forEach((k, i) => g.fillText(k, 8 + (i % 3) * 16, 12 + (i / 3 | 0) * 24));
+  }, { h: 96, seed: 323 }),
   // 투명도용: 둥근 그림자, 띠 그림자 (흰색 = 진함)
   blob: () => canvasTex(32, (g, n) => {
     const gr = g.createRadialGradient(n / 2, n / 2, 0, n / 2, n / 2, n / 2);

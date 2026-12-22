@@ -14,6 +14,9 @@
 #   until 05:30     T 키로 빨리 돌려 그 시각까지      pass 3  게임 시간 3분
 #   await 글자      글자가 보일 때까지 기다린다 (게임 시간 40분까지)
 #   ending          엔딩을 끝 쪽(처음부터 다시)까지 눌러 넘긴다
+#   look 1.2        고개를 돌린다 (라디안)     expect 글자  글자가 보일 때까지 기다린다 (현실 시간 60초까지)
+#   black           까만 화면의 글과 첫 메시지 장면을 끝까지 눌러 넘긴다
+#   walk 2.4 6.2    그 자리(x z)까지 걸어간다
 #   have clue|got|flag|noflag|view 이름    상태 확인
 #   shot 이름       화면을 찍는다
 extends Node
@@ -128,7 +131,7 @@ func find(s: String, exact := false) -> Array:
 # 글이 겹치거나 화면 밖으로 나가는지 살핀다
 func check_layout() -> void:
 	var u := ui()
-	if u.rise > 0.0 and u.rise < 1.0:
+	if (u.rise > 0.0 and u.rise < 1.0) or u.cards.size() or not u.cine.is_empty():
 		return
 	var ls := visible_labels()
 	for i in ls.size():
@@ -268,7 +271,7 @@ func spot(name: String) -> void:
 	if idx < 0:
 		await fail("'%s' 자리가 없다" % name)
 		return
-	var h: Array = m().hotspots[m().view][idx]
+	var h: Array = m().spots()[idx]
 	if m().view == "W":
 		if not await walk_to(h) or not await aim(h, idx):
 			return
@@ -287,7 +290,7 @@ func spot(name: String) -> void:
 	await _still()
 
 func _find_spot(name: String) -> int:
-	var hs: Array = m().hotspots.get(m().view, [])
+	var hs: Array = m().spots()
 	for i in hs.size():
 		if m()._hs_label(hs[i]) == name or hs[i][3] == name:
 			return i
@@ -313,26 +316,37 @@ func hold(code: Key, down: bool) -> void:
 # 바닥을 10cm 칸으로 나눠 길을 찾는다. 걷는 것 자체는 게임의 충돌을 그대로 거친다
 var _g: AStarGrid2D
 
+var _g_at := ""
+
 func _grid() -> AStarGrid2D:
-	if _g:
+	var now := "%s%s" % [m().place, m().door_a > 0.9]
+	if _g and _g_at == now:
 		return _g
+	_g_at = now
 	var g := AStarGrid2D.new()
 	_g = g
-	g.region = Rect2i(0, 0, 34, 71)
+	var gr := m().ground() as Rect2
+	if m().door_a > 0.9:
+		gr = gr.merge(Rect2(2.0, 6.3, 0.6, 1.0))
+	g.region = Rect2i((gr.position * 10.0).floor(), (gr.size * 10.0).ceil() + Vector2.ONE)
 	g.cell_size = Vector2(0.1, 0.1)
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
 	g.update()
-	for x in 34:
-		for y in 71:
+	for x in range(g.region.position.x, g.region.end.x):
+		for y in range(g.region.position.y, g.region.end.y):
 			var c := Vector2(x, y) * 0.1
 			g.set_point_solid(Vector2i(x, y), m().push_out(c).distance_to(c) > 0.012)
 	return g
 
 func walk_to(h: Array) -> bool:
+	if m().place == "bus":
+		return true
 	var goal: Vector3 = h[0]
 	var here := func() -> Vector2: return Vector2(m().pp.x, m().pp.z)
 	var ready := func(p: Vector2) -> bool:
-		var eye := Vector3(p.x, m().EYE, p.y)
+		if h[2] == "":
+			return p.distance_to(Vector2(goal.x, goal.z)) < 0.15   # walk: 그 자리까지
+		var eye := Vector3(p.x, m().EYE if m().place == "room" else m().pp.y, p.y)
 		return eye.distance_to(goal) < m().REACH - 0.35 and Vector2(goal.x, goal.z).distance_to(p) > 0.45 and m().clear_sight(eye, goal)
 	if ready.call(here.call()):
 		return true
@@ -344,8 +358,8 @@ func walk_to(h: Array) -> bool:
 				from += d
 				break
 	var cells: Array = []
-	for x in 34:
-		for y in 71:
+	for x in range(g.region.position.x, g.region.end.x):
+		for y in range(g.region.position.y, g.region.end.y):
 			var c := Vector2i(x, y)
 			if not g.is_point_solid(c) and ready.call(Vector2(c) * 0.1):
 				cells.append(c)
@@ -384,14 +398,14 @@ func aim(h: Array, idx: int) -> bool:
 	var lim := secs(4)
 	var on := 0
 	while Time.get_ticks_msec() < lim:
-		var d: Vector3 = h[0] - m().pp
+		var d: Vector3 = m()._hs_pos(h) - m().pp
 		turn_by(clampf(wrapf(atan2(-d.x, -d.z) - m().yaw, -PI, PI), -0.5, 0.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()) - m().pitch, -0.5, 0.5))
 		await frames(1)
 		on = on + 1 if m().hover == idx and m().label.visible else 0
 		if on > 4:
 			return true
 	var o: int = m().hover
-	await fail("'%s'를 바라봐도 집히지 않는다 (대신 '%s', 자리 %.2f, %.2f)" % [h[3], m().hotspots["W"][o][3] if o >= 0 else "없음", m().pp.x, m().pp.z])
+	await fail("'%s'를 바라봐도 집히지 않는다 (대신 '%s', 자리 %.2f, %.2f)" % [h[3], m().spots()[o][3] if o >= 0 else "없음", m().pp.x, m().pp.z])
 	return false
 
 func _still() -> void:
@@ -467,6 +481,8 @@ func step(c: String, a: String) -> void:
 			while Time.get_ticks_msec() < lim and (m().moving or ui().rise > 0.0):
 				await frames(1)
 			var items := ["언니 폰", "초아 폰", "수첩"] if ui().have_unni else ["초아 폰", "수첩"]
+			if S().pro != "":
+				items = ["초아 폰"]
 			if ui().blocking() or not a in items:
 				await fail("'%s' 그림이 없다" % a)
 				return
@@ -517,6 +533,27 @@ func step(c: String, a: String) -> void:
 			await speed(6.0)
 			if find(a).is_empty():
 				await fail("기다려도 '%s'가 나오지 않는다" % a)
+		"look":
+			for i in 10:
+				turn_by(float(a) / 10.0, 0.0)
+				await frames(1)
+		"walk":
+			var q := a.split(" ")
+			await walk_to([Vector3(float(q[0]), 0, float(q[1])), 0.1, "", a])
+		"expect":
+			var lim3 := secs(60)
+			Engine.time_scale = 3.0
+			while Time.get_ticks_msec() < lim3 and find(a).is_empty():
+				await RenderingServer.frame_post_draw
+			Engine.time_scale = 1.0
+			if find(a).is_empty():
+				await fail("기다려도 '%s'가 나오지 않는다" % a)
+			check_layout()
+		"black":
+			var lim4 := secs(60)
+			while Time.get_ticks_msec() < lim4 and (ui().cards.size() or not ui().cine.is_empty()):
+				await click(Vector2(160, 120))
+				await get_tree().create_timer(0.15).timeout
 		"ending":
 			if S().ending.is_empty():
 				await fail("엔딩이 아니다")

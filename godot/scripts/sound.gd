@@ -16,6 +16,10 @@ var rng := RandomNumberGenerator.new()
 # main.gd가 매 프레임 알려 준다
 var car_idle := false                # 창밖에 시동 걸린 차
 var sky := 0.0                       # 0 밤 ~ 3 아침
+var place := "room"                  # title | bus | hall | room
+var hush := false                    # 까만 화면: 깔리는 소리를 낮춘다
+var road: AudioStreamPlayer
+var still: AudioStreamPlayer
 
 var _clock := 0.0
 var _buzz_at := -10.0
@@ -31,6 +35,8 @@ func _ready() -> void:
 	hum = _loop("hum", -21.0)
 	engine = _loop("engine", -80.0)
 	traffic = _loop("traffic", -80.0)
+	road = _loop("road", -80.0)
+	still = _loop("still", -80.0)
 
 func _loop(n: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
@@ -42,6 +48,11 @@ func _loop(n: String, db: float) -> AudioStreamPlayer:
 
 func _process(delta: float) -> void:
 	_clock += delta
+	# 장소마다 깔리는 소리: 방은 냉장고, 버스는 엔진과 바퀴, 복도는 형광등과 바람
+	var low := 14.0 if hush else 0.0
+	hum.volume_db = move_toward(hum.volume_db, (-21.0 if place == "room" else (-27.0 if place == "title" else -60.0)) - low, delta * 30.0)
+	road.volume_db = move_toward(road.volume_db, (-14.0 if place == "bus" else -70.0) - low, delta * 30.0)
+	still.volume_db = move_toward(still.volume_db, {"hall": -19.0, "title": -23.0}.get(place, -70.0) - low, delta * 25.0)
 	# 공회전: 차가 있으면 천천히 커지고, 떠나면 잦아든다
 	var eg := -25.0 if car_idle else -80.0
 	engine.volume_db = move_toward(engine.volume_db, eg, delta * (12.0 if car_idle else 30.0))
@@ -240,6 +251,68 @@ func _build() -> void:
 		b[i] *= 0.6 + 0.4 * sin(TAU * i / n)
 	_seam(b)
 	bank["traffic"] = _wav(b, true)
+
+	# 버스 안: 낮은 엔진과 바퀴 구르는 소리
+	b = _buf(5.3)
+	n = b.size()
+	_noise(b, 0, 5.3, 0.4, 0.0, 160.0)
+	_noise(b, 0, 5.3, 0.06, 0.0, 900.0)
+	_tone(b, 0, 5.3, 41.0, 0.16, 0.0, [1.0, 0.7, 0.35, 0.2])
+	for i in n:
+		b[i] *= 0.82 + 0.18 * sin(TAU * 2.0 * i / n)
+	_seam(b)
+	bank["road"] = _wav(b, true)
+
+	# 빈 복도: 멀리서 웅 하는 바람과 아주 낮은 울림
+	b = _buf(7.3)
+	n = b.size()
+	_noise(b, 0, 7.3, 0.35, 0.0, 95.0)
+	_tone(b, 0, 7.3, 36.7, 0.14, 0.0, [1.0, 0.5])
+	_tone(b, 0, 7.3, 38.9, 0.1, 0.0)
+	for i in n:
+		b[i] *= 0.65 + 0.35 * sin(TAU * i / n - 1.2)
+	_seam(b)
+	bank["still"] = _wav(b, true)
+
+	# 도어락: 숫자 하나, 틀림, 열림, 저절로 잠김
+	b = _buf(0.12)
+	_tone(b, 0.0, 0.09, 1320.0, 0.2, 0.0, [1.0, 0.0, 0.2])
+	bank["beep"] = _wav(b)
+	b = _buf(0.8)
+	for i in 3:
+		_tone(b, i * 0.2, 0.12, 620.0, 0.22, 0.0, [1.0, 0.4, 0.3])
+	bank["lockno"] = _wav(b)
+	b = _buf(1.4)
+	for i in 4:
+		_tone(b, i * 0.13, 0.12, [1047.0, 1319.0, 1568.0, 2093.0][i], 0.17, 0.0, [1.0, 0.0, 0.15])
+	_noise(b, 0.62, 0.4, 0.1, 0.0, 2400.0)
+	_tone(b, 0.62, 0.4, 190.0, 0.12, 0.0, [1.0, 0.6, 0.4])
+	_click(b, 1.04)
+	_tone(b, 1.04, 0.2, 130.0, 0.35, 0.04)
+	bank["unlock"] = _wav(b)
+	b = _buf(1.2)
+	_noise(b, 0.0, 0.35, 0.1, 0.0, 2400.0)
+	_tone(b, 0.0, 0.35, 170.0, 0.12, 0.0, [1.0, 0.6, 0.4])
+	_click(b, 0.36)
+	for i in 3:
+		_tone(b, 0.5 + i * 0.13, 0.12, [1568.0, 1319.0, 1047.0][i], 0.15, 0.0, [1.0, 0.0, 0.15])
+	bank["relock"] = _wav(b)
+
+	# 철문 경첩: 길게 끄는 소리
+	b = _buf(1.6)
+	for i in 5:
+		_sweep(b, i * 0.27, 0.34, 330.0 + i * 38.0, 390.0 + i * 52.0, 0.07)
+		_sweep(b, i * 0.27 + 0.05, 0.3, 700.0 + i * 60.0, 640.0 + i * 80.0, 0.035)
+	_noise(b, 0.0, 1.5, 0.05, 0.0, 700.0)
+	bank["creak"] = _wav(b)
+
+	# 제목: 낮게 떨어지는 울림
+	b = _buf(4.5)
+	_tone(b, 0.0, 4.4, 41.2, 0.55, 1.5, [1.0, 0.5, 0.2])
+	_tone(b, 0.0, 4.4, 43.6, 0.3, 1.7, [1.0, 0.4])
+	_noise(b, 0.0, 3.0, 0.4, 0.5, 120.0)
+	_tone(b, 0.02, 4.0, 311.0, 0.035, 1.4, [1.0, 0.0, 0.5])
+	bank["boom"] = _wav(b)
 
 	# 시동
 	b = _buf(1.8)

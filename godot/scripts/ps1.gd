@@ -19,6 +19,7 @@ uniform vec3 emission_color : source_color = vec3(0.0);
 uniform float emission_energy = 1.0;
 uniform sampler2D emission_tex : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
 uniform float roughness = 1.0;
+uniform float hemi_k = 1.0;   // 반구광을 받는 정도 (복도는 방의 빛을 거의 받지 않는다)
 
 void fragment() {
 	vec4 a = albedo_color * texture(albedo_tex, UV);
@@ -70,7 +71,7 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool) -> Shader:
 		code = code.replace("{HEMI}", "e += a.rgb;")
 	else:
 		# 반구광: 하늘색과 땅색을 법선의 위아래로 섞는다. three.js처럼 1/π
-		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) / 3.14159265;")
+		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k / 3.14159265;")
 	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
 	var s := Shader.new()
 	s.code = code

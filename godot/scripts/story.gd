@@ -10,6 +10,8 @@ signal flashed(text: String)
 signal notified(phone: String, chat: String, who: String, text: String)
 signal heard(text: String)                 # [소리] 자막
 signal sfx(text: String)                   # 소리만 (문 앞 대화의 '소리' 줄도)
+signal cine(id: String)                    # 이야기를 멈추고 보여 줄 장면 (phone_ui.gd의 cine)
+signal csms_sent(text: String)             # 초아가 자기 폰으로 언니에게 문자를 보냈다 (프롤로그)
 signal world_changed(changes: Dictionary)  # 방을 바꾼다 (main.gd가 받는다)
 
 const SLOTS := ["대답", "호칭", "말끝", "웃음", "하트", "맞춤법", "마침표"]
@@ -45,9 +47,12 @@ var sconv := {}              # 문자로 나누는 대화 (3막): 상대 → {q,
 var lap := {"tries": 0, "lock": 0.0, "open": false, "msg": "", "seen": {}}   # 언니 노트북
 var det_q: Array = []        # 형사가 아직 연락이 닿지 않아 미뤄 둔 문자
 var ca_next := 0.0           # 범인의 반격: 다음 반격이 올 수 있는 시각
+var pro := ""                # 프롤로그: "" | bus | hall (이 동안 시간은 흐르지 않는다)
+var csms_opts: Array = []    # 초아 폰: 언니에게 보낼 수 있는 문자
+var csms_new := 0            # 초아 폰: 언니에게서 온 안 읽은 문자
 var ending := {}             # 엔딩: {id, title, steps, i, epi, hint, page}
 
-func _init(paths := ["res://data/act1.json", "res://data/act2.json", "res://data/act3.json", "res://data/act4.json"]) -> void:
+func _init(paths := ["res://data/act0.json", "res://data/act1.json", "res://data/act2.json", "res://data/act3.json", "res://data/act4.json"]) -> void:
 	D = {}
 	for path in paths:
 		if FileAccess.file_exists(path):
@@ -67,7 +72,8 @@ func _init(paths := ["res://data/act1.json", "res://data/act2.json", "res://data
 					today = m["t"] == "오늘"
 				elif today and m.has("w"):
 					last = _stamp(m["w"])
-			chats[ph][id] = {"msgs": ms, "last": last}
+			# old: 오늘 나눈 말이 없는 방의 옛 대화 길이. 새 말이 오면 그 앞에 '오늘' 줄을 넣는다
+			chats[ph][id] = {"msgs": ms, "last": last, "old": -1 if today or ms.is_empty() else ms.size()}
 	for p in D["profiles"]:
 		sus[p] = 0
 	sus["mj"] = 20   # 이별 통보 뒤라 이미 불안하다
@@ -101,6 +107,9 @@ func cond(c) -> bool:
 		return false
 	if c.has("noflag") and flags.has(c["noflag"]):
 		return false
+	for f in c.get("noflags", []):
+		if flags.has(f):
+			return false
 	if c.has("clue") and not clues.has(c["clue"]):
 		return false
 	if c.has("noclue") and clues.has(c["noclue"]):
@@ -148,6 +157,8 @@ func minute() -> int:
 func tick(dt: float) -> void:
 	if not talk.is_empty():
 		return   # 문 앞에서 이야기하는 동안은 시간이 멈춘다 (끝나면 정해진 만큼 건너뛴다)
+	if not flags.has("go_first"):
+		dt = clampf(sec("01:04:50") - t, 0.0, dt)   # 첫 메시지는 언니 휴대폰을 집을 때까지 기다린다
 	t += dt
 	if flags.has("end"):
 		return
@@ -253,6 +264,8 @@ func _fire(ev: Dictionary) -> void:
 			if judge_ending() == "sisters":
 				flags["end"] = true
 				start_ending("sisters")
+	if ev.has("cine"):
+		cine.emit(ev["cine"])
 	if ev.has("offer"):
 		open_choice[ev["offer"]["key"]] = ev["offer"]["id"]
 	if ev.has("world"):
@@ -431,6 +444,68 @@ func missed_total() -> int:
 	for c in calls:
 		n += int(c[2])
 	return n
+
+# 대화방의 말들 (옛 대화 뒤에 오늘 온 말이 있으면 사이에 '오늘' 줄)
+func msgs(ph: String, id: String) -> Array:
+	var c: Dictionary = chats[ph][id]
+	var k := int(c["old"])
+	if k > 0 and c["msgs"].size() > k:
+		c["msgs"].insert(k, {"f": "day", "t": "오늘", "read": true})
+		c["old"] = -1
+	return c["msgs"]
+
+# 목록에 적는 때: 오늘 것이면 시각, 아니면 날짜
+func last_when(ph: String, id: String, w: String) -> String:
+	var ms := msgs(ph, id)
+	if int(chats[ph][id]["old"]) > 0:
+		for i in range(ms.size() - 1, -1, -1):
+			if ms[i]["f"] == "day":
+				return ms[i]["t"]
+	return w
+
+# ---------- 초아 폰의 문자 (언니와) ----------
+# 언니 폰의 '막내' 문자를 맞은편에서 본 것. 기록은 하나뿐이다
+func csms() -> Array:
+	var out: Array = []
+	for m in sms["cho"]["msgs"]:
+		var x: Dictionary = m.duplicate()
+		x["f"] = {"me": "them", "them": "me"}.get(m["f"], m["f"])
+		x["read"] = true
+		var s := ""
+		for r in PhoneUI.runs_of(String(m["t"])):
+			s += r[0]
+		x["t"] = s.replace("초아가 전화를", "내가 전화를")
+		out.append(x)
+	return out
+
+func csms_in(text: String) -> void:
+	sms["cho"]["msgs"].append({"f": "me", "t": text, "w": now(), "read": true})
+	csms_new += 1
+	notified.emit("choa", "csms", "언니 · 문자", text)
+
+func csms_pick(i: int) -> void:
+	var text: String = csms_opts[i]
+	csms_opts = []
+	sms["cho"]["msgs"].append({"f": "them", "t": text, "w": now(), "read": pro != "hall"})
+	csms_sent.emit(text)
+	changed.emit()
+
+# ---------- 할 일 ----------
+var task_force := {}         # 프롤로그가 정하는 할 일
+
+func task() -> Dictionary:
+	if not task_force.is_empty():
+		return task_force
+	for k in D["tasks"]:
+		if not cond(k.get("cond")) or (k.has("until") and t >= sec(k["until"])):
+			continue
+		if k.get("ded", false):
+			for d in deductions():
+				if not solved(d) and not ded.get(d, {}).get("locked", false):
+					return {"t": k["t"], "sub": "물음: " + String(D["deduce"][d]["q"])}
+			continue
+		return k
+	return {}
 
 # ---------- 플레이어가 하는 일 ----------
 # 대화방을 연다: 안 읽은 말이 읽음이 된다. 언니 휴대폰이면 범인도 그걸 본다.

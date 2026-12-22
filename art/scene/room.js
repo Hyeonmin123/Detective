@@ -13,6 +13,7 @@ import {
 } from './props_room.js';
 import { street, GY } from './outside.js';
 import { bathroom, BY } from './bath.js';
+import { hallway } from './hall.js';
 
 const W = 3.3, D = 7.0, H = 2.3, T = 0.1;   // 폭, 깊이, 천장 높이, 벽 두께
 const STEP = -0.12;                         // 현관 타일 높이
@@ -132,7 +133,7 @@ export function build(state) {
   // ---------- 현관 ----------
   const doorOpen = !exp && state.door === 'crack' ? 0.12 : 0;
   place(s, frontDoor({ latch: state.latch, lit, y0: STEP, open: doorOpen }), [2.35, 0, D], 'z-');
-  if (doorOpen > 0 || exp || state.allLights) s.add(hallway());
+  if (doorOpen > 0) s.add(hallway());   // Godot에는 hall.glb로 따로 넘긴다
   const icKind = exp ? 'empty' : !state.intercom || state.intercom === '0' ? null : state.intercom === '1' ? 'empty' : state.intercom;
   place(s, intercom({ on: !!icKind, lit, screen: icKind ? TEX.intercom(icKind) : null }), [1.4, 1.46, 6.45], 'x+');
   place(s, breakerBox(), [1.4, 1.95, 6.5], 'x+');
@@ -309,23 +310,6 @@ export function build(state) {
     s.add(hs, hs.target);
   }
   return s;
-}
-
-// 현관문 밖 공용 복도 (문틈으로만 보인다)
-function hallway() {
-  const g = new THREE.Group();
-  const paint = M({ map: TEX.steel([3, 2], [176, 178, 170]) });
-  const z0 = D + T, z1 = D + 1.8;
-  add(g, new THREE.PlaneGeometry(6, z1 - z0), M({ map: TEX.marble([6, 2]) }), [2.3, STEP, (z0 + z1) / 2], [-Math.PI / 2, 0, 0], { cast: false });
-  add(g, new THREE.PlaneGeometry(6, z1 - z0), M({ color: 0xd8d8d2 }), [2.3, H + 0.1, (z0 + z1) / 2], [Math.PI / 2, 0, 0], { cast: false });
-  bx(g, [-0.7, STEP, z1], [5.3, H + 0.1, z1 + 0.1], paint);
-  bx(g, [-0.8, STEP, z0], [-0.7, H + 0.1, z1], paint);
-  bx(g, [5.3, STEP, z0], [5.4, H + 0.1, z1], paint);
-  // 맞은편 집 현관문
-  rb(g, [3.3, STEP, z1 - 0.04], [4.25, 1.98, z1], MP({ map: TEX.steel([2, 2], [96, 90, 84]) }), 0.006);
-  rb(g, [3.38, 0.9, z1 - 0.08], [3.46, 1.3, z1 - 0.04], MP({ color: 0x202024 }), 0.01);
-  place(g, sensorLight(), [2.3, H + 0.1, 8.0], 'z+');
-  return g;
 }
 
 // 서랍 속 사진 클로즈업: 따로 지은 작은 장면 (위에서 내려다본다)
