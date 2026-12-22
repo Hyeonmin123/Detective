@@ -655,6 +655,8 @@ func _update_hover(m: Vector2) -> void:
 	if hover >= 0 or hn != "":
 		label.text = hn if hn != "" else _hs_label(hs[hover])
 		label.position = (m + Vector2(6, -14)).floor().clamp(Vector2.ZERO, Vector2(316 - label.get_minimum_size().x, 222))
+		if view == "C6" and hn == "":
+			label.position = Vector2(132, 171)   # 사진 뒷면의 글씨를 가리지 않게 사진 아래에
 		label.visible = true
 	else:
 		label.visible = false
@@ -730,6 +732,7 @@ func _on_world(_w: Dictionary) -> void:
 func _hs_label(h: Array) -> String:
 	match h[2]:
 		"!latch": return "걸쇠 풀기" if state["latch"] == "on" else "걸쇠 걸기"
+		"!flip": return "뒤집기" if state["drawer_side"] == "front" else "다시 뒤집기"
 		"!light": return "불 켜기" if state["light"] == "off" else "불 끄기"
 	return h[3]
 

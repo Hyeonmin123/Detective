@@ -341,7 +341,7 @@ export const TEX = {
       g.fillStyle = 'rgba(200,190,170,0.35)'; g.fillRect(0, 0, n, h);
       g.fillStyle = '#2a2a5a';
       g.save(); g.translate(26, 72); g.rotate(-0.03);
-      g.font = '28px "WenQuanYi Zen Hei"'; g.fillText('순돌이 우리 집 온 날', 0, 0);
+      g.font = '23px "WenQuanYi Zen Hei"'; g.fillText('순돌이 우리 집 온 날', 0, 0);
       g.font = '30px "WenQuanYi Zen Hei"'; g.fillText('2009.4.17', 40, 48);
       g.restore();
       return;
