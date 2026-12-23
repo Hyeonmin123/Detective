@@ -5,6 +5,7 @@
 #   딴짓      할 일을 바로 하지 않고 다른 물건을 누르고, 멈췄다가, 폰을 뒤지면서 간다
 #   이어하기  장면이 바뀔 때마다 처음 화면으로 나갔다가 이어 한다
 #   누움      침대에 누워 숨은 결말까지 간다
+#   메뉴      처음 화면, 장 고르기, 멈춤 화면을 눌러 보고 찍는다 (--savedir에 저장이 있어야 장 고르기가 나온다)
 # --fast=6   게임의 시간을 6배로 (기본). 찍을 때는 1
 # --show=1   영상으로 뽑을 때. 사람처럼 천천히 둘러보고, 말을 다 읽고 움직인다 (play/film.sh)
 # --upto=door  그 장면이 시작되면 끝낸다
@@ -457,8 +458,39 @@ func aim(h: Array, idx: int) -> bool:
 	return false
 
 # ---------- 놀기 ----------
+func _menus() -> void:
+	await pause(1.0)
+	await shot("title")
+	if Save.list().size() > 0:
+		if not await tap("장 고르기"):
+			await fail("장 고르기가 없다")
+		await pause(0.5)
+		check_layout()
+		await shot("chapters")
+		await tap("뒤로")
+		await pause(0.5)
+	await tap("처음부터" if Save.list().has("auto") else "시작")
+	await pause(0.5)
+	check_layout()
+	await shot("before")
+	await tap("시작하기")
+	await pause(9.0)
+	await key(KEY_ESCAPE)
+	await pause(0.8)
+	check_layout()
+	await shot("pause")
+	if not await tap("계속하기"):
+		await fail("멈춤 화면이 안 뜬다")
+	await pause(0.5)
+	if ui().pause:
+		await fail("계속하기가 안 된다")
+	_finish()
+
 func _run() -> void:
 	await frames(6)
+	if path == "메뉴":
+		await _menus()
+		return
 	if ui().title:
 		await tap("시작")
 		await frames(3)

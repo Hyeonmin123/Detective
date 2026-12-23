@@ -8,6 +8,7 @@ const LOOK := {
 	"HST": "엘리베이터 없는 집은 4층이 한계야.",
 	"HW": "유리가 뿌예서 편의점 간판밖에 안 보인다.",
 }
+const FRONT := {"doze": "아직 한참 남았네.", "one": "기사님이랑 나랑 둘뿐이네."}      # 버스 앞쪽을 볼 때
 const OUT := [[0, 1], [2, 3], [4, 5]]                   # 정류장마다 내리는 승객
 const CLOCK := ["2302", "2317", "2329"]
 
@@ -36,7 +37,7 @@ func act(k: String) -> void:
 		sfx.play("doorbell", -9.0, 1.0, Vector3(2.0, 1.6, 6.6), "Out")
 		hear("초인종 소리")
 	elif LOOK.has(k):
-		say(LOOK[k])
+		say(FRONT[tale.beat] if k == "B1" and FRONT.has(tale.beat) else LOOK[k])
 		m.glance((m._hs_pos(m.spots().filter(func(h): return h[2] == "!" + k)[0])))
 
 func refused(_ph: String) -> void:
