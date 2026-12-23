@@ -71,17 +71,20 @@ func bus(_first: bool) -> void:
 	g.unspot("bell")
 	done()
 	sfx.play("bus_bell", -2.0, BELL)
-	await wait(0.9)
-	sfx.bed({"bus_run": -9.0}, 4.0)
+	await wait(0.18)
+	sfx.play("bus_bell", -2.0, BELL)
+	await wait(0.8)
+	sfx.bed({"bus_run": -9.0}, 3.0)
 	sfx.play("bus_halt", -4.0)
-	await slide(1.0, 0.0, 6.0, func(k): g.bus.run = k)
-	sfx.bed({"bus_run": -14.0}, 1.0)
-	await wait(0.6)
-	sfx.play("bus_door", -3.0, Vector3(1.0, 0.8, -4.5))
-	await wait(0.5)
+	slide(1.0, 0.0, 5.0, func(k): g.bus.run = k)
+	await wait(2.4)
+	# 멈추기 전에 화면이 먼저 어두워지고, 문 열리는 소리는 까만 화면에서 들린다
 	g.still = false
-	await fade(1.0, 1.2)
-	await wait(0.5)
+	await fade(1.0, 1.5)
+	await wait(1.3)
+	sfx.bed({"bus_run": -14.0}, 0.6)
+	sfx.play("bus_door", -3.0, Vector3(1.0, 0.8, -4.5))
+	await wait(1.3)
 
 const BELL := Vector3(1.178, 1.27, -0.20)     # 창틀 기둥
 
