@@ -732,11 +732,25 @@ func take(n: Node3D, xf: Transform3D) -> void:
 	carry = n
 	carry_xf = xf
 	carry_k = 0.0
+	_cast(n, false)
 
 func drop() -> Node3D:
 	var n := carry
 	carry = null
+	if n:
+		_cast(n, true)
 	return n
+
+# 손에 든 것은 그림자를 드리우지 않는다 (몸이 없어서 물건의 그림자만 바닥에 뜬다)
+func _cast(n: Node3D, on: bool) -> void:
+	for o in ([n] as Array) + n.find_children("*", "GeometryInstance3D", true, false):
+		if o is GeometryInstance3D:
+			if not on:
+				if not o.has_meta("cast"):
+					o.set_meta("cast", o.cast_shadow)
+				o.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			elif o.has_meta("cast"):
+				o.cast_shadow = o.get_meta("cast")
 
 # ---------- 입력 ----------
 func _mouse() -> void:

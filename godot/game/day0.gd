@@ -227,7 +227,7 @@ func office(_first: bool) -> void:
 	bae.eyes_on = me
 	bae.feel({"smile": 0.35})
 	await wait(0.3)
-	sfx.play("glass_shut", -6.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	sfx.play("glass_shut", -13.0, Vector3(10.3, 1.1, 3.3), "Hall")
 	g.lead(func(): return bae.eye_pos(), 0.5)
 	g.lit(bae, 0.22)
 	await fade(0.0, 1.2)
@@ -762,7 +762,7 @@ func water(first: bool) -> void:
 		g.eye_y = g.feet.y
 		g.crouch = 0.62 * k)
 	await wait(0.45)
-	sfx.play("fridge_open", -4.0, Vector3(6.2, 8.8, -1.3))
+	sfx.play("fridge_open", -8.0, Vector3(6.2, 8.8, -1.3))
 	fridge_glow(true)
 	await slide(0.0, 1.0, 0.75, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
 	taeo = await g.bring("taeo", Vector3(5.62, 8.10, -0.42), 0.35)
