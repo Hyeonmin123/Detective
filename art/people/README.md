@@ -23,6 +23,27 @@
 - 바꾼 것: 짙은 밤색 머리, 고르게 다듬은 살빛, 바랜 우윳빛 카디건(끈과 매듭을 지움), 둥근 목의 짙은 티셔츠, 짙은 스타킹, 갈색 눈. 신발은 벗었다.
 - 다시 만들기: `python3 ch_paint.py 견본.vrm 작업폴더` 다음에 `BPY_DIR=… RB_DIR=… python3 ch_make.py 견본.vrm 작업폴더` → `작업폴더/choa.glb`. 그림은 `ch_view.py`, 게임 안의 모습은 `godot --path godot -- --proto=look --cam=0.6,1.42,0 --out=그림.png`.
 
+## 「세」에 나오는 사람 [제안]
+
+초아와 같은 그림체로 만들었다. 사용자가 보고 좋다고 하기 전에는 게임에 넣지 않는다. 파일은 `godot/se/people/`에 있고, 이 폴더는 `.gdignore`가 있어서 게임과 실행 파일에 들어가지 않는다.
+
+| 사람 | 파일 | 바탕으로 쓴 견본 |
+|---|---|---|
+| 이설 | `isul` | 확정한 초아 모델(AvatarSample_A). 슬리퍼와 앉는 동작을 더했다 |
+| 강태오 | `taeo` | HairSample_Male |
+| 문 씨 (문정훈) | `moon` | Sakurada_Fumiriya, 머리는 Vita |
+| 배상호 | `bae` | HairSample_Male, Sakurada_Fumiriya |
+| 엄마 | `mom` | HairSample_Female |
+| 편의점 점원 | `clerk` | Sendagaya_Shibu, 머리는 Sendagaya_Shino |
+| 이한 | `han` | Sakurada_Fumiriya |
+| 집주인 | `lord` | 위 사람들의 옷과 사진 |
+
+- 초아를 뺀 견본은 pixiv가 VRoid Studio와 함께 내놓은 것이고 모두 **CC0**다. 밝힐 의무는 없지만 만든이 이름은 게임의 '도움 준 것들'에 적는다.
+- 동작(걷기, 서 있기, 앉기)은 Rocketbox(MIT)에서 옮겼다.
+- 아빠와 어린 나는 사진에만 나온다. 사진은 `se_photo.py`와 `se_album.py`로 만든다.
+- 만드는 차례: `se_paint.py`(무늬) → `se_make.py`(조립) → `se_photo.py`, `se_album.py`(사진) → `se_lord.py`(집주인), `se_isul.py`(이설) → `se_soft.py`(얼굴 음영). 생김새와 옷은 모두 `se_cast.py`에 적는다. 쓰는 법은 파일마다 첫 줄에 있다.
+- `se_soft.py`를 빠뜨리면 천장 불빛 아래에서 코 밑에 검은 줄이 생긴다.
+
 ## 정한 것
 
 - 표정 [확정]: 도겸은 늘 무표정이다. 웃는 얼굴은 "웃으니까 더 별로"여서 쓰지 않는다. 처음부터 범인처럼 보이지 않아야 한다.

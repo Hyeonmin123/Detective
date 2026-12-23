@@ -98,6 +98,27 @@ def join(objs,name):
     bpy.ops.object.select_all(action='DESELECT')
     for o in objs: o.select_set(True)
     bpy.context.view_layer.objects.active=objs[0]; bpy.ops.object.join(); o=bpy.context.view_layer.objects.active; o.name=name; o.data.name=name; return o
+# ---------- 발에 맞춘 슬리퍼 ----------
+def slippers(col,body,b0):
+    out=[]
+    for sx,S_ in ((1,'L'),(-1,'R')):
+        Q=[v.co for v in body.data.vertices if v.co.z<b0[B+S_+'_Foot'].z+.02 and abs(v.co.x-b0[B+S_+'_Foot'].x)<.065 and abs(v.co.y-b0[B+S_+'_Foot'].y)<.2]; zm=min(p.z for p in Q); P=[p for p in Q if p.z<zm+.060]; x0=min(p.x for p in P); x1=max(p.x for p in P); y0=min(p.y for p in P); y1=max(p.y for p in P); zb=min(p.z for p in P); cx=(x0+x1)/2; hwid=(x1-x0)/2+.006; V=[];Fc=[]; n=24
+        def out_(t,grow=1): 
+            a=2*math.pi*t; y=(y0+y1)/2+((y1-y0)/2+.010)*math.cos(a)*1.0; w=hwid*(1-.16*smooth(0,1,math.cos(a)))*abs(math.sin(a))**.62*(1 if math.sin(a)>0 else -1); return cx+w*grow,y
+        for z in (zb-.020,zb-.003):
+            for i in range(n): x,y=out_(i/n); V.append((x,y,z))
+        for i in range(n): Fc.append((i,(i+1)%n,n+(i+1)%n,n+i))
+        Fc+=[tuple(range(n-1,-1,-1)),tuple(range(n,2*n))]; out.append((geo('sole',V,Fc,flat('SOLE',tuple(q*.55 for q in col),.8),smooth_=False),S_))
+        V=[];Fc=[]; nu,nv=13,9
+        for iv in range(nv):
+            f=iv/(nv-1); y=y0-.010+f*((y1-y0)*.50+.010)
+            hh=[p.z for p in P if abs(p.y-max(y,y0+.010))<.016] or [zb+.03]; cl=math.sin(min(1,f/.30)*math.pi/2); top=zb+(max(hh)+.012-zb)*(.10+.90*cl); ww=hwid*(.62+.38*cl)+.002
+            for iu in range(nu): a=math.pi*iu/(nu-1); V.append((cx-math.cos(a)*ww,y,zb-.004+(top-zb+.004)*math.sin(a)**.75))
+        for iv in range(nv-1):
+            for iu in range(nu-1): a=iv*nu+iu; Fc.append((a,a+1,a+nu+1,a+nu))
+        out.append((geo('strap',V,Fc,flat('SLIP',col,.9)),S_))
+    for o,S_ in out: rigid(o,lambda p,s=S_:((s+'_Foot',1),))
+    return [o for o,_ in out]
 # ---------- 동작 옮기기 (ch_make.py와 같은 방법) ----------
 def mover(arm):
     MAP=[('C_Hips','Pelvis',0),('C_Spine','Spine',0),('C_Chest','Spine1',0),('C_UpperChest','Spine2',0),('C_Neck','Neck',0),('C_Head','Head',0)]

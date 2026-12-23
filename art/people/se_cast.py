@@ -24,6 +24,8 @@ CAST={
  'kid':dict(ko='어린 나',tall=1.12,headk=1.42,face='SB',body='HM',wig='VV',nobun=1,skin=(.915,.785,.725),hair=(.150,.105,.085),iris=(.48,.32,.22),
     eye=(1.06,1.06),jaw=1.05,long=.96,blush=.30,mood=dict(smile=1.1,eye_joy=.22),top=dict(kind='hood',col=(.72,.27,.22),print=(.90,.84,.70)),bottom=(.25,.33,.45),jean=1,
     shoe=dict(col=(.90,.86,.55),sole=(.86,.86,.84),stripe=(.25,.4,.65)),anim=('m_walk_slow_01','m_idle_neutral_01','m_sit_chair_idle_neutral_01')),
+ # 이설: 확정한 초아 모델에 슬리퍼만 신긴다. se_isul.py가 따로 만든다
+ 'isul':dict(ko='이설',slipper=(.60,.41,.45),anim=('f_walk_slow_01','f_idle_neutral_01','f_sit_chair_idle_neutral_01')),
  # 집주인: 옷과 얼굴을 모두 남에게서 가져왔다. se_lord.py가 따로 만든다
  'lord':dict(ko='집주인',tall=2.30,man=1,skin=(.60,.575,.545),arms=6,lean=dict(C_Spine=9,C_Chest=17,C_UpperChest=26,C_Neck=34,C_Head=16,L_Shoulder=18,R_Shoulder=18,L_LowerArm=6,R_LowerArm=6),anim=('m_walk_slow_01','m_idle_neutral_01','m_sit_chair_idle_neutral_01')),
 }

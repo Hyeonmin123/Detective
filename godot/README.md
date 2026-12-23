@@ -12,6 +12,20 @@ cd art && node export.mjs
 
 `godot/assets/`에 `room.glb`, `hall.glb`, `bus.glb`, `street_{night,blue,dawn,morning}.glb`, `drawer.glb`, `lights.json`, `tex/*.png`가 새로 생긴다. 다시 내보낼 때마다 파일이 조금씩 달라지므로 고치지 않은 것은 `git checkout`으로 되돌린다. Godot 편집기를 열면 다시 불러온다.
 
+## 「세」의 장소와 사람 보기
+
+아직 게임에 넣지 않은 모델이다. `godot/se/`에는 `.gdignore`가 있어서 편집기와 실행 파일에 들어가지 않는다.
+
+```
+cd art && npm install && node export_se.mjs
+```
+
+`art/scene/se/`의 코드가 `godot/se/place/`에 `장소.glb`와 `장소.json`(빛)으로 나온다. 1분이 안 걸리므로 커밋하지 않는다. 장소 이름을 주면 그것만 내보낸다. 사람은 `godot/se/people/`에 있다.
+
+게임 화면 그대로 찍어 보려면 `godot --path godot -- --proto=se_look --jobs=일감.json`을 쓴다. 일감을 적는 법은 `proto/se_look.gd` 첫머리에 있다.
+
+간판과 쪽지의 글씨는 Nanum Pen Script, Gaegu, Do Hyeon, Black Han Sans로 그린 그림이다. 모두 SIL OFL 1.1이고 조건은 `art/scene/se/fonts/`에 있다.
+
 ## 실행 파일 만들기
 
 ```

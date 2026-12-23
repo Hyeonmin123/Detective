@@ -225,32 +225,12 @@ if 'keys' in c:                # 허리에 찬 열쇠 꾸러미
     L.append(pipe('kloop',[C+Vector((.006,0,.026)),C+Vector((.004,.0,.065)),C+Vector((.022,.02,.105))],.004,flat('KEYLOOP',(.12,.12,.12))))
     for o in L: rigid(o,lambda p:(('C_Hips',1),))
     extra+=L
-def slippers(col):
-    out=[]
-    for sx,S_ in ((1,'L'),(-1,'R')):
-        Q=[v.co for v in body.data.vertices if v.co.z<b0[B+S_+'_Foot'].z+.02 and v.co.x*sx>0 and abs(v.co.x)<.2]; zm=min(p.z for p in Q); P=[p for p in Q if p.z<zm+.060]; x0=min(p.x for p in P); x1=max(p.x for p in P); y0=min(p.y for p in P); y1=max(p.y for p in P); zb=min(p.z for p in P); cx=(x0+x1)/2; hwid=(x1-x0)/2+.006; V=[];Fc=[]; n=24
-        def out_(t,grow=1): 
-            a=2*math.pi*t; y=(y0+y1)/2+((y1-y0)/2+.010)*math.cos(a)*1.0; w=hwid*(1-.16*smooth(0,1,math.cos(a)))*abs(math.sin(a))**.62*(1 if math.sin(a)>0 else -1); return cx+w*grow,y
-        for z in (zb-.020,zb-.003):
-            for i in range(n): x,y=out_(i/n); V.append((x,y,z))
-        for i in range(n): Fc.append((i,(i+1)%n,n+(i+1)%n,n+i))
-        Fc+=[tuple(range(n-1,-1,-1)),tuple(range(n,2*n))]; out.append((geo('sole',V,Fc,flat('SOLE',tuple(q*.55 for q in col),.8),smooth_=False),S_))
-        V=[];Fc=[]; nu,nv=13,9
-        for iv in range(nv):
-            f=iv/(nv-1); y=y0-.010+f*((y1-y0)*.50+.010)
-            hh=[p.z for p in P if abs(p.y-max(y,y0+.010))<.016] or [zb+.03]; cl=math.sin(min(1,f/.30)*math.pi/2); top=zb+(max(hh)+.012-zb)*(.10+.90*cl); ww=hwid*(.62+.38*cl)+.002
-            for iu in range(nu): a=math.pi*iu/(nu-1); V.append((cx-math.cos(a)*ww,y,zb-.004+(top-zb+.004)*math.sin(a)**.75))
-        for iv in range(nv-1):
-            for iu in range(nu-1): a=iv*nu+iu; Fc.append((a,a+1,a+nu+1,a+nu))
-        out.append((geo('strap',V,Fc,flat('SLIP',col,.9)),S_))
-    for o,S_ in out: rigid(o,lambda p,s=S_:((s+'_Foot',1),))
-    return [o for o,_ in out]
 def flatfoot():            # 굽 있는 신에 맞춰 들린 뒤꿈치를 바닥에 붙인다
     for sx,S_ in ((1,'L'),(-1,'R')):
         A=b0[B+S_+'_Foot']; Q=[v for v in body.data.vertices if v.co.z<A.z+.05 and v.co.x*sx>0 and (abs(v.co.x-A.x)<.09)]; h=min((v.co for v in Q if v.co.y>A.y),key=lambda p:p.z); t=min((v.co for v in Q if v.co.y<A.y-.06),key=lambda p:p.z); an=math.atan2(h.z-t.z,h.y-t.y); print('발',S_,round(math.degrees(an),1))
         for v in Q:
             w=1-smooth(A.z-.005,A.z+.05,v.co.z); q=v.co-A; q.rotate(Matrix.Rotation(-an*w,3,'X')); v.co=A+q
-if 'slipper' in c: flatfoot(); extra+=slippers(c['slipper'])
+if 'slipper' in c: flatfoot(); extra+=slippers(c['slipper'],body,b0)
 if c.get('glasses'):           # 가는 금속테 안경
     m=flat('FRAME',(.16,.15,.15),.35); L=[]; fy=min(v.co.y for v in face.data.vertices if abs(v.co.z-ez)<.01 and abs(abs(v.co.x)-ex)<.012)-.0095; gx=ex*.98; rw,rh=.0265,.0185
     for sx in (-1,1):
