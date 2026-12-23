@@ -15,7 +15,7 @@ var hip_w := -1
 var hip_i := -1
 var hip := -1
 var bone := {}
-var hair: Array = []                 # [뼈, 길이, 지난 끝점, 끝점]
+var hair: Array = []                 # [뼈, 끝점, 벗어난 만큼, 빠르기, 지난 끝점]
 var mats := {}
 
 var yaw := 0.0                       # 몸통이 향한 쪽 (기록과 같은 셈: 0 = -z)
@@ -71,7 +71,7 @@ func setup(main: Node) -> void:
 		if sk.get_bone_name(i).begins_with("HR"):
 			var ch := sk.get_bone_children(i)
 			var tip: Vector3 = sk.get_bone_rest(ch[0]).origin if ch.size() else sk.get_bone_rest(i).origin.normalized() * 0.05
-			hair.append([i, tip, Vector3.INF, Vector3.INF])
+			hair.append([i, tip, Vector3.INF, Vector3.ZERO, Vector3.ZERO])
 	set_eyes(0.0)
 	shape("mouth_down", 0.35)
 
@@ -125,7 +125,9 @@ func step(delta: float, tr, now: float) -> void:
 	var spin := absf(yaw - y0) / delta
 	wk = lerpf(wk, clampf(maxf(sp / 0.55, spin / 2.6 * 0.55), 0.0, 1.0), 1.0 - exp(-delta * 8.0))
 	var ph0 := phase
-	phase = fposmod(phase + (d + absf(yaw - y0) * 0.16) / STRIDE, 1.0)
+	# 보는 쪽과 반대로 움직이면 뒷걸음이다: 걸음을 거꾸로 돌린다
+	var fwd := -1.0 if Vector2(-sin(yaw), -cos(yaw)).dot(mv) < -0.05 else 1.0
+	phase = fposmod(phase + (d * fwd + absf(yaw - y0) * 0.16) / STRIDE, 1.0)
 	if wk > 0.3 and (int(ph0 * 2.0 + 0.55) != int(phase * 2.0 + 0.55)):
 		stepped = true
 	floor_y = lerpf(floor_y, -0.12 if p.z > 6.13 else 0.0, 1.0 - exp(-delta * 10.0))
@@ -226,29 +228,41 @@ func _arm(k: float) -> void:
 	var mid := sk.get_bone_global_pose(bone[B + "R_Middle1"]).origin
 	_turn(hn, Quaternion().slerp(Quaternion((mid - hb.origin).normalized(), Vector3(0.12, 0.10, 1.0).normalized()), k))
 
-# 머리카락: 끝점이 늦게 따라오는 막대로 센다
+# 머리카락: 단발이라 거의 머리에 붙어 움직이고, 끝만 살짝 늦게 따라온다
+const HAIR_FOLLOW := 0.80            # 머리가 움직인 만큼 바로 따라가는 정도
+const HAIR_MAX := 0.075              # 마디 하나가 제자리에서 벗어나는 한계 (라디안)
+var hair_off := 0.0                  # 확인용: 가장 크게 벗어난 마디
 func _hair(delta: float) -> void:
 	var g := sk.global_transform
+	hair_off = 0.0
 	for h in hair:
 		var b: int = h[0]
 		var pr := sk.get_bone_parent(b)
 		var pg := sk.get_bone_global_pose(pr)
-		var rest := sk.get_bone_rest(b)
-		var base := pg * rest
+		var base := pg * sk.get_bone_rest(b)
 		var o := g * base.origin
 		var tip0: Vector3 = g * (base * h[1])
 		var ln := o.distance_to(tip0)
-		if (h[3] as Vector3) == Vector3.INF or h[2] == Vector3.INF:
-			h[2] = tip0
-			h[3] = tip0
-		var cur: Vector3 = h[3]
-		var v: Vector3 = (cur - h[2]) * pow(0.0016, delta)
-		var nx := cur + v + (tip0 - cur) * (1.0 - exp(-delta * 13.0)) + Vector3(0, -0.10, 0) * delta * ln * 4.0
-		nx = o + (nx - o).normalized() * ln
-		h[2] = cur
-		h[3] = nx
-		var q := Quaternion((g.basis.inverse() * (tip0 - o)).normalized(), (g.basis.inverse() * (nx - o)).normalized())
-		sk.set_bone_pose_rotation(b, (pg.basis.get_rotation_quaternion().inverse() * q * base.basis.get_rotation_quaternion()).normalized())
+		if (h[2] as Vector3) == Vector3.INF:
+			h[2] = Vector3.ZERO      # 벗어난 만큼
+			h[3] = Vector3.ZERO      # 그 빠르기
+			h[4] = tip0
+		var off: Vector3 = h[2] - (tip0 - h[4]) * (1.0 - HAIR_FOLLOW)
+		h[4] = tip0
+		# 감쇠를 넉넉히 준 용수철: 한 번 따라오고 멈춘다. 출렁이지 않는다
+		var sub := 4
+		var v: Vector3 = h[3]
+		for i in sub:
+			var dt := delta / sub
+			v += (-off * 190.0 - v * 27.0) * dt
+			off += v * dt
+		off = off.limit_length(ln * HAIR_MAX)
+		h[2] = off
+		h[3] = v
+		var d0 := (g.basis.inverse() * (tip0 - o)).normalized()
+		var d1 := (g.basis.inverse() * (tip0 + off - o)).normalized()
+		hair_off = maxf(hair_off, d0.angle_to(d1))
+		sk.set_bone_pose_rotation(b, (pg.basis.get_rotation_quaternion().inverse() * Quaternion(d0, d1) * base.basis.get_rotation_quaternion()).normalized())
 
 func _face(delta: float) -> void:
 	blink_in -= delta

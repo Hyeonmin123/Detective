@@ -9,9 +9,10 @@ const Trace := preload("res://proto/trace.gd")
 const Choa := preload("res://proto/choa.gd")
 const EYE := 1.5
 const AJAR := 0.17                                  # 옷장 문이 다 닫히지 않는다
-const WIDE := 1.46
+const WIDE := 1.42
 const STAND := Vector2(1.06, 3.22)                  # 옷장을 여는 자리
 const LEAN := Vector2(1.01, 2.85)                   # 열고 나서 한 발 들어선 자리
+const BACK := Vector2(1.21, 3.09)                   # 문을 닫으려고 물러선 자리 (문이 도는 범위 밖)
 const SLIT := Vector3(0.69, 1.42, 3.05)            # 문틈
 const HID := Vector3(0.33, 1.41, 2.83)              # 숨은 눈의 자리
 const RAMEN := Vector3(2.97, 0.95, 4.93)
@@ -437,13 +438,16 @@ func _six() -> void:
 	await wait(0.9)
 	look(Vector3(0.36, 1.20, 2.50), 0.55)
 	await wait(1.5)
+	tr.mark("meet")
 	look(HID, 0.42)
 	await wait(3.3)
 	say("아무도 없네.", 2.6)
-	await wait(2.5)
+	await wait(2.0)
+	await go([BACK], 0.40)
+	await wait(0.35)
 	tr.mark("close")
-	open_closet(AJAR, 1.15)
-	await wait(1.4)
+	open_closet(AJAR, 1.35)
+	await wait(1.6)
 	look(Vector3(1.9, 1.2, 4.6), 0.4)
 	await wait(0.5)
 	fade(1.0, 0.9)
@@ -572,6 +576,7 @@ func _replay() -> void:
 	var t_clink: float = tr.when("clink")
 	var t_open: float = tr.when("open")
 	var t_close: float = tr.when("close")
+	var t_meet: float = tr.when("meet")         # 옷 사이의 빈자리를 본 때: 내 눈이 있는 곳이다
 	sfx.play("door", -7.0, 1.0, "door")
 	sfx.later("relock", 1.1, -14.0, "lever")
 	var hum_db := 0.0
@@ -615,7 +620,7 @@ func _replay() -> void:
 				sfx.play("n_hanger_swing", -17.0, 1.0, Vector3(0.35, 1.7, 2.8))
 				brush(2.8, 0.18)
 			elif e == "close":
-				open_closet(0.02, 1.15, 6.0)
+				open_closet(0.02, 1.35, 6.0)
 		# --- 숨은 내 눈과 숨
 		if now < t_clink - 0.2:
 			var away := Vector2(p.x - SLIT.x, p.z - SLIT.z).length()
@@ -640,15 +645,18 @@ func _replay() -> void:
 			fov_to = 44.0
 		# --- 초아의 손과 눈
 		if t_open > 0.0:
-			var hand := door.global_transform * Vector3(0.0, 1.13, 0.05) + door.global_basis * Vector3(-0.60, 0, 0)
+			# 열 때는 손잡이, 닫을 때는 문 끝을 잡았다가 바깥 면을 민다
+			var hand := door.global_transform * Vector3(-0.60, 1.13, 0.05)
+			if now > t_open + 2.0:
+				hand = door.global_transform * Vector3(lerpf(-0.60, -0.70, smoothstep(0.7, 1.2, door_a)), 1.16, lerpf(0.10, 0.02, smoothstep(0.7, 1.2, door_a)))
 			choa.reach_at = hand
 			var r_in := smoothstep(t_open - 0.75, t_open - 0.05, now)
 			var r_out := 1.0 - smoothstep(t_open + 0.75, t_open + 1.35, now)
 			if now > t_open + 2.0:
-				r_in = smoothstep(t_close - 0.65, t_close + 0.05, now)
-				r_out = 1.0 - smoothstep(t_close + 0.8, t_close + 1.2, now)
+				r_in = smoothstep(t_close - 0.60, t_close + 0.05, now)
+				r_out = 1.0 - smoothstep(t_close + 0.75, t_close + 1.25, now)
 			choa.reach = r_in * r_out
-			var g := smoothstep(t_open + 3.7, t_open + 4.3, now) * (1.0 - smoothstep(t_close + 0.9, t_close + 1.2, now))
+			var g := smoothstep(t_meet + 0.45, t_meet + 0.95, now) * (1.0 - smoothstep(t_close + 0.9, t_close + 1.2, now))
 			choa.gaze = pp
 			choa.gaze_k = g
 			choa.no_blink = now > t_open - 1.0
@@ -660,8 +668,10 @@ func _replay() -> void:
 				ring.volume_db = move_toward(ring.volume_db, -39.0 if now < t_close + 0.6 else -70.0, dt * 14.0)
 			if now > t_close + 0.8 and low:
 				low.volume_db = move_toward(low.volume_db, -60.0, dt * 14.0)
+		_touch(now)
 		if now > t_close + 3.6:
 			ended = true
+	print("문과 몸 사이 가장 가까울 때 %.3fm (%s, 되살리기 %.2f초), 머리카락 최대 %.1f도" % [near_min[0], near_min[1], near_min[2], rad_to_deg(hair_max)])
 	# 문이 닫혔다
 	sfx.play("n_me_let", -9.0)
 	await wait(1.3)
@@ -669,6 +679,24 @@ func _replay() -> void:
 	await wait(3.4)
 	await fade(1.0, 1.2)
 	await wait(1.2)
+
+# 확인용: 초아의 몸이 옷장 문에 얼마나 가까운가 (바닥에서 본 거리, 몸의 두께를 뺀다)
+const BODY_R := {"C_Hips": 0.14, "C_Chest": 0.12, "C_UpperChest": 0.12, "C_Head": 0.13, "L_UpperArm": 0.06, "R_UpperArm": 0.06, "L_LowerArm": 0.05, "L_Hand": 0.05, "L_UpperLeg": 0.08, "R_UpperLeg": 0.08, "L_LowerLeg": 0.06, "R_LowerLeg": 0.06, "L_ToeBase": 0.06, "R_ToeBase": 0.06}
+var near_min := [9.0, "", 0.0]
+func _touch(now: float) -> void:
+	var h := Vector2(door.global_position.x, door.global_position.z)
+	var e3 := door.global_transform * Vector3(-0.68, 0, 0)
+	var e := Vector2(e3.x, e3.z)
+	for n in BODY_R:
+		var q: Vector3 = choa.sk.global_transform * choa.sk.get_bone_global_pose(choa.bone["J_Bip_" + n]).origin
+		if n == "C_Head":
+			q += Vector3(0, 0.08, 0)
+		var p2 := Vector2(q.x, q.z)
+		var d: float = p2.distance_to(Geometry2D.get_closest_point_to_segment(p2, h, e)) - BODY_R[n]
+		if d < near_min[0]:
+			near_min = [d, n, now]
+	hair_max = maxf(hair_max, choa.hair_off)
+var hair_max := 0.0
 
 func _loop(n: String, db: float) -> AudioStreamPlayer:
 	var w: AudioStreamWAV = (sfx.bank["n_" + n] as AudioStreamWAV).duplicate()
