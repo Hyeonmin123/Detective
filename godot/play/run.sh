@@ -10,7 +10,7 @@ names=("$@"); [ $# = 0 ] && for f in play/*.txt; do names+=("$(basename "$f" .tx
 one() {
 	mkdir -p "$OUT/$1"
 	rm -rf "$OUT/$1/save"   # 앞선 점검의 저장
-	timeout 400 "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-640x480}" -- "--rl=${RL:-240}" "--play=play/$1.txt" "--playout=$OUT/$1" "--savedir=$OUT/$1/save" > "$OUT/$1.log" 2>&1
+	timeout 600 "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-640x480}" -- "--rl=${RL:-240}" "--play=play/$1.txt" "--playout=$OUT/$1" "--savedir=$OUT/$1/save" > "$OUT/$1.log" 2>&1
 	local rc=$?
 	grep -a "SCRIPT ERROR\|Parse Error" "$OUT/$1.log" | sort | uniq -c | head -5
 	grep -a "play\] \(실패\|살필\|=====\)" "$OUT/$1.log"

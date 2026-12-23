@@ -237,7 +237,7 @@ func play_text(s: String) -> void:
 		play("carstop", -12.0, 1.0, "alley", "Win")
 		later("cardoor", 5.2, -17.0, "alley", "Win")
 	if s.contains("자판"):
-		play("keys", -7.0, 1.0, "front", "Out")
+		play("keys", 0.0, 1.0, "front", "Out")
 	if s.begins_with("툭"):
 		play("thud", -3.0, 1.0, Vector3(2.9, -0.1, 8.5), "Out")
 		later("shutter", 1.7, -4.0, Vector3(2.6, 1.0, 8.2), "Out")

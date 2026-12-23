@@ -551,7 +551,7 @@ func step(c: String, a: String) -> void:
 			var lim5 := S().t + 1800.0
 			while S().voice.is_empty() and S().t < lim5:
 				if m().time_scale == 6.0:
-					await speed(30.0)
+					await speed(120.0)   # 전화가 오면 제 빠르기로 돌아온다 (main.gd)
 				await frames(1)
 			await speed(6.0)
 			if S().voice.is_empty():

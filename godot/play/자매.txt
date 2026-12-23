@@ -349,6 +349,16 @@ tap 박 팀장이 언니
 have flag solved_d2
 shot 18_d2
 tap 닫기
+# --- 가짜 언니가 엄마에게 쓴 말 ---
+hud 언니 폰
+tap 말풍선
+tap 엄마
+tap =넵
+have got fk_nep
+have clue work_tone
+back
+back
+tap 내리기
 # --- 말 없는 전화 ---
 ring
 shot 18a_ring
@@ -502,7 +512,7 @@ tap =대답만
 tap 대답만 보내기
 tap =넵
 tap 보내기
-expect 저쪽 방에서 울렸어
+expect 울렸어. 도겸한테
 shot 28b_ring
 have clue ring_dg
 expect 들켰어
