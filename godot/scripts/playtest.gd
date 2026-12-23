@@ -510,6 +510,7 @@ func _run() -> void:
 			if path == "이어하기" and Save.list().has("auto"):
 				if not await tap("이어 하기"):
 					await fail("이어 하기가 없다")
+				print("[play] 나갔다가 이어 한다")
 				await frames(4)
 				last = clock
 				continue
@@ -524,7 +525,7 @@ func _run() -> void:
 		if Engine.get_process_frames() % 40 == 0:
 			await get_tree().process_frame
 			check_layout()
-		if path == "이어하기" and m().tale.beat != beat_seen and m().tale.beat != "":
+		if path == "이어하기" and m().tale.beat != beat_seen and m().tale.beat != "" and Save.list().has("auto"):
 			await pause(3.0)
 			if not ui().title and ui().black < 0.5 and not ui().held and ui().hero.is_empty():
 				beat_seen = m().tale.beat
