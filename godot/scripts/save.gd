@@ -1,15 +1,14 @@
-# 저장. 자리마다 파일 하나(user://save/*.dat). 무엇을 담는지는 main.gd의 save_now()에 있다.
-#   auto        이어 하기. 노는 동안 저절로 덮어쓴다
-#   t2 t3 t4    새벽 2시, 3시 40분, 5시 20분을 지날 때 한 번씩 남는다. 다른 결말을 볼 때 여기로 돌아간다
+# 저장. 자리마다 파일 하나(user://save/*.dat). 무엇을 담는지는 tale.gd의 _save()에 있다.
+#   auto         이어 하기. 장면이 바뀔 때마다 저절로 덮어쓴다
+#   ch7 … ch1    장이 시작할 때 한 번씩 남는다. '장 고르기'에서 쓴다
 # 새 파일을 다 쓴 다음에 이름을 바꾸므로, 쓰다가 꺼져도 먼저 저장한 것이 남는다. 깨진 파일은 .bak으로 읽는다.
 extends RefCounted
 class_name Save
 
-const VER := 2              # 0.7.0: 추리와 할 일을 담는 방식이 바뀌어 0.6.0의 저장은 읽지 않는다
-const MARKS := {"t2": "02:00", "t3": "03:40", "t4": "05:20"}
+const VER := 3              # 0.8.0: 새 이야기. 앞선 이야기의 저장은 읽지 않는다
+const SLOTS := ["auto", "ch7", "ch6", "ch5", "ch4", "ch3", "ch2", "ch1"]
 
-static var dir := "user://save"      # ""이면 저장하지 않는다 (화면 찍기, 클릭 점검)
-static var page := 0                 # 장면을 새로 연 뒤 시작 화면에서 펼칠 쪽
+static var dir := "user://save"      # ""이면 저장하지 않는다 (화면 찍기, 자동 놀이)
 
 static func path(slot: String) -> String:
 	return dir.path_join(slot + ".dat")
@@ -53,13 +52,13 @@ static func erase(slot: String) -> void:
 		if FileAccess.file_exists(p):
 			DirAccess.remove_absolute(p)
 
-# 시작 화면에 보일 것: 자리 → {hm, mode, day}
+# 처음 화면에 보일 것: 자리 → {ch}
 static func list() -> Dictionary:
 	var out := {}
-	for s in ["auto"] + MARKS.keys():
+	for s in SLOTS:
 		var d := read(s)
 		if not d.is_empty():
-			out[s] = {"hm": d["hm"], "mode": d["mode"], "day": d["day"]}
+			out[s] = {"ch": int(d["ch"])}
 	return out
 
 static func _sum(b: PackedByteArray) -> PackedByteArray:

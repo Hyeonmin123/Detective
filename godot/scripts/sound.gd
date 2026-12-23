@@ -1,8 +1,7 @@
 extends Node
 class_name Sfx
-# 소리: 파일 없이 처음에 한 번 합성해 둔다 (22050Hz, 16비트, 모노).
-# 이야기의 [소리] 자막을 글자로 알아보고 맞는 소리를 낸다.
-# 늘 깔리는 소리: 방의 웅웅거림(냉장고), 창밖 공회전(주원의 차), 아침의 차 소리와 새.
+# 소리: 대부분은 처음에 한 번 합성해 둔다 (22050Hz, 16비트, 모노). 셈이 무거운 것은 art/sound와 art/proto에서 만든 wav를 쓴다.
+# 언제 무엇을 내는지는 장마다의 코드(chapter.gd)가 정한다. 여기서는 늘 깔리는 소리만 스스로 맡는다.
 # 소리마다 자리가 있다(POS). 이어폰을 끼면 문, 창, 계단 쪽이 구별된다. 문밖(Out)과 창밖(Win)의 소리는 벽을 지나 먹먹하다.
 
 const RATE := 22050
@@ -10,35 +9,34 @@ const RATE := 22050
 const POS := {
 	"door": Vector3(2.35, 1.1, 7.0), "lever": Vector3(2.73, 0.95, 7.0), "front": Vector3(2.2, 0.0, 7.9), "stair": Vector3(-3.9, -0.6, 8.3),
 	"bell": Vector3(1.42, 1.5, 6.45), "switch": Vector3(1.41, 1.2, 6.86), "window": Vector3(1.65, 1.3, -1.5), "alley": Vector3(-6.0, -4.0, -5.0),
-	"desk": Vector3(3.0, 0.8, 0.95), "fridge": Vector3(3.0, 0.6, 5.75), "bath": Vector3(0.6, 0.9, 5.2),
+	"desk": Vector3(3.0, 0.8, 0.95), "closet": Vector3(0.35, 1.7, 2.9), "bed": Vector3(0.5, 0.5, 1.0), "fridge": Vector3(3.0, 0.6, 5.75), "bath": Vector3(0.6, 0.9, 5.2),
 }
 
 const OUT_HZ := 1500.0               # 닫힌 문 너머의 소리: 이보다 높은 소리는 벽에 막힌다
 
-var bank := {}                       # 이름 → AudioStreamWAV
+static var bank := {}                # 이름 → AudioStreamWAV (장면을 새로 열어도 다시 만들지 않는다)
 var pool: Array[AudioStreamPlayer] = []
 var pool3: Array[AudioStreamPlayer3D] = []   # 자리가 있는 소리
 var ear: AudioListener3D             # 초아의 귀 (main.gd가 매 프레임 옮긴다)
 var hum: AudioStreamPlayer3D
 var pad: AudioStreamPlayer
-var engine: AudioStreamPlayer3D
 var traffic: AudioStreamPlayer
 var rng := RandomNumberGenerator.new()
 
 # main.gd가 매 프레임 알려 준다
-var car_idle := false                # 창밖에 시동 걸린 차
 var sky := 0.0                       # 0 밤 ~ 3 아침
 var place := "room"                  # title | bus | hall | room
 var hush := false                    # 까만 화면: 깔리는 소리를 낮춘다
 var fridge := true                   # 냉장고가 돌고 있다 (dread.gd가 끄고 켠다)
 var ajar := false                    # 문이 열려 있다: 문밖 소리가 또렷해진다
-var shut_in := false                 # 옷장 안: 모든 소리가 먹먹하다
+var muffle := 0.0                    # 모든 소리가 먹먹해지는 정도 (졸 때, 이불 속)
+var road_k := 1.0                    # 버스가 달리는 정도 (멈추면 0)
 var fear := 0.0                      # 낮은 울림의 세기 (dread.gd)
-var line := ""                       # 전화 너머에 깔리는 소리: "" | line_room | line_wind (main.gd)
+var line := ""                       # 전화 너머에 깔리는 소리: "" | line_room | line_wind
 var line_p: AudioStreamPlayer
-var phone_desk := true               # 언니 폰이 책상 위에 있다
 var road: AudioStreamPlayer
 var still: AudioStreamPlayer
+var air: AudioStreamPlayer
 
 var _clock := 0.0
 var _buzz_at := -10.0
@@ -51,7 +49,8 @@ var _room_i := 0
 func _ready() -> void:
 	rng.seed = 4170
 	_buses()
-	_build()
+	if bank.is_empty():
+		_build()
 	ear = AudioListener3D.new()
 	add_child(ear)
 	ear.make_current()
@@ -59,22 +58,23 @@ func _ready() -> void:
 		pool3.append(_p3("Room"))
 	for i in 10:
 		var p := AudioStreamPlayer.new()
+		p.bus = "Room"
 		add_child(p)
 		pool.append(p)
 	hum = _loop3("hum", -80.0, "fridge", "Room")
 	hum.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	hum.unit_size = 2.5
-	engine = _loop3("engine", -80.0, "window", "Room")
 	traffic = _loop("traffic", -80.0)
 	road = _loop("road", -80.0)
 	still = _loop("still", -80.0)
+	air = _loop("n_air", -80.0)
 	pad = _loop("pad", -80.0)
 	line_p = _loop("line_room", -80.0)
 
 # 소리의 길: 방(Room) ← 문밖(Out), 창밖(Win)
 func _buses() -> void:
 	if AudioServer.get_bus_index("Room") >= 0:
-		_room_i = AudioServer.get_bus_index("Room")   # '처음부터 다시': 이미 만들어 두었다
+		_room_i = AudioServer.get_bus_index("Room")   # 장면을 새로 열었다: 이미 만들어 두었다
 		_room_lp = AudioServer.get_bus_effect(_room_i, 0)
 		_out_lp = AudioServer.get_bus_effect(AudioServer.get_bus_index("Out"), 0)
 		return
@@ -124,6 +124,7 @@ func _loop(n: String, db: float) -> AudioStreamPlayer:
 	var p := AudioStreamPlayer.new()
 	p.stream = bank[n]
 	p.volume_db = db
+	p.bus = "Room"
 	add_child(p)
 	p.play()
 	return p
@@ -136,7 +137,8 @@ func _process(delta: float) -> void:
 	hum.volume_db = move_toward(hum.volume_db, (hm if fridge or place != "room" else -64.0) - low, delta * (30.0 if fridge else 55.0))
 	_out_hz = move_toward(_out_hz, 7500.0 if ajar else OUT_HZ, delta * 12000.0)
 	_out_lp.cutoff_hz = _out_hz
-	AudioServer.set_bus_effect_enabled(_room_i, 0, shut_in)
+	AudioServer.set_bus_effect_enabled(_room_i, 0, muffle > 0.01)
+	_room_lp.cutoff_hz = 9000.0 * pow(0.05, muffle)
 	# 겁이 날수록 낮은 울림이 아주 작게 차오른다. 심장 소리는 쓰지 않는다: 조용한 것이 더 무섭다
 	var fr := 0.0 if hush else fear
 	pad.volume_db = move_toward(pad.volume_db, lerpf(-50.0, -29.0, clampf(fr * 1.2, 0.0, 1.0)) if fr > 0.05 else -80.0, delta * 16.0)
@@ -144,11 +146,10 @@ func _process(delta: float) -> void:
 		line_p.stream = bank[line]
 		line_p.play()
 	line_p.volume_db = move_toward(line_p.volume_db, -6.0 if line != "" else -80.0, delta * (160.0 if line != "" else 400.0))
-	road.volume_db = move_toward(road.volume_db, (-14.0 if place == "bus" else -70.0) - low, delta * 30.0)
+	road.volume_db = move_toward(road.volume_db, (lerpf(-31.0, -14.0, road_k) if place == "bus" else -70.0) - low, delta * 30.0)
+	road.pitch_scale = lerpf(0.72, 1.0, road_k)
+	air.volume_db = move_toward(air.volume_db, (-37.0 if place == "room" else -70.0) - low, delta * 30.0)
 	still.volume_db = move_toward(still.volume_db, {"hall": -19.0, "title": -23.0}.get(place, -70.0) - low, delta * 25.0)
-	# 공회전: 차가 있으면 천천히 커지고, 떠나면 잦아든다
-	var eg := -25.0 if car_idle else -80.0
-	engine.volume_db = move_toward(engine.volume_db, eg, delta * (12.0 if car_idle else 30.0))
 	# 아침으로 갈수록 바깥이 깨어난다
 	var day := clampf((sky - 1.0) / 2.0, 0.0, 1.0)
 	traffic.volume_db = linear_to_db(0.004 + 0.07 * day * day)
@@ -185,84 +186,32 @@ func play(n: String, db := 0.0, pitch := 1.0, at: Variant = null, bus := "Room")
 # 발소리 여러 번: a에서 b로 걸으며 소리 크기가 db0에서 db1로 (다가오거나 멀어진다)
 func steps(n: int, gap: float, db0: float, db1: float, delay := 0.0, many := false, a := "front", b := "stair") -> void:
 	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
+		await get_tree().create_timer(delay, false).timeout
 	for i in n:
 		var k := float(i) / maxf(1.0, float(n - 1))
 		var at: Vector3 = (POS[a] as Vector3).lerp(POS[b], k) + Vector3(0, 0, 0.12 if i % 2 else -0.12)
 		play("step%d" % (i % 3), lerpf(db0, db1, k), rng.randf_range(0.93, 1.05), at, "Out")
 		if many:
 			play("step%d" % ((i + 1) % 3), lerpf(db0, db1, k) - 4.0, rng.randf_range(0.85, 0.98), at + Vector3(-0.8, 0, 0), "Out")
-		await get_tree().create_timer(gap * rng.randf_range(0.9, 1.1)).timeout
+		await get_tree().create_timer(gap * rng.randf_range(0.9, 1.1), false).timeout
 
 func later(n: String, delay: float, db := 0.0, at: Variant = null, bus := "Room") -> void:
 	if delay > 0.0:
-		await get_tree().create_timer(delay).timeout
+		await get_tree().create_timer(delay, false).timeout
 	play(n, db, 1.0, at, bus)
 
-# 휴대폰 알림: 진동 한 번 (너무 잦으면 거른다)
-func notify(ph: String, chat: String) -> void:
+# 휴대폰 알림: 진동 한 번 (너무 잦으면 거른다). 언니 폰이 책상 위에 있으면 책상에서 울린다
+func notify(ph: String, on_desk := false) -> void:
 	if _clock - _buzz_at < 1.5:
 		return
 	_buzz_at = _clock
-	var db := -9.0 if ph == "choa" else -13.0   # 초아 폰은 주머니, 언니 폰은 책상 위
-	play("ring" if chat == "calls" else "buzz", db, 1.0, "desk" if ph == "unni" and phone_desk else null)
+	play("buzz", -9.0 if ph == "choa" else -13.0, 1.0, "desk" if on_desk else null)
 
-# [소리] 자막 → 소리
+# 되풀이되는 소리를 따로 하나 튼다. 끄는 것은 부른 쪽이 한다 (queue_free)
+func loop(n: String, db: float) -> AudioStreamPlayer:
+	return _loop(n, db)
+
 const WALK_IN := 3.4                # 계단에서 문 앞까지 걸어오는 시간 (dread.gd의 발 그림자와 맞춘다)
-func play_text(s: String) -> void:
-	if s.contains("진동"):
-		play("buzz2", -7.0)
-	if s.begins_with("초인종"):
-		play("doorbell", -6.0, 1.0, "bell")
-	if s.contains("도어락") or s.contains("오류음"):
-		play("keypad" if s.contains("도어락") else "keypad_short", -9.0, 1.0, "lever", "Out")
-	var kd := 3.6 if s.contains("복도 발소리") else 0.0   # 발소리가 다가온 뒤에 두드린다
-	if s.contains("노크 세 번"):
-		later("knock3", kd, -3.0, "door")
-	elif s.contains("노크 두 번"):
-		later("knock2", kd, -3.0, "door")
-	if s.contains("걸쇠"):
-		play("latch", -6.0, 1.0, "lever")
-	elif s.begins_with("철컥"):
-		play("latch", -6.0, 1.0, "lever")
-	if s.contains("딸깍"):
-		play("click", -8.0, 1.0, "switch")
-	if s.contains("문이 닫히"):
-		play("door", -6.0, 1.0, "door")
-	if s.contains("차 문"):
-		play("cardoor", -15.0, 1.0, "window", "Win")
-	if s.contains("엔진"):
-		play("start", -16.0, 1.0, "window", "Win")
-	if s.contains("차가 멈춘다"):
-		play("carstop", -12.0, 1.0, "alley", "Win")
-		later("cardoor", 5.2, -17.0, "alley", "Win")
-	if s.contains("자판"):
-		play("keys", 0.0, 1.0, "front", "Out")
-	if s.begins_with("툭"):
-		play("thud", -3.0, 1.0, Vector3(2.9, -0.1, 8.5), "Out")
-		later("shutter", 1.7, -4.0, Vector3(2.6, 1.0, 8.2), "Out")
-	if s.contains("발소리"):
-		if s.contains("올라오는") and s.contains("멈춘다"):
-			if s.contains("빠른"):
-				steps(10, 0.29, -15.0, 2.0, 0.0, false, "stair", "front")
-			else:
-				steps(7, 0.5, -15.0, 2.0, 0.0, false, "stair", "front")
-		elif s.contains("여러 사람"):
-			if s.contains("아래층"):
-				steps(8, 0.22, -20.0, -24.0, 0.0, true, "stair", "stair")
-			else:
-				steps(12, 0.24, -18.0, -3.0, 0.0, true, "stair", "front")
-		elif s.contains("뛰어"):
-			steps(9, 0.17, -3.0, -22.0)
-		elif s.contains("다가오다가"):
-			steps(5, 0.5, -20.0, -8.0, 0.0, false, "stair", "front")
-			steps(5, 0.5, -8.0, -22.0, 4.2)
-		elif s.contains("멀어") or s.contains("내려간다"):
-			steps(7, 0.48, 1.0, -18.0, 0.4)
-		elif s.contains("복도 발소리"):
-			steps(7, 0.48, -15.0, 1.0, 0.0, false, "stair", "front")
-		else:
-			steps(6, 0.48, -6.0, -18.0)
 
 # ---------- 합성 ----------
 func _buf(sec: float) -> PackedFloat32Array:
@@ -346,19 +295,9 @@ func _build() -> void:
 	_seam(b)
 	bank["hum"] = _wav(b, true)
 
-	# 창밖 공회전
-	b = _buf(4.3)
-	var n := b.size()
-	_noise(b, 0, 4.3, 0.35, 0.0, 140.0)
-	_tone(b, 0, 4.3, 27.0, 0.25, 0.0, [1.0, 0.8, 0.3])
-	for i in n:
-		b[i] *= 0.75 + 0.25 * sin(TAU * 2.5 * i / RATE)
-	_seam(b)
-	bank["engine"] = _wav(b, true)
-
 	# 아침의 먼 차 소리
 	b = _buf(6.3)
-	n = b.size()
+	var n := b.size()
 	_noise(b, 0, 6.3, 0.5, 0.0, 220.0)
 	for i in n:
 		b[i] *= 0.6 + 0.4 * sin(TAU * i / n)
@@ -427,24 +366,13 @@ func _build() -> void:
 	_tone(b, 0.02, 4.0, 311.0, 0.035, 1.4, [1.0, 0.0, 0.5])
 	bank["boom"] = _wav(b)
 
-	# 시동
-	b = _buf(1.8)
-	n = b.size()
-	_noise(b, 0, 1.8, 0.5, 0.0, 180.0)
-	_tone(b, 0, 1.8, 32.0, 0.3, 0.0, [1.0, 0.6])
-	for i in n:
-		var k := float(i) / n
-		b[i] *= minf(1.0, k * 5.0) * (1.0 - 0.5 * k)
-	bank["start"] = _wav(b)
-
-	# 철문을 두드리는 소리, 두꺼비집: 셈이 무거워 미리 만들어 둔 파일을 쓴다 (art/sound/steel_door.py)
-	for f in ["knock2", "knock3", "pound", "press", "lid", "cut"]:
+	# 미리 만들어 둔 파일: 철문을 두드리는 소리(art/sound/steel_door.py), 말 없는 전화(art/sound/voice_call.py),
+	# 옷장과 양말 신은 발소리와 숨(art/proto/sounds.py. 이름이 n_으로 시작한다)
+	for f in ["knock2", "knock3", "pound", "press", "breath", "buzz_far", "hangup", "line_room", "line_wind",
+			"n_air", "n_closet_close", "n_closet_open", "n_hanger", "n_hanger_swing", "n_her_breath", "n_low", "n_me_breath1",
+			"n_me_breath2", "n_me_breath3", "n_me_gasp", "n_me_let", "n_ring_ear", "n_rustle1", "n_rustle2", "n_sock0", "n_sock1", "n_sock2", "n_sock3"]:
 		bank[f] = load("res://assets/snd/%s.wav" % f)
-
-	# 말 없는 전화 (art/sound/voice_call.py)
-	for f in ["breath", "iron", "buzz_far", "hangup", "keys", "line_room", "line_wind"]:
-		bank[f] = load("res://assets/snd/%s.wav" % f)
-	for f in ["line_room", "line_wind"]:
+	for f in ["line_room", "line_wind", "n_air", "n_low", "n_ring_ear"]:
 		var w: AudioStreamWAV = bank[f]
 		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		w.loop_end = w.data.size() / 2
@@ -454,27 +382,6 @@ func _build() -> void:
 	_tone(b, 0.0, 1.4, 659.0, 0.3, 0.7, [1.0, 0.25, 0.08])
 	_tone(b, 0.55, 1.8, 523.0, 0.3, 0.9, [1.0, 0.25, 0.08])
 	bank["doorbell"] = _wav(b)
-
-	# 도어락: 번호 여섯, 그리고 오류음
-	b = _buf(2.3)
-	for i in 6:
-		var at := 0.0 + i * 0.19 + (0.05 if i > 2 else 0.0)
-		_tone(b, at, 0.07, 1320.0, 0.18, 0.0, [1.0, 0.0, 0.2])
-	_tone(b, 1.35, 0.7, 880.0, 0.2, 0.0, [1.0, 0.0, 0.3, 0.0, 0.1])
-	bank["keypad"] = _wav(b)
-	b = _buf(1.6)
-	for i in 4:
-		_tone(b, i * 0.16, 0.07, 1320.0, 0.18, 0.0, [1.0, 0.0, 0.2])
-	_tone(b, 0.75, 0.7, 880.0, 0.2, 0.0, [1.0, 0.0, 0.3, 0.0, 0.1])
-	bank["keypad_short"] = _wav(b)
-
-	# 문고리: 덜컥거림 몇 번
-	b = _buf(2.0)
-	for at in [0.0, 0.32, 0.41, 0.9, 1.25, 1.33, 1.6]:
-		_noise(b, at, 0.05, 0.3, 0.007, 3500.0)
-		_tone(b, at, 0.08, 2300.0 + rng.randf_range(-200, 200), 0.06, 0.02)
-		_tone(b, at, 0.1, 140.0, 0.22, 0.03)
-	bank["rattle"] = _wav(b)
 
 	# 걸쇠: 철컥
 	b = _buf(0.5)
@@ -620,18 +527,44 @@ func _build() -> void:
 	_tone(b, 0.44, 0.15, 74.0, 0.25, 0.03)
 	bank["scuff"] = _wav(b)
 
-	# 상자를 내려놓는 소리, 휴대폰 사진 찍는 소리
-	b = _buf(0.6)
-	_tone(b, 0.0, 0.3, 84.0, 0.5, 0.045)
-	_noise(b, 0.0, 0.25, 0.5, 0.03, 700.0)
-	_noise(b, 0.09, 0.3, 0.12, 0.08, 2600.0)
-	bank["thud"] = _wav(b)
-	b = _buf(0.35)
-	_click(b, 0.0, 0.9)
-	_noise(b, 0.01, 0.07, 0.25, 0.02, 7000.0)
-	_click(b, 0.11, 0.8)
-	_noise(b, 0.12, 0.09, 0.2, 0.025, 5000.0)
-	bank["shutter"] = _wav(b)
+	# 버스: 하차벨, 에어 브레이크, 문 여닫는 소리
+	b = _buf(1.2)
+	_tone(b, 0.0, 0.5, 988.0, 0.16, 0.22, [1.0, 0.3, 0.12])
+	_tone(b, 0.34, 0.8, 784.0, 0.16, 0.3, [1.0, 0.3, 0.12])
+	bank["stopbell"] = _wav(b)
+	b = _buf(2.6)
+	n = b.size()
+	_noise(b, 0, 1.5, 0.22, 0.0, 240.0)
+	_noise(b, 1.45, 1.1, 0.5, 0.28, 5200.0)
+	_tone(b, 0.1, 1.2, 1180.0, 0.012, 0.0)
+	for i in n:
+		var tt := float(i) / RATE
+		if tt < 1.45:
+			b[i] *= sin(PI * minf(1.0, tt / 1.45) * 0.5)
+	bank["brake"] = _wav(b)
+	b = _buf(1.5)
+	n = b.size()
+	_noise(b, 0, 0.9, 0.3, 0.0, 2600.0)
+	for i in n:
+		b[i] *= sin(PI * clampf(float(i) / RATE / 0.9, 0.0, 1.0))
+	_tone(b, 0.86, 0.4, 88.0, 0.4, 0.06, [1.0, 0.5])
+	_click(b, 0.88, 0.8)
+	bank["busdoor"] = _wav(b)
+
+	# 자판을 누르는 손끝, 저쪽에서 한 명이 읽는 소리
+	b = _buf(0.09)
+	_noise(b, 0.0, 0.03, 0.3, 0.005, 2400.0)
+	_tone(b, 0.0, 0.06, 210.0, 0.3, 0.012)
+	bank["tap"] = _wav(b)
+	b = _buf(0.5)
+	_tone(b, 0.0, 0.45, 1174.0, 0.09, 0.07, [1.0, 0.0, 0.25])
+	_tone(b, 0.0, 0.3, 146.0, 0.12, 0.05)
+	bank["read"] = _wav(b)
+	# 전화 거는 소리
+	b = _buf(1.1)
+	_tone(b, 0, 1.0, 440.0, 0.10, 0.0)
+	_tone(b, 0, 1.0, 480.0, 0.10, 0.0)
+	bank["callout"] = _wav(b)
 
 	# 새 세 가지
 	for k in 3:

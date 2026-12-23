@@ -1,55 +1,47 @@
-# 클릭 점검: 사람처럼 마우스와 키보드만으로 놀아 보는 자동 플레이어 (개발용).
-#   godot -- --play=play/자매.txt --playout=/어딘가
-# 이야기나 화면의 함수를 직접 부르지 않는다. 화면에 보이는 글자를 찾아 그 자리를 누르고, 방에서는
-# 클릭 자리로 마우스를 옮겨 이름이 뜨는지 보고 누른다. 상태는 읽기만 한다(맞게 됐는지 확인할 때).
-#
-# 대본 한 줄에 하나. '#'으로 시작하면 설명.
-#   tap 글자        글자가 보이는 자리를 누른다 (안 보이면 휠을 굴려 찾는다). tap? 는 없어도 넘어간다
-#   see 글자        글자가 보이는지만 확인한다 (nosee: 안 보여야 한다)
-#   spot 이름       그 자리까지 W 키와 마우스로 걸어가 바라보고 누른다 (멈춘 화면에서는 커서를 옮겨 누른다)
-#   hud 초아 폰      휴대폰이나 수첩을 든다. 걷는 중에는 키(Tab, Q, N), 멈춘 화면에서는 그림을 누른다
-#   back            오른쪽 클릭        turn  화면 아래 '돌아가기'를 누른다
-#   type 글자       키보드로 친다      enter / esc
-#   say             문 앞 대화를 고를 것이 나올 때까지 눌러 넘긴다
-#   until 05:30     T 키로 빨리 돌려 그 시각까지      pass 3  게임 시간 3분
-#   ring            초아 폰에 전화가 올 때까지 (게임 시간 30분까지)
-#   await 글자      글자가 보일 때까지 기다린다 (게임 시간 40분까지)
-#   ending          엔딩을 끝 쪽(처음부터 다시)까지 눌러 넘긴다
-#   look 1.2        고개를 돌린다 (라디안)     expect 글자  글자가 보일 때까지 기다린다 (현실 시간 60초까지)
-#   black           까만 화면의 글과 첫 메시지 장면을 끝까지 눌러 넘긴다
-#   walk 2.4 6.2    그 자리(x z)까지 걸어간다
-#   have clue|got|flag|noflag|view 이름    상태 확인
-#   shot 이름       화면을 찍는다
+# 자동 놀이 (개발용): 사람처럼 마우스와 키보드만으로 끝까지 놀아 본다.
+#   godot -- --play=끝까지 --playout=폴더 [--at=ch6.unni]
+# 이야기의 함수를 직접 부르지 않는다. 화면 왼쪽 위의 '할 일'과 조작 안내, 고를 말만 보고 따라간다.
+#   끝까지    만든 데까지 간다. 들은 말과 할 일을 시각과 함께 적고(대본), 겹치거나 잘린 글이 있는지 본다
+#   딴짓      할 일을 바로 하지 않고 다른 물건을 누르고, 멈췄다가, 폰을 뒤지면서 간다
+#   이어하기  장면이 바뀔 때마다 처음 화면으로 나갔다가 이어 한다
+#   누움      침대에 누워 숨은 결말까지 간다
+# --fast=6   게임의 시간을 6배로 (기본). 찍을 때는 1
+# --snap=1   새 말이나 할 일이 나올 때마다 화면을 찍는다
 extends Node
 
 var out_dir := ""
 var path := ""
+var fast := 6.0
+var snap := false
 var fails: Array = []
 var warns := {}
-var n_tap := 0
-var n_wheel := 0
+var seen := {}
+var n_shot := 0
+var drawing := 0
 var n_walk := 0.0
-var line_no := 0
-var t0 := 0
+var clock := 0.0
+var last_beat := ""
+var ended := false
+var idle := 0.0
+var rng := RandomNumberGenerator.new()
 
 func _ready() -> void:
-	t0 = Time.get_ticks_msec()
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	rng.seed = 11
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--fast="):
+			fast = float(a.trim_prefix("--fast="))
+		elif a.begins_with("--snap="):
+			snap = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+	Engine.time_scale = fast
 	_run()
 
-var RL_LOW := "--rl=240" in OS.get_cmdline_user_args()   # 빨리 돌리는 점검: 흐리게 하기는 찍을 때만
-var _keep3d := false
-var _skip3d := false
-
-# 방이 가려져 있거나 시간을 돌리는 동안은 방을 그리지 않아 빨리 돈다 (찍을 때만 켠다)
-func _process(_d: float) -> void:
-	if m() and ui():
-		ui().rec_on = true   # '처음부터 다시' 뒤에도
-		ui().no_blur = RL_LOW and not _keep3d
-		get_viewport().disable_3d = not _keep3d and (_skip3d or ui().blocking())
+func now_ms() -> int:
+	return int(clock * 1000.0)
 
 func secs(t: float) -> int:
-	return Time.get_ticks_msec() + int(t * 1000)
+	return now_ms() + int(t * 1000)
 
 func m() -> Node:
 	return get_tree().current_scene
@@ -60,36 +52,90 @@ func ui() -> PhoneUI:
 func S() -> Story:
 	return m().story
 
+func ready_now() -> bool:
+	return m() != null and m().get("tale") != null and ui() != null
+
 func frames(n := 1) -> void:
 	for i in n:
 		await get_tree().process_frame
-	while m() == null or ui() == null:   # 장면을 새로 여는 중
+	while not ready_now():   # 장면을 새로 여는 중
 		await get_tree().process_frame
 
-func say(s: String) -> void:
-	print("[play] %d초 %s %s" % [(Time.get_ticks_msec() - t0) / 1000, S().now(), s])
+func pause(s: float) -> void:
+	await get_tree().create_timer(s).timeout
+	await frames(1)
 
 func fail(s: String) -> void:
-	fails.append("%d줄 %s · %s" % [line_no, S().now(), s])
+	fails.append("%s %s · %s" % [last_beat, S().now(), s])
 	print("[play] !! 실패 %s" % fails[-1])
-	await shot("fail_%d" % line_no)
-	print("[play]    보이는 글: ", ", ".join(visible_labels().map(func(l): return l[1])).substr(0, 700))
-	if fails.size() >= 6:
-		print("[play] 실패가 많아 멈춘다")
-		get_tree().quit(1)
-		await get_tree().create_timer(60).timeout
+	await shot("fail_%d" % fails.size())
+	if fails.size() >= 4:
+		_finish()
 
 func shot(name: String) -> void:
 	if out_dir == "":
 		return
-	_keep3d = true
-	await frames(3)
+	drawing += 1
+	RenderingServer.render_loop_enabled = true
+	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
-	_keep3d = false
 	get_viewport().get_texture().get_image().save_png(out_dir.path_join(name + ".png"))
+	drawing -= 1
+
+func _finish() -> void:
+	if ended:
+		return
+	ended = true
+	Engine.time_scale = 1.0
+	print("[play] ===== %s 게임 시간 %d분 %d초, 실패 %d, 살필 것 %d" % [path, int(clock) / 60, int(clock) % 60, fails.size(), warns.size()])
+	get_tree().quit(1 if fails.size() else 0)
+
+# ---------- 적기 ----------
+func _process(delta: float) -> void:
+	clock += delta
+	# 방은 스무 장에 한 번만 그린다 (찍을 때는 꼭 그린다). 셈은 그대로 다 한다
+	RenderingServer.render_loop_enabled = drawing > 0 or Engine.get_process_frames() % 20 == 0
+	if ended or not ready_now():
+		return
+	var u := ui()
+	u.rec_on = true
+	var tl = m().tale
+	if tl.running and tl.beat != last_beat:
+		last_beat = tl.beat
+		print("[play] ── %d.%s  %d초" % [tl.n, tl.beat, int(clock)])
+	for q in [["초아", u.say_c], ["말", u.line_c], ["소리", u.hear_c], ["할 일", u.task], ["안내", u.prompt], ["글", u.big]]:
+		if (q[1] as Dictionary).is_empty():
+			continue
+		var t: String = str(q[1].get("t", ""))
+		if q[0] == "안내":
+			t = "[" + " ".join(q[1]["keys"]) + "] " + t
+		elif q[0] == "말":
+			t = q[1]["who"] + ": " + t
+		var k: String = q[0] + t + str(q[1].get("at", ""))
+		if seen.has(k):
+			continue
+		seen[k] = true
+		print("[play] %4d초 %s %s  %s" % [int(clock), S().now(), q[0], t])
+		if snap:
+			n_shot += 1
+			_later_shot("%03d_%s" % [n_shot, String(q[0]).replace(" ", "")])
+	for ph in S().box:
+		for app in S().box[ph]:
+			for id in S().box[ph][app]:
+				var ms: Array = S().box[ph][app][id]["msgs"]
+				var k2 := "%s/%s/%s" % [ph, app, id]
+				if not seen.has(k2) or seen[k2] > ms.size():
+					seen[k2] = ms.size()
+				elif seen[k2] < ms.size():
+					for i in range(seen[k2], ms.size()):
+						print("[play] %4d초 %s %s 폰(%s %s) %s: %s" % [int(clock), S().now(), {"unni": "언니", "choa": "초아"}[ph], app, S().box[ph][app][id]["name"], "나" if ms[i]["f"] == "me" else "상대", ms[i]["t"]])
+					seen[k2] = ms.size()
+
+func _later_shot(name: String) -> void:
+	await get_tree().create_timer(1.1).timeout
+	await shot(name)
 
 # ---------- 보기 ----------
-# 그린 순서대로 적힌 글자와 상자. 뒤에 그린 상자가 가운데를 덮은 글자는 안 보인다.
 func visible_labels() -> Array:
 	var rec: Array = ui().rec
 	var out: Array = []
@@ -106,76 +152,38 @@ func visible_labels() -> Array:
 				hid = true
 				break
 		if not hid:
-			out.append([r, rec[i][1], rec[i].size() > 2])   # 셋째: 줄이 바뀐 글의 통째 이름
+			out.append([r, rec[i][1]])
 	return out
-
-# 눌리는 글인가. 마침표처럼 좁은 글은 옆 글의 누르는 자리에 걸치기도 해서, 제 자리가 있어야 한다
-func _can(r: Rect2) -> bool:
-	var c := r.get_center()
-	if r.size.x >= 3.6:
-		return ui().over_button(c)
-	return ui().hits.any(func(h): return (h[0] as Rect2).has_point(c) and absf((h[0] as Rect2).get_center().x - c.x) < 0.9)
-
-# 꼭 같은 글자 → 그 글자로 시작 → 그 글자가 든 것. 같은 급이면 눌리는 것, 그다음 맨 나중에 그린 것
-func find(s: String, exact := false) -> Array:
-	var best: Array = []
-	var score := -1
-	for l in visible_labels():
-		var t: String = l[1]
-		var sc := -1
-		if t.strip_edges() == s:
-			sc = 6
-		elif not exact and t.begins_with(s):
-			sc = 4
-		elif not exact and t.contains(s):
-			sc = 2
-		if sc < 0:
-			continue
-		if _can(l[0]):
-			sc += 1
-		if sc >= score:
-			score = sc
-			best = l
-	return best
 
 # 글이 겹치거나 화면 밖으로 나가는지 살핀다
 func check_layout() -> void:
 	var u := ui()
-	if (u.rise > 0.0 and u.rise < 1.0) or u.cards.size() or not u.cine.is_empty():
+	if (u.rise > 0.0 and u.rise < 1.0) or u.black > 0.02 or not u.hero.is_empty():
 		return
 	var ls := visible_labels()
-	for q in u.mark_at:
-		for l in ls:
-			if String(l[1]).strip_edges() != "1" and q.grow(-0.5).intersects(l[0]):
-				warn("노란 표시와 겹친 글: '%s'" % l[1])
 	for i in ls.size():
 		var a: Rect2 = ls[i][0]
 		var s: String = ls[i][1]
-		if s.strip_edges() == "" or ls[i][2]:
+		if s.strip_edges() == "" or s == "·":
 			continue
 		if a.position.x < 0 or a.end.x > 320.5:
 			warn("화면 밖으로 나간 글: '%s' x=%d~%d" % [s, a.position.x, a.end.x])
-		elif a.position.y < -1 and u.up == "" and not u.book:
-			warn("위로 잘린 글: '%s'" % s)
-		elif u.book and a.end.x > 317:
-			warn("수첩 밖으로 나간 글: '%s'" % s)
-		elif u.rise == 1.0 and u.up != "" and not u.book and not u.talking() and S().ending.is_empty() and a.position.x < PhoneUI.GLASS.end.x and a.end.x > PhoneUI.GLASS.end.x + 0.5:
+		elif u.rise == 1.0 and u.up != "" and a.position.x < PhoneUI.GLASS.end.x and a.end.x > PhoneUI.GLASS.end.x + 0.5:
 			warn("휴대폰 밖으로 나간 글: '%s' ~%d" % [s, a.end.x])
 		for j in range(i + 1, ls.size()):
-			if ls[j][2] or ls[j][1] == s or String(ls[j][1]).strip_edges() == "":
+			if ls[j][1] == s or String(ls[j][1]).strip_edges() == "":
 				continue
 			var x := a.grow(-0.9).intersection((ls[j][0] as Rect2).grow(-0.9))
 			if x.size.x > 0.9 and x.size.y > 0.9:
 				warn("겹친 글: '%s' × '%s'" % [s, ls[j][1]])
 
 func warn(s: String) -> void:
-	# 시각만 다른 같은 겹침은 한 번만
 	var k := RegEx.create_from_string("[0-9]+").sub(s, "0", true)
 	if warns.has(k):
 		return
 	warns[k] = s
-	print("[play] ?? %d줄 %s · %s" % [line_no, S().now(), s])
-	await shot("warn_%d" % warns.size())
+	print("[play] ?? %s · %s" % [last_beat, s])
+	shot("warn_%d" % warns.size())
 
 # ---------- 손 ----------
 func move(p: Vector2) -> void:
@@ -197,13 +205,6 @@ func button(b: int) -> void:
 func click(p: Vector2) -> void:
 	await move(p)
 	await button(MOUSE_BUTTON_LEFT)
-	await RenderingServer.frame_post_draw
-	check_layout()
-
-func wheel(d: int) -> void:
-	n_wheel += 1
-	await button(MOUSE_BUTTON_WHEEL_DOWN if d > 0 else MOUSE_BUTTON_WHEEL_UP)
-	await RenderingServer.frame_post_draw
 
 func key(code: int, uni := 0) -> void:
 	for down in [true, false]:
@@ -215,102 +216,6 @@ func key(code: int, uni := 0) -> void:
 		await frames(1)
 	await frames(1)
 
-func _wheel_at() -> Vector2:
-	if ui()._regions.has("cmp"):
-		return (ui()._regions["cmp"] as Rect2).get_center()
-	if ui()._regions.has("content") and not ui().book:
-		return (ui()._regions["content"] as Rect2).get_center()
-	return Vector2(160, 130)
-
-func _sig() -> String:
-	return str(visible_labels().map(func(l): return [l[0].position, l[1]]))
-
-func seek(s: String, exact := false, need_hit := true) -> Array:
-	await RenderingServer.frame_post_draw
-	var l := find(s, exact)
-	if l.size() and (not need_hit or _can(l[0]) or not ui()._regions.size()):
-		return l
-	if ui()._regions.is_empty():
-		var lim := secs(0.8)   # 깜빡이는 글자는 켜질 때까지
-		while l.is_empty() and Time.get_ticks_msec() < lim:
-			await RenderingServer.frame_post_draw
-			l = find(s, exact)
-		return l
-	# 휠: 한쪽 끝까지, 그다음 반대쪽 끝까지
-	await move(_wheel_at())
-	for d in [1, -1]:
-		for i in 90:
-			var before := _sig()
-			await wheel(d)
-			var l2 := find(s, exact)
-			if l2.size() and (not need_hit or _can(l2[0])):
-				return l2
-			if _sig() == before:
-				break
-	return find(s, exact)
-
-func tap(s: String, opt := false) -> bool:
-	var exact := s.begins_with("=")
-	if exact:
-		s = s.substr(1)
-	var l := await seek(s, exact)
-	if l.is_empty():
-		if not opt:
-			await fail("'%s'가 화면에 없다" % s)
-		return false
-	var p: Vector2 = (l[0] as Rect2).get_center()
-	if not ui().over_button(p):
-		await fail("'%s'는 보이지만 눌리지 않는다" % s)
-		return false
-	n_tap += 1
-	say("누름 '%s'" % l[1])
-	await click(p)
-	return true
-
-func spot(name: String) -> void:
-	# 휴대폰을 막 내린 뒤나 걷는 중이면 멈출 때까지 기다린다
-	var lim := secs(3)
-	while Time.get_ticks_msec() < lim and (m().moving or ui().rise > 0.0):
-		await frames(1)
-	if ui().blocking():
-		await fail("'%s': 방이 가려져 있다" % name)
-		return
-	var idx := _find_spot(name)
-	for i in 3:
-		if idx >= 0 or m().view == "W":
-			break
-		await button(MOUSE_BUTTON_RIGHT)   # 지금 보는 화면에 없으면 뒤로 나가서 걸어간다
-		await _still()
-		idx = _find_spot(name)
-	if idx < 0:
-		await fail("'%s' 자리가 없다" % name)
-		return
-	var h: Array = m().spots()[idx]
-	if m().view == "W":
-		if not await walk_to(h) or not await aim(h, idx):
-			return
-	else:
-		await move(m().cam.unproject_position(m()._hs_pos(h)).clamp(Vector2(1, 1), Vector2(318, 238)))
-		await frames(3)
-		if m().hover != idx:
-			await fail("%s의 '%s' 위에 마우스를 올려도 이름이 뜨지 않는다" % [m().view, name])
-			return
-		if ui().over_button(get_viewport().get_mouse_position()):
-			await fail("%s의 '%s' 자리를 화면 버튼이 가린다" % [m().view, name])
-			return
-	n_tap += 1
-	say("방 '%s'" % name)
-	await button(MOUSE_BUTTON_LEFT)
-	await _still()
-
-func _find_spot(name: String) -> int:
-	var hs: Array = m().spots()
-	for i in hs.size():
-		if m()._hs_label(hs[i]) == name or hs[i][3] == name:
-			return i
-	return -1
-
-# ---------- 걷기 ----------
 # 마우스를 이만큼 움직인 것처럼 (걷는 동안의 시선)
 func turn_by(dyaw: float, dpitch: float) -> void:
 	var ev := InputEventMouseMotion.new()
@@ -327,6 +232,66 @@ func hold(code: Key, down: bool) -> void:
 	ev.pressed = down
 	Input.parse_input_event(ev)
 
+# 화면에 보이는 글 가운데 이 글이 든 것
+func find(s: String) -> Array:
+	for l in visible_labels():
+		if String(l[1]).strip_edges() == s and ui().over_button((l[0] as Rect2).get_center()):
+			return l
+	for l in visible_labels():
+		var t := String(l[1])
+		if (t.begins_with(s) or (t.length() > 2 and s.begins_with(t))) and ui().over_button((l[0] as Rect2).get_center()):
+			return l
+	return []
+
+func tap(s: String) -> bool:
+	await get_tree().process_frame
+	var l := find(s)
+	if l.is_empty():
+		return false
+	await click((l[0] as Rect2).get_center())
+	return true
+
+func _find_spot(k: String) -> int:
+	var hs: Array = m().spots()
+	for i in hs.size():
+		if hs[i][2] == k:
+			return i
+	return -1
+
+func spot(k: String) -> bool:
+	var lim := secs(3)
+	while now_ms() < lim and (m().moving or ui().rise > 0.0):
+		await frames(1)
+	var idx := _find_spot(k)
+	for i in 2:
+		if idx >= 0 or m().view == "W":
+			break
+		await button(MOUSE_BUTTON_RIGHT)
+		await _still()
+		idx = _find_spot(k)
+	if idx < 0 or ui().blocking():
+		return false
+	var h: Array = m().spots()[idx]
+	if m().view == "W":
+		if not await walk_to(h):
+			return false
+		idx = _find_spot(k)
+		if idx < 0 or not await aim(h, idx):
+			return false
+	else:
+		await move(m().cam.unproject_position(m()._hs_pos(h)).clamp(Vector2(1, 1), Vector2(318, 238)))
+		await frames(3)
+	await button(MOUSE_BUTTON_LEFT)
+	await _still()
+	return true
+
+func _still() -> void:
+	var lim := secs(3)
+	await frames(1)
+	while now_ms() < lim and m().moving:
+		await frames(1)
+
+# ---------- 걷기 ----------
 # 바닥을 10cm 칸으로 나눠 길을 찾는다. 걷는 것 자체는 게임의 충돌을 그대로 거친다
 var _g: AStarGrid2D
 
@@ -360,7 +325,7 @@ func walk_to(h: Array) -> bool:
 	var ready := func(p: Vector2) -> bool:
 		if h[2] == "":
 			return p.distance_to(Vector2(goal.x, goal.z)) < 0.15   # walk: 그 자리까지
-		var eye := Vector3(p.x, m().EYE if m().place == "room" else m().pp.y, p.y)
+		var eye := Vector3(p.x, m().pp.y, p.y)
 		return eye.distance_to(goal) < m().REACH - 0.35 and Vector2(goal.x, goal.z).distance_to(p) > 0.45 and m().clear_sight(eye, goal)
 	if ready.call(here.call()):
 		return true
@@ -386,24 +351,26 @@ func walk_to(h: Array) -> bool:
 	if way.is_empty():
 		await fail("'%s'까지 걸어갈 길이 없다" % h[3])
 		return false
-	var lim := secs(25)
+	var lim := secs(40)
+	Engine.time_scale = minf(fast, 2.0)
 	hold(KEY_W, true)
 	# 앞쪽 0.3m 길목을 보며 걷는다 (느린 컴퓨터에서는 한 장에 10cm 넘게 가서, 칸마다 밟으려 하면 지나친다)
 	var at := 0
-	while at < way.size() - 1 and Time.get_ticks_msec() < lim:
+	while now_ms() < lim and not (at >= way.size() - 2 and ready.call(here.call())):
 		var me: Vector2 = here.call()
 		for k in range(at, mini(at + 6, way.size())):
 			if (Vector2(way[k]) * 0.1).distance_to(me) < 0.2:
 				at = k
 		var d: Vector2 = Vector2(way[mini(at + 3, way.size() - 1)]) * 0.1 - me
-		if at >= way.size() - 2 or d.length() < 0.05:
+		if d.length() < 0.03:
 			break
 		turn_by(wrapf(atan2(-d.x, -d.y) - m().yaw, -PI, PI), clampf(-0.1 - m().pitch, -0.3, 0.3))
 		await get_tree().process_frame
 	hold(KEY_W, false)
 	await frames(8)
+	Engine.time_scale = fast
 	n_walk += way.size() * 0.1
-	if Time.get_ticks_msec() >= lim:
+	if now_ms() >= lim:
 		await fail("'%s'로 걸어가다 막혔다 (%.2f, %.2f)" % [h[3], m().pp.x, m().pp.z])
 		return false
 	return true
@@ -411,7 +378,7 @@ func walk_to(h: Array) -> bool:
 func aim(h: Array, idx: int) -> bool:
 	var lim := secs(4)
 	var on := 0
-	while Time.get_ticks_msec() < lim:
+	while now_ms() < lim:
 		var d: Vector3 = m()._hs_pos(h) - m().pp
 		turn_by(clampf(wrapf(atan2(-d.x, -d.z) - m().yaw, -PI, PI), -0.5, 0.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()) - m().pitch, -0.5, 0.5))
 		await frames(1)
@@ -422,193 +389,193 @@ func aim(h: Array, idx: int) -> bool:
 	await fail("'%s'를 바라봐도 집히지 않는다 (대신 '%s', 자리 %.2f, %.2f)" % [h[3], m().spots()[o][3] if o >= 0 else "없음", m().pp.x, m().pp.z])
 	return false
 
-func _still() -> void:
-	var lim := secs(3)
-	await frames(1)
-	while Time.get_ticks_msec() < lim and m().moving:
-		await frames(1)
-	await RenderingServer.frame_post_draw
-	check_layout()
-
-func speed(v: float) -> void:
-	if v == 30.0 and String(S().guide.get("id", "")) in ["wait", "dawn"]:
-		v = 6.0   # 할 일이 없을 때 T는 제 빠르기와 가장 빠른 것만 오간다
-	for i in 3:
-		if m().time_scale == v:
-			return
-		await key(KEY_T)
-
-func until(target: float) -> void:
-	await speed(120.0)
-	_skip3d = true
-	Engine.time_scale = 4.0
-	var last := -1.0
-	var stuck := 0
-	while S().t < target and S().ending.is_empty():
-		if target - S().t < 90.0:
-			await speed(30.0)
-		elif m().time_scale == 6.0:
-			await speed(120.0)   # 누가 문 앞에 오면 시간이 제 빠르기로 돌아온다
-		await frames(1)
-		stuck = stuck + 1 if S().t == last and S().voice.is_empty() else 0   # 전화가 오면 시계가 멈춘다
-		last = S().t
-		if stuck > 2000:
-			await fail("시간이 흐르지 않는다")
-			break
-		if Engine.get_process_frames() % 60 == 0:
-			await RenderingServer.frame_post_draw
-			check_layout()
-	_skip3d = false
-	Engine.time_scale = 1.0
-	await speed(6.0)
-
+# ---------- 놀기 ----------
 func _run() -> void:
-	await frames(5)
-	ui().rec_on = true
-	await frames(3)
-	var lines := FileAccess.get_file_as_string(path).split("\n")
-	for i in lines.size():
-		line_no = i + 1
-		var ln := lines[i].strip_edges()
-		if ln == "" or ln.begins_with("#"):
-			continue
-		var sp := ln.split(" ", true, 1)
-		var a: String = sp[1].strip_edges() if sp.size() > 1 else ""
-		await step(sp[0], a)
-	print("[play] ===== 끝 %s · %s · 누름 %d · 휠 %d · 걸음 %.0fm · 실패 %d · 살필 것 %d · %d초" % [path.get_file(), S().now(), n_tap, n_wheel, n_walk, fails.size(), warns.size(), (Time.get_ticks_msec() - t0) / 1000])
-	for f in fails:
-		print("[play] 실패 ", f)
-	for k in warns:
-		print("[play] 살필 것 ", warns[k])
-	get_tree().quit(1 if fails.size() else 0)
+	await frames(6)
+	if ui().title:
+		await tap("시작")
+		await frames(3)
+		if ui().title:
+			await tap("시작")
+	var last := clock
+	var began := false
+	var beat_seen := ""
+	while not ended:
+		await frames(1)
+		if ui().title:
+			if clock - last < 1.0:
+				continue
+			if path == "이어하기" and Save.list().has("auto"):
+				if not await tap("이어 하기"):
+					await fail("이어 하기가 없다")
+				await frames(4)
+				last = clock
+				continue
+			if not began:
+				await fail("시작하지 않는다")
+			print("[play] 처음 화면으로 돌아왔다")
+			await shot("end")
+			_finish()
+			return
+		last = clock
+		began = true
+		if Engine.get_process_frames() % 40 == 0:
+			await get_tree().process_frame
+			check_layout()
+		if path == "이어하기" and m().tale.beat != beat_seen and m().tale.beat != "":
+			await pause(3.0)
+			if not ui().title and ui().black < 0.5 and not ui().held and ui().hero.is_empty():
+				beat_seen = m().tale.beat
+				for i in 4:
+					if ui().pause:
+						break
+					await key(KEY_ESCAPE)
+					await pause(0.8)
+				if not await tap("처음 화면으로"):
+					await fail("멈춤 화면이 안 뜬다")
+				await frames(5)
+				continue
+		if clock > 4200.0:
+			await fail("끝나지 않는다")
+			_finish()
+			return
+		await _step()
 
-func step(c: String, a: String) -> void:
-	match c:
-		"tap": await tap(a)
-		"tap?": await tap(a, true)
-		"see":
-			if (await seek(a, false, false)).is_empty():
-				await fail("'%s'가 보이지 않는다" % a)
-		"nosee":
-			await RenderingServer.frame_post_draw
-			if not find(a).is_empty():
-				await fail("'%s'가 아직 보인다" % a)
-		"spot": await spot(a)
-		"hud":
-			var lim := secs(3)
-			while Time.get_ticks_msec() < lim and (m().moving or ui().rise > 0.0):
-				await frames(1)
-			var items := ["언니 폰", "초아 폰", "수첩"] if ui().have_unni else ["초아 폰", "수첩"]
-			if S().pro != "":
-				items = ["초아 폰"]
-			if ui().blocking() or not a in items:
-				await fail("'%s' 그림이 없다" % a)
-				return
-			n_tap += 1
-			say("그림 '%s'" % a)
-			if m().view == "W":
-				await key(KEY_N if a == "수첩" else (KEY_TAB if a == "언니 폰" or not ui().have_unni else KEY_Q))
-				lim = secs(3)
-				while Time.get_ticks_msec() < lim and ui().up != "" and ui().rise < 1.0:
-					await frames(1)
-				if not ui().blocking():
-					await fail("'%s'가 열리지 않는다" % a)
-				return
-			var spot := Vector2.ZERO
-			for it in ui().hud_items():
-				if it[0] == a:
-					spot = (it[2] as Rect2).get_center()
-			await move(spot)
-			await frames(3)
-			if not m().label.visible or m().label.text != a:
-				await fail("'%s' 그림 위에 이름이 뜨지 않는다" % a)
-			await click(spot)
-			lim = secs(3)
-			while Time.get_ticks_msec() < lim and ui().up != "" and ui().rise < 1.0:
-				await frames(1)
-		"turn":
-			await move(Vector2(160, 234))
-			await button(MOUSE_BUTTON_LEFT)
-			await _still()
-		"back":
+var stuck_task := ""
+var stuck_t := 0.0
+
+func _step() -> void:
+	var u := ui()
+	if u.black > 0.5 or u.pause or not u.hero.is_empty() or m().led or m().moving:
+		return
+	# 한 가지 일을 너무 오래 못 하고 있으면 막힌 것이다
+	var tk: String = str(u.task.get("t", ""))
+	if tk != stuck_task:
+		stuck_task = tk
+		stuck_t = clock
+	elif tk != "" and clock - stuck_t > 240.0:
+		await fail("'%s'에서 막혔다" % tk)
+		stuck_t = clock
+	# 고를 말
+	if u.up != "" and u.rise > 0.95:
+		if not S().opts.is_empty() and S().opts["ph"] == u.up and u.nav[u.up]["view"] == S().opts["app"] + ":":
+			var list: Array = S().opts["list"]
+			await pause(0.8)
+			if not S().opts.is_empty():
+				await tap(list[rng.randi_range(0, list.size() - 1)])
+			return
+		var c: Dictionary = S().call.get(u.up, {})
+		if not c.is_empty():
+			if c["st"] == "ring":
+				await pause(1.0)
+				await tap("받기")
+			elif (c["opts"] as Array).size():
+				await pause(0.8)
+				if (c["opts"] as Array).size():
+					await tap(c["opts"][0])
+			elif tk == "전화 끊기":
+				await pause(2.0)
+				await tap("끊기")
+			return
+	var goal: Array = u.task.get("goal", [])
+	var ch = m().tale.ch
+	if path == "누움" and ch and ch.get("nap_ok") and S().flags.has("sleepy") and u.up == "" and not ch.lying:
+		await spot("!bed")
+		return
+	for g in goal:
+		if not g in ["unni", "choa"]:
+			continue
+		if u.up == g:
+			if u.nav[g]["view"] == "calls" and u.task["app"] == "calls":
+				await pause(0.8)
+				await tap(u.task["id"])
+			elif not u.lock_card.is_empty() and u.nav[g]["view"] == "lock":
+				await pause(0.8)
+				await tap("새 문자 1통")
+			elif u.nav[g]["id"] != u.task.get("id", ""):
+				await button(MOUSE_BUTTON_RIGHT)
+			return
+		if m().view != "W":
 			await button(MOUSE_BUTTON_RIGHT)
 			await _still()
-		"type":
-			for ch in a:
-				await key(ch.to_upper().unicode_at(0), ch.unicode_at(0))
-		"enter": await key(KEY_ENTER)
-		"esc": await key(KEY_ESCAPE)
-		"key": await key(OS.find_keycode_from_string(a))
-		"say":
-			for i in 80:
-				var cur: Dictionary = S().talk.get("cur", {})
-				if not (cur.has("say") or cur.has("me") or cur.has("think")):
-					break
-				await click(Vector2(160, 120))
-		"until": await until(Story.sec(a))
-		"pass": await until(S().t + float(a) * 60.0)
-		"ring":
-			var lim5 := S().t + 1800.0
-			while S().voice.is_empty() and S().t < lim5:
-				if m().time_scale == 6.0:
-					await speed(120.0)   # 전화가 오면 제 빠르기로 돌아온다 (main.gd)
-				await frames(1)
-			await speed(6.0)
-			if S().voice.is_empty():
-				await fail("기다려도 전화가 오지 않는다")
-		"await":
-			var lim2 := S().t + 2400.0
-			await speed(120.0)
-			while find(a).is_empty() and (S().t < lim2 or ui().title) and S().ending.is_empty():
-				await RenderingServer.frame_post_draw
-			await speed(6.0)
-			if find(a).is_empty():
-				await fail("기다려도 '%s'가 나오지 않는다" % a)
-		"look":
-			for i in 10:
-				turn_by(float(a) / 10.0, 0.0)
-				await frames(1)
-		"walk":
-			var q := a.split(" ")
-			await walk_to([Vector3(float(q[0]), 0, float(q[1])), 0.1, "", a])
-		"expect":
-			var lim3 := secs(60)
-			Engine.time_scale = 3.0
-			while Time.get_ticks_msec() < lim3 and find(a).is_empty():
-				await RenderingServer.frame_post_draw
-			Engine.time_scale = 1.0
-			if find(a).is_empty():
-				await fail("기다려도 '%s'가 나오지 않는다" % a)
-			check_layout()
-		"black":
-			var lim4 := secs(60)
-			while Time.get_ticks_msec() < lim4 and (ui().cards.size() or not ui().cine.is_empty()):
-				await click(Vector2(160, 120))
-				await get_tree().create_timer(0.15).timeout
-		"ending":
-			if S().ending.is_empty():
-				await fail("엔딩이 아니다")
+		await pause(0.6)
+		await key(KEY_TAB if g == "unni" or not u.have_unni else KEY_Q)
+		await pause(0.4)
+		return
+	if u.up != "":
+		if tk == "언니가 어디 갔는지 찾아보기":
+			for id in ["mj", "dg", "mom", "self"]:
+				if S().flags.has("read_unni_chats_" + id):
+					continue
+				if u.nav["unni"]["view"] == "home":
+					await tap("메신저")
+				elif u.nav["unni"]["view"] == "chats:":
+					await pause(2.0)
+					await button(MOUSE_BUTTON_RIGHT)
+				else:
+					await tap(S().room("unni", "chats", id)["name"])
+				await frames(4)
 				return
-			if a != "" and String(S().ending["title"]) != a:
-				await fail("엔딩이 '%s'이다 (기대 '%s')" % [S().ending["title"], a])
-			for i in 80:
-				await RenderingServer.frame_post_draw
-				check_layout()
-				if find("처음부터 다시").size():
-					break
-				var l := find("받기", true)
-				await click(l[0].get_center() if l.size() else Vector2(160, 120))
-			say("엔딩 '%s'" % S().ending["title"])
-		"have":
-			var kv := a.split(" ")
-			var ok := false
-			match kv[0]:
-				"clue": ok = S().clues.has(kv[1])
-				"got": ok = S().got.has(kv[1])
-				"flag": ok = S().flags.has(kv[1])
-				"noflag": ok = not S().flags.has(kv[1])
-				"view": ok = m().view == kv[1]
-			if not ok:
-				await fail("확인: %s" % a)
-		"shot": await shot(a)
-		_: await fail("모르는 명령 " + c)
+			return
+		idle += get_process_delta_time()
+		if not u.held and idle > 1.5:
+			idle = 0.0
+			await button(MOUSE_BUTTON_RIGHT)
+		return
+	if m().cam_feed:
+		idle += get_process_delta_time()
+		if idle > 9.0:
+			idle = 0.0
+			await button(MOUSE_BUTTON_RIGHT)
+		return
+	if m().view == "HL":
+		for c in "0917":
+			await pause(0.35)
+			await key(KEY_0 + int(c), c.unicode_at(0))
+		await pause(1.5)
+		return
+	if path == "딴짓" and m().tale.free and rng.randf() < 0.02:
+		await _poke()
+		return
+	if goal.size():
+		for g in goal:
+			if g in ["C3", "HL"] and m().view == g:
+				return
+			if ch and (ch.did as Dictionary).has(String(g).trim_prefix("!")) and goal.size() > 1:
+				continue
+			await pause(0.5)
+			if not await spot(g):
+				await frames(10)
+			return
+	elif m().view != "W":
+		await button(MOUSE_BUTTON_RIGHT)
+		await _still()
+	elif m().place == "bus":
+		turn_by(rng.randf_range(-0.12, 0.10), 0.0)
+	else:
+		turn_by(sin(clock * 0.7) * 0.03, 0.0)   # 할 일이 없으면 고개를 돌린다
+
+# 딴짓: 아무 물건이나 누르거나 폰을 뒤적인다
+func _poke() -> void:
+	if rng.randf() < 0.3 and not ui().no_phone:
+		await key(KEY_TAB)
+		await pause(1.0)
+		for i in 6:
+			await get_tree().process_frame
+			if ui().up != "" and ui().hits.size():
+				await click((ui().hits[rng.randi_range(0, ui().hits.size() - 1)][0] as Rect2).get_center())
+			await pause(0.6)
+		for i in 4:
+			if ui().up != "" and not ui().held:
+				await button(MOUSE_BUTTON_RIGHT)
+		return
+	var hs: Array = m().spots().filter(func(h): return not h[2] in ["HL", "!bell", "!closet", "!phone"])
+	if hs.is_empty():
+		return
+	var h: Array = hs[rng.randi_range(0, hs.size() - 1)]
+	print("[play] %4d초 딴짓: %s" % [int(clock), h[3]])
+	await spot(h[2])
+	await pause(2.0)
+	if m().view != "W":
+		await button(MOUSE_BUTTON_RIGHT)
+		await _still()

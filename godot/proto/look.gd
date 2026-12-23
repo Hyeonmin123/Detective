@@ -1,7 +1,7 @@
 # 초아 얼굴과 몸을 방 안에서 확인한다: --proto=look --cam=거리,높이,옆(도) --light=on --out=그림.png [--shape=blink:1] [--walk=걸음] [--eyes=값]
 extends Node3D
 
-const Trace := preload("res://proto/trace.gd")
+const Trace := preload("res://scripts/trace.gd")
 const Choa := preload("res://proto/choa.gd")
 
 func setup(m: Node) -> void:

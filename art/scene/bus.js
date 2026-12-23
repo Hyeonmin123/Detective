@@ -35,6 +35,17 @@ function rider(parent, x, z, { hair = 0x14100e, coat = [40, 44, 56], lean = 0, c
   return g;
 }
 
+// 앞 유리 위의 빨간 시계. 시각마다 그림을 따로 뽑아 게임에서 바꿔 끼운다 (export.html)
+export const clockTex = hm => canvasTex(64, (c, n, r, h) => {
+  c.fillStyle = '#080204'; c.fillRect(0, 0, n, h); c.fillStyle = '#ff3a20';
+  const G = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 1, 1], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7] };
+  let x = 7;
+  for (const ch of hm) {
+    if (ch === ':') { c.fillRect(x, 4.6, 2.6, 2.2); c.fillRect(x, 9.8, 2.6, 2.2); x += 6; continue; }
+    G[ch].forEach((row, j) => { for (let i = 0; i < 3; i++) if (row & (4 >> i)) c.fillRect(x + i * 3, 2 + j * 2.6, 2.6, 2.2); }); x += 12;
+  }
+}, { h: 16, seed: 547 });
+
 export function busScene() {
   const root = new THREE.Group(); root.name = 'BusRoot';
   const g = new THREE.Group(); g.name = 'Cabin'; root.add(g);
@@ -69,10 +80,16 @@ export function busScene() {
   // 좌석: 통로 양쪽으로 둘씩. 초아는 오른쪽 창가(x 0.9, z 0)
   const tint = [58, 62, 92];
   for (let k = 0; k < 5; k++) for (const x of [-0.92, -0.44, 0.44, 0.92]) { if (k === 0 && x === 0.92) continue; seat(g, x, -0.82 * k, tint); }
-  rider(g, 0.44, -0.82 * 2 + 0.12, { lean: 0.22, coat: [70, 62, 50] });
-  rider(g, -0.92, -0.82 * 1 + 0.12, { hair: 0x2c1c12, coat: [92, 84, 80], lean: 0.3 });
-  rider(g, -0.44, -0.82 * 3 + 0.12, { cap: 0x23262e, coat: [30, 32, 38] });
-  rider(g, 0.92, -0.82 * 4 + 0.12, { hair: 0x4a4844, coat: [58, 70, 58], lean: -0.12 });
+  // 승객 여섯: 게임에서 한 명씩 내린다 (Rider0이 가장 먼저). 초아까지 일곱이다
+  const R = [
+    [-0.44, 4, { hair: 0x2a2622, coat: [66, 58, 74] }],
+    [0.92, 4, { hair: 0x4a4844, coat: [58, 70, 58], lean: -0.12 }],
+    [-0.44, 3, { cap: 0x23262e, coat: [30, 32, 38] }],
+    [0.44, 3, { hair: 0x201814, coat: [96, 78, 62], lean: 0.05 }],
+    [-0.92, 1, { hair: 0x2c1c12, coat: [92, 84, 80], lean: 0.3 }],
+    [0.44, 2, { lean: 0.22, coat: [70, 62, 50] }],
+  ];
+  R.forEach(([x, k, o], i) => { rider(root, x, -0.82 * k + 0.12, o).name = `Rider${i}`; });
 
   // 앞: 운전석 칸막이, 앞 유리, 빨간 시계
   bx(g, [-HW, 0, ZF + 0.55], [-0.25, 1.0, ZF + 0.58], trim);
@@ -80,11 +97,7 @@ export function busScene() {
   for (const x of [-HW, 0, HW]) bx(g, [x - 0.03, 0.75, ZF - 0.04], [x + 0.03, 1.62, ZF], trim);
   rider(g, -0.72, ZF + 0.42, { y: 1.05, cap: 0x101418, coat: [70, 84, 104] });
   rb(g, [0.12, 1.68, ZF], [0.72, 1.86, ZF + 0.05], M({ color: 0x0a0a0c }), 0.01, 1);
-  add(g, new THREE.PlaneGeometry(0.54, 0.14), Mglow(0xffffff, 1.2), [0.42, 1.77, ZF + 0.053], [0, 0, 0], { cast: false }).material = Object.assign(M({ color: 0, emissive: 0xffffff, emissiveIntensity: 1.3, emissiveMap: canvasTex(64, (c, n, r, h) => {
-    c.fillStyle = '#080204'; c.fillRect(0, 0, n, h); c.fillStyle = '#ff3a20';
-    const D = { 2: ['111', '001', '111', '100', '111'], 4: ['101', '101', '111', '001', '001'], 0: ['111', '101', '101', '101', '111'], ':': ['0', '1', '0', '1', '0'] };
-    let x = 7; for (const ch of '22:40') { D[ch].forEach((row, j) => [...row].forEach((v, i) => v === '1' && c.fillRect(x + i * 3, 2 + j * 2.6, 2.6, 2.2))); x += D[ch][0].length * 3 + 3; }
-  }, { h: 16, seed: 547 }) }), { name: 'BUS_CLOCK' });
+  add(g, new THREE.PlaneGeometry(0.54, 0.14), Mglow(0xffffff, 1.2), [0.42, 1.77, ZF + 0.053], [0, 0, 0], { cast: false }).material = Object.assign(M({ color: 0, emissive: 0xffffff, emissiveIntensity: 1.3, emissiveMap: clockTex('22:40') }), { name: 'BUS_CLOCK' });
 
   // ---------- 창밖 ----------
   const road = new THREE.Group(); road.name = 'Road'; root.add(road);

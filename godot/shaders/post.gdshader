@@ -1,5 +1,5 @@
 // PS1식 후처리: 채널당 5비트(15비트 색) + 4x4 순서 디더링. art/post.py와 같은 계산
-// 휴대폰이나 수첩을 들면 방을 흐리게(blur), 문 앞 카메라를 볼 때는 감시 카메라처럼(cctv)
+// 휴대폰을 들면 방을 흐리게(blur), 문 앞 카메라를 볼 때는 감시 카메라처럼(cctv)
 shader_type canvas_item;
 uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float fade = 0.0;   // 0 = 그대로, 1 = 검정 (장면 전환)
@@ -8,7 +8,7 @@ uniform float cctv = 0.0;
 uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
-const float CAM_H = 140.0 / 240.0;   // 카메라 화면의 높이 (phone_ui.gd의 CAM_H)
+const float CAM_H = 1.0;             // 카메라 화면의 높이 (화면 전체)
 
 float rnd(vec2 p) {
 	return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453);
@@ -42,7 +42,7 @@ void fragment() {
 		g *= 1.0 - 0.42 * smoothstep(0.5, 2.0, r2);
 		COLOR = vec4(g * (1.0 - fade), 1.0);
 	} else if (blur > 0.01) {
-		// 24번 찍어 섞는다 (휴대폰이나 수첩을 든 동안만)
+		// 24번 찍어 섞는다 (휴대폰을 든 동안과 졸릴 때만)
 		vec3 c = vec3(0.0);
 		for (int i = 0; i < 24; i++) {
 			float f = float(i) + 0.5;

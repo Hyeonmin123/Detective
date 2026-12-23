@@ -1,4 +1,6 @@
-# 움직임 기록: 걸은 길, 고개의 방향, 연 문을 고르게(초당 30번) 적어 두었다가 그 시각의 것을 돌려준다
+# 움직임 기록: 걸은 길, 고개의 방향, 연 문을 고르게(초당 30번) 적어 두었다가 그 시각의 것을 돌려준다.
+# 6장에서 적은 것을 4장에서 되살린다
+class_name Trace
 extends RefCounted
 
 const RATE := 30.0
@@ -40,3 +42,13 @@ func at(tt: float) -> Dictionary:
 	var j := mini(i + 1, pos.size() - 1)
 	var k := f - i
 	return {"pos": pos[i].lerp(pos[j], k), "yaw": lerpf(yaw[i], yaw[j], k), "pitch": lerpf(pitch[i], pitch[j], k)}
+
+func pack() -> Dictionary:
+	return {"t": t, "pos": pos, "yaw": yaw, "pitch": pitch, "events": events.duplicate(true)}
+
+func unpack(d: Dictionary) -> void:
+	t = d["t"]
+	pos = d["pos"]
+	yaw = d["yaw"]
+	pitch = d["pitch"]
+	events = d["events"].duplicate(true)

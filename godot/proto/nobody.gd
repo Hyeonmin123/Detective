@@ -2,10 +2,10 @@
 #   godot --path . -- --proto=nobody            화면으로 보기
 #   godot --path . --write-movie x.avi --fixed-fps 30 -- --proto=nobody     영상으로 뽑기
 #   ... --fixed-fps 30 -- --proto=nobody --shots=12,40.5 --dir=폴더          그 시각의 화면만 찍기
-# 확정 전이라 게임 이야기와는 이어지지 않는다 (export_presets.cfg에서 뺀다)
+# [확정] 4장 끝에 넣을 장면이다. 넣기 전까지는 여기 두고 실행 파일에서 뺀다 (export_presets.cfg)
 extends Node3D
 
-const Trace := preload("res://proto/trace.gd")
+const Trace := preload("res://scripts/trace.gd")
 const Choa := preload("res://proto/choa.gd")
 const EYE := 1.5
 const AJAR := 0.17                                  # 옷장 문이 다 닫히지 않는다
@@ -64,7 +64,9 @@ func setup(main: Node) -> void:
 	m.set_process_input(false)
 	m.set_process_unhandled_input(false)
 	m.dread.set_process(false)
-	m.pro.set_process(false)
+	m.tale.set_process(false)
+	m.closet.set_process(false)
+	m.closet.visible = false                         # 이 장면의 옷을 따로 건다
 	m.state["light"] = "off"
 	m.state["phone"] = "desk"
 	m.apply_state()
@@ -79,11 +81,6 @@ func setup(main: Node) -> void:
 			RenderingServer.render_loop_enabled = false        # 소리만 뽑을 때
 		elif a.begins_with("--dir="):
 			shot_dir = a.substr(6)
-	for f in DirAccess.get_files_at("res://proto/snd"):
-		if f.ends_with(".wav") or f.ends_with(".wav.import"):
-			var n := f.get_slice(".", 0)
-			if not sfx.bank.has("n_" + n):
-				sfx.bank["n_" + n] = load("res://proto/snd/%s.wav" % n)
 	sfx.place = "room"
 	sfx.sky = 0.0
 	sfx.fridge = true
@@ -171,7 +168,7 @@ func _closet() -> void:
 		# 초아의 가방은 아직 어깨에 있다
 		if c.x > 0.95 and c.x < 1.32 and c.z > 2.96 and c.z < 3.36 and c.y > 0.03 and c.y < 0.6 and bb.size.x < 0.5:
 			g.visible = false
-	var n: Node3D = m._load_glb("res://proto/clothes.glb")
+	var n: Node3D = m._load_glb("res://assets/clothes.glb")
 	add_child(n)
 	var zs := {"G8": 2.425, "G0": 2.50, "G4": 2.585, "G1": 2.665, "G9": 3.035, "G3": 3.115, "G2": 3.21, "G7": 3.31, "G5": 3.43, "G6": 3.55}   # 가운데가 한 사람만큼 비어 있다
 	for k in zs:

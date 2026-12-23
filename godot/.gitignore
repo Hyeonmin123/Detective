@@ -4,4 +4,4 @@
 # glb를 불러올 때 Godot가 꺼내 놓는 텍스처 (다시 불러오면 생긴다)
 assets/*_[0-9]*.png
 proto/choa_*.png
-proto/clothes_*.png
+assets/clothes_cl_*.png
