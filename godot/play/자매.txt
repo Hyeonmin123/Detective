@@ -51,7 +51,7 @@ pass 0
 walk 2.35 7.9
 shot 00i_open
 walk 2.35 6.45
-expect 노란 '1'이 뜬 곳
+expect 노란 '1'이 뜬 책상
 shot 00j_room
 # --- 방: 책상 ---
 spot 책상 위
@@ -114,25 +114,20 @@ tap =ㅋㅋ
 have got di_name
 back
 tap 윤도겸
-tap =.
 tap =대리님
 tap =요
-have got dgs_dot
 have got dg_yo
 back
 tap 박은태
 tap =팀장님
-tap =.
 tap =습니다
-have got bt_dot
 have got bt_sm
 back
 tap 성과분석팀
 tap =넵
 tap =ㅎㅎ
-tap =네.
 have got dg_nep
-have got dgs_ne
+have got dg_hh
 back
 tap 차승호
 back
@@ -237,14 +232,21 @@ have flag d1_open
 tap 수첩
 tap 추리
 shot 09_d1
-tap 언니가 나에게 보낸 메시지
+see 메시지가 왔을 때
+tap =식은 컵라면
+see 오른쪽에서 맞는 단서를
+shot 09_d1_wrong
+tap =두고 간 휴대폰
 tap 엄마한테 13초
-tap 답 맞춰 보기
+tap 언니가 회사 폰으로
+tap 누가 언니 계정에
 have flag solved_d1
 tap 단서
 tap 생각
-tap 말투
+tap =말투
 shot 10_book
+tap 할 일
+shot 10_todo
 tap 닫기
 # --- 가짜 언니의 말투 ---
 tap 언니 폰
@@ -254,8 +256,8 @@ tap =초아야
 have got fk_choa
 back
 tap 엄마
-tap =ㅎㅎ.
-have got fk_hhdot
+tap =ㅎㅎ
+have got fk_hh
 back
 back
 # --- 112 신고 ---
@@ -340,13 +342,27 @@ until 03:21
 # --- 추리 2 ---
 hud 수첩
 tap 추리
-tap 언니 회사 PC를
-tap 한꺼번에 사라진
+tap 새벽에 켜진 회사
 tap 언니 계정을 쓰는 또
-tap 답 맞춰 보기
+tap "박 팀장님이랑
+tap 박 팀장이 언니
 have flag solved_d2
 shot 18_d2
 tap 닫기
+# --- 말 없는 전화 ---
+ring
+shot 18a_ring
+hud 초아 폰
+tap 받기
+expect (아무 말 안
+shot 18b_call
+tap (아무 말 안
+expect 저쪽도 말 안
+shot 18c_call
+expect 막내 지금 어디야
+expect 새 단서: 말 없는 전화
+have clue voiceless
+back
 # --- 3막: 손잡기 ---
 until 03:41
 have flag act3
@@ -465,13 +481,34 @@ back
 until 04:12
 hud 수첩
 tap 추리
-tap 못 믿는다
 tap 오자마자 읽힌
+tap 출장 때 로그인
 tap 회색 공용차
 shot 27_d3
-tap 답 맞춰 보기
+tap 빼면 안 된다
 have flag solved_d3
 tap 닫기
+# --- 두 번째 전화: 끊지 않고 도겸에게 보낸다 ---
+ring
+hud 초아 폰
+tap 받기
+expect 끊지 말고 도겸한테
+shot 28a_call
+tap 언니 폰
+tap 말풍선
+tap 윤도겸
+tap 언니인 척 답장하기
+tap =대답만
+tap 대답만 보내기
+tap =넵
+tap 보내기
+expect 저쪽 방에서 울렸어
+shot 28b_ring
+have clue ring_dg
+expect 들켰어
+back
+back
+tap 내리기
 # --- 순돌이 문장 ---
 until 04:42
 have flag sundol_in
@@ -489,18 +526,18 @@ tap 내리기
 until 04:51
 hud 수첩
 tap 추리
+tap 전화 너머에서
+tap 회사에서만 쓰던
+tap 도겸에게 말한
+tap 출장 때 로그인
 tap =윤도겸
-tap 회색 공용차
-tap 회사 주차 스티커
-tap 오자마자 읽힌
-tap 답 맞춰 보기
+tap 형사한테 이 이름
 have flag solved_d4
 shot 29_d4
 tap 언니는 지금 어디
 tap 사진 찍은 곳은
 tap 7번 버스
 tap 시골집은 회사
-tap 답 맞춰 보기
 have flag solved_d5
 shot 30_d5
 tap 닫기

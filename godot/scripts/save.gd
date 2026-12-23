@@ -5,7 +5,7 @@
 extends RefCounted
 class_name Save
 
-const VER := 1
+const VER := 2              # 0.7.0: 추리와 할 일을 담는 방식이 바뀌어 0.6.0의 저장은 읽지 않는다
 const MARKS := {"t2": "02:00", "t3": "03:40", "t4": "05:20"}
 
 static var dir := "user://save"      # ""이면 저장하지 않는다 (화면 찍기, 클릭 점검)

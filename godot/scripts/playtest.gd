@@ -12,6 +12,7 @@
 #   type 글자       키보드로 친다      enter / esc
 #   say             문 앞 대화를 고를 것이 나올 때까지 눌러 넘긴다
 #   until 05:30     T 키로 빨리 돌려 그 시각까지      pass 3  게임 시간 3분
+#   ring            초아 폰에 전화가 올 때까지 (게임 시간 30분까지)
 #   await 글자      글자가 보일 때까지 기다린다 (게임 시간 40분까지)
 #   ending          엔딩을 끝 쪽(처음부터 다시)까지 눌러 넘긴다
 #   look 1.2        고개를 돌린다 (라디안)     expect 글자  글자가 보일 때까지 기다린다 (현실 시간 60초까지)
@@ -143,6 +144,10 @@ func check_layout() -> void:
 	if (u.rise > 0.0 and u.rise < 1.0) or u.cards.size() or not u.cine.is_empty():
 		return
 	var ls := visible_labels()
+	for q in u.mark_at:
+		for l in ls:
+			if String(l[1]).strip_edges() != "1" and q.grow(-0.5).intersects(l[0]):
+				warn("노란 표시와 겹친 글: '%s'" % l[1])
 	for i in ls.size():
 		var a: Rect2 = ls[i][0]
 		var s: String = ls[i][1]
@@ -426,6 +431,8 @@ func _still() -> void:
 	check_layout()
 
 func speed(v: float) -> void:
+	if v == 30.0 and String(S().guide.get("id", "")) in ["wait", "dawn"]:
+		v = 6.0   # 할 일이 없을 때 T는 제 빠르기와 가장 빠른 것만 오간다
 	for i in 3:
 		if m().time_scale == v:
 			return
@@ -443,7 +450,7 @@ func until(target: float) -> void:
 		elif m().time_scale == 6.0:
 			await speed(120.0)   # 누가 문 앞에 오면 시간이 제 빠르기로 돌아온다
 		await frames(1)
-		stuck = stuck + 1 if S().t == last else 0
+		stuck = stuck + 1 if S().t == last and S().voice.is_empty() else 0   # 전화가 오면 시계가 멈춘다
 		last = S().t
 		if stuck > 2000:
 			await fail("시간이 흐르지 않는다")
@@ -540,6 +547,15 @@ func step(c: String, a: String) -> void:
 				await click(Vector2(160, 120))
 		"until": await until(Story.sec(a))
 		"pass": await until(S().t + float(a) * 60.0)
+		"ring":
+			var lim5 := S().t + 1800.0
+			while S().voice.is_empty() and S().t < lim5:
+				if m().time_scale == 6.0:
+					await speed(30.0)
+				await frames(1)
+			await speed(6.0)
+			if S().voice.is_empty():
+				await fail("기다려도 전화가 오지 않는다")
 		"await":
 			var lim2 := S().t + 2400.0
 			await speed(120.0)

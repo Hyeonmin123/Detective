@@ -73,15 +73,14 @@ hud 수첩
 tap 추리
 shot 03_list
 tap 가짜 언니는 누굴까
-tap 답 맞춰 보기
-see 골라야 한다
+see 아직 못 찾았다
+shot 03_lost
+tap 모른 채 넘어가기
+tap 모른 채 넘어가기
+tap 모른 채 넘어가기
 tap =석주원
-tap 주원 오빠 차
-tap 건물 앞의 차
-tap 옛날 번호를
 shot 04_wrong
-tap 답 맞춰 보기
-see 고칠 수 있다
+tap 형사한테 이 이름
 shot 05_wrong
 have flag culprit_sent
 tap 닫기

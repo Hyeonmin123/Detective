@@ -261,6 +261,11 @@ func _ready() -> void:
 	sfx = SfxScript.new()
 	add_child(sfx)
 	story.sfx.connect(sfx.play_text)
+	story.rang.connect(func(): time_scale = 6.0)
+	story.voiced.connect(func(_t, snd):
+		if snd != "":
+			sfx.play(snd, {"hangup": -10.0, "breath": -2.0}.get(snd, -5.0)))
+	story.chapter.connect(func(_n): sfx.play("boom", -15.0))
 	story.notified.connect(func(ph, chat, _w, _t): sfx.notify(ph, String(chat)))
 	_build_ui()
 	dread = Dread.new()
@@ -292,6 +297,8 @@ func _ready() -> void:
 		var target := Story.sec(_ff)
 		while story.t < target:
 			story.tick(1.0)
+			if not story.voice.is_empty():
+				Voice.hangup(story)   # 건너뛰는 동안 온 전화는 받지 않은 것으로 친다
 		ui.cine = {}
 	apply_state()
 	door_now = door_to
@@ -752,7 +759,7 @@ var save_in := SAVE_EVERY
 func can_save() -> bool:
 	return Save.dir != "" and ui != null and not ui.title and story.pro == "" and place == "room" and story.ending.is_empty() \
 		and not story.flags.has("end") and not ui.talking() and ui.cards.is_empty() and ui.cine.is_empty() \
-		and door_a <= 0.0 and not pro.step in ["wait", "r_first"]
+		and door_a <= 0.0 and not pro.step in ["wait", "r_first"] and story.voice.is_empty()
 
 func save_now(slot: String) -> bool:
 	if not can_save():
@@ -762,7 +769,7 @@ func save_now(slot: String) -> bool:
 	st["at"] = "W"
 	var ok := Save.write(slot, {"v": Save.VER, "hm": story.now(), "mode": story.mode, "day": Time.get_datetime_string_from_system(false, true).substr(0, 16),
 		"story": story.snapshot(), "state": st, "pos": pp, "yaw": yaw, "pitch": pitch,
-		"ui": {"have_unni": ui.have_unni, "unlocked": ui.unlocked, "ded_sel": ui.ded_sel.duplicate(true)},
+		"ui": {"have_unni": ui.have_unni, "unlocked": ui.unlocked},
 		"pro": {"step": pro.step, "done": pro.done.duplicate()}})
 	if ok:
 		ui.saved_hm = story.now()
@@ -966,7 +973,8 @@ func _build_ui() -> void:
 func _process(delta: float) -> void:
 	var vp := get_viewport()
 	if not ui.title and not ui.pause and story.pro == "" and ui.cards.is_empty() and ui.cine.is_empty() and place == "room":
-		story.tick(delta * time_scale)
+		_story_time(delta)
+	ui.speed = time_scale
 	_autosave(delta)
 	_places(delta)
 	if ui.cine.get("p", -1) != _cine_p:
@@ -985,6 +993,7 @@ func _process(delta: float) -> void:
 	ui.lock_code = pro.code if place == "hall" and view == "HL" else null
 	sfx.hush = not ui.cards.is_empty() or not ui.cine.is_empty()
 	sfx.car_idle = state["car"] == "juwon"
+	_voice_sound(delta)
 	_ear()
 	_update_mouse()
 	if walking():
@@ -1022,6 +1031,45 @@ func _process(delta: float) -> void:
 					l.visible = ph
 				elif tg == "police_blue":
 					l.visible = not ph
+
+# 이야기의 시계. 전화가 이어지는 동안에는 멈추고, 꼭 해야 하는 일이 남았으면 그 자리에서 기다린다.
+# T로 시간을 넘기면 기다리지 않는다. 기다리던 끝에 할 일이 생기면 제 빠르기로 돌아온다
+func _story_time(delta: float) -> void:
+	Voice.tick(story, delta)
+	ui.held = false
+	if not story.voice.is_empty():
+		story.hold_tick(delta * 6.0)
+	else:
+		var dt := delta * time_scale
+		var h := Guide.hold(story) if time_scale == 6.0 and story.talk.is_empty() else -1.0
+		if h >= 0.0 and story.t + dt >= h:
+			ui.held = true
+			story.tick(maxf(0.0, h - story.t))
+			story.hold_tick(dt)
+			if not story.seen_think.has("held"):
+				story.seen_think["held"] = true
+				story.flashed.emit("할 일을 마칠 때까지 시계가 기다립니다")
+		else:
+			story.tick(dt)
+	var was := String(story.guide.get("id", ""))
+	Guide.tick(story)
+	if was in ["wait", "dawn"] and not String(story.guide.get("id", "")) in ["wait", "dawn", ""]:
+		time_scale = 6.0
+
+# 전화 소리: 울리는 동안 진동이 되풀이되고, 이어지면 저쪽 방의 소리가 깔린다
+var _ring_in := 0.0
+
+func _voice_sound(delta: float) -> void:
+	var v: Dictionary = story.voice
+	var quiet: bool = ui.pause or ui.title
+	sfx.line = "" if quiet or v.get("st", "") != "on" or v.get("mute", false) else String(story.D["voice"][v["id"]]["line"])
+	if v.get("st", "") != "ring" or quiet:
+		_ring_in = 0.0
+		return
+	_ring_in -= delta
+	if _ring_in <= 0.0:
+		_ring_in = 3.0
+		sfx.play("ring", -8.0)
 
 const MID := Vector2(160, 120)
 
@@ -1100,29 +1148,56 @@ func _unread(k: String) -> bool:
 		"V6": return story.spot_new("C8")
 	return story.spot_new(k)
 
-# 볼 곳 표시: 안 본 곳은 노란 '1' (메신저의 안 읽음 표시와 같다), 본 곳은 가까이 갔을 때만 작은 흰 점
+# 볼 곳 표시. 노란 '1'은 지금 할 일을 하는 자리에만 뜬다(메신저의 안 읽음 표시와 같다). 나머지는 작은 흰 점.
+# 프롤로그에서는 아직 할 일이 하나뿐이라 안 본 곳마다 '1'이 뜬다. 글과 겹치는 것은 phone_ui가 걸러 낸다
 func _find_marks(free: bool) -> void:
 	ui.marks = []
+	ui.arrow = 0.0
+	ui.back_glow = false
 	if not free:
 		return
+	var led: bool = story.pro == "" and story.task_force.is_empty()
+	var goals: Array = []
+	for w in story.guide.get("at", []) if led else []:
+		goals.append_array(w.get("view", []))
+	if state["phone"] != "desk":
+		goals.erase("!phone")
 	var hs := spots()
+	var shown := false
+	var lost := -1
 	for i in hs.size():
 		if view == "HL":
 			break   # 번호판: 숫자가 빛나고 있어 표시가 필요 없다
+		var k: String = hs[i][2]
 		var rch := _hs_reach(hs[i])
-		var fresh := _unread(hs[i][2])
-		if rch == 0 or (rch == 1 and not fresh):
+		var goal := k in goals
+		var fresh := goal if led else _unread(k)
+		if goal and rch == 0:
+			lost = i
+		if rch == 0 or (rch == 1 and not fresh and not (led and _unread(k))):
 			continue
 		var at := cam.unproject_position(_hs_pos(hs[i]))
-		if not Rect2(4, 4, 312, 232).has_point(at) or (view == "C6" and not fresh):
+		if not Rect2(6, 6, 308, 228).has_point(at) or (view == "C6" and not fresh):
+			if goal:
+				lost = i
 			continue
 		if view == "C6":
 			at = Vector2(124, 178)
-		if at.y > 178 and ui.clock < ui.thought_until:
-			continue   # 생각 자막 위에 겹치지 않게
-		if at.x < 170 and at.y > 18 and at.y < ui._task_h:
-			continue   # 할 일 글 위에도
-		ui.marks.append({"at": at, "k": 1.0 if rch == 2 else 0.75, "fresh": fresh, "on": i == hover})
+		shown = shown or goal
+		ui.marks.append({"at": at, "k": 1.0 if rch == 2 else 0.75, "fresh": fresh, "on": i == hover, "goal": goal})
+	if goals.is_empty() or shown:
+		return
+	if lost < 0:
+		ui.back_glow = view != "W"
+		return
+	# 지금 볼 곳이 안 보인다: 앞쪽이면 가려진 자리에 옅게, 옆이나 뒤면 고개를 돌릴 쪽에 화살표
+	var p := _hs_pos(hs[lost])
+	var q := cam.global_transform.affine_inverse() * p
+	var at := cam.unproject_position(p)
+	if q.z < -0.1 and Rect2(12, 12, 296, 210).has_point(at):
+		ui.marks.append({"at": at, "k": 0.75, "fresh": true, "on": false, "goal": true, "far": true})
+	else:
+		ui.arrow = 1.0 if q.x > 0.0 else -1.0
 
 # 문 앞 카메라: 문이 닫힌 채 문 앞 사람과 이야기하는 동안 방 대신 복도를 보여 준다.
 # 초인종 자리에 달린 카메라가 복도를 내다보는 그림. 사람 모델이 정해지면 여기에 세운다(지금은 빈 복도).
@@ -1347,6 +1422,13 @@ func _unhandled_input(ev: InputEvent) -> void:
 			ui.book = not ui.book
 			return
 		if ev.keycode == KEY_T:
+			if not story.voice.is_empty():
+				return           # 통화 중에는 시간을 넘길 수 없다
+			if time_scale == 6.0 and not String(story.guide.get("id", "")) in ["wait", "dawn", ""] and story.pro == "":
+				story.flashed.emit("할 일이 남은 채로 시간을 빨리 돌립니다")
+			if String(story.guide.get("id", "")) in ["wait", "dawn"]:
+				time_scale = 120.0 if time_scale == 6.0 else 6.0   # 할 일이 없으면 한 번에 다음 일까지
+				return
 			time_scale = {6.0: 30.0, 30.0: 120.0, 120.0: 6.0}[time_scale]
 			return
 	if ui.blocking():
@@ -1764,9 +1846,21 @@ func _run_ui(cmds: String) -> void:
 			"report":
 				var rp := a.split(":")
 				story.do_report(rp[0], Array(rp[1].split(",", false)) if rp.size() > 1 else [], rp.size() > 2 and rp[2] == "quiet")
-			"ded":
-				var dp := a.split(":")
-				story.deduce(dp[0], int(dp[1]), Array(dp[2].split(",", false)))
+			"ded": story.ded_pick(a.get_slice(":", 0), a.get_slice(":", 1))   # ded:d1:phone
+			"dans": story.ded_answer(a.get_slice(":", 0), int(a.get_slice(":", 1)))
+			"guide":   # guide:room = 그 단계 앞의 할 일을 모두 끝낸 것으로 친다
+				for st in story.D["steps"]:
+					if st["id"] == a:
+						break
+					story.guided[st["id"]] = story.t
+					story.told[st["id"]] = story.t
+				story.chap = int(Guide.find(story, a).get("ch", 1))
+			"chapter": story.chapter.emit(int(a))
+			"ring":
+				story.t = maxf(story.t, Story.sec("03:34"))
+				Voice.ring(story, a)
+			"answer": ui._call_answer()
+			"vpick": Voice.pick(story, int(a))
 			"clue": story.clue(a)
 			"smsth": ui._goto_sms(ui.up, a)
 			"spick":

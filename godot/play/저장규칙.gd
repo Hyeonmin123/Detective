@@ -21,7 +21,7 @@ func act(s: Story, hm: String, way: int) -> void:
 		"01:35": s.send("mj", s.card("ok"), Story.BASE.duplicate())
 		"01:58": if way == 0: s.do_report("sms", ["slipper", "first"], true)
 		"02:00": if way == 1: s.do_report("call", ["slipper"], false)
-		"03:22": s.deduce("d1", -1, ["first", "ramen"])
+		"03:22": s.ded_pick("d1", "slipper"); s.ded_pick("d1", "phone")
 		"03:45": for th in ["mj", "hn", "di", "tk"]: s.sms_opts(th)
 		"04:12": s.lap_try("wrong"); s.lap_try("sundol0417"); s.album_unlock()
 		"04:55": if way == 1: s.logout_all()
@@ -45,6 +45,14 @@ func play(way: int, cut: bool) -> Story:
 	var s := fresh()
 	var last := ""
 	while s.ending.is_empty() and s.t < s.end_t + 5:
+		# 전화가 온 동안에는 시계가 멈추고 저장하지 않는다 (main.gd와 같다). way 0은 받고, 1은 받지 않는다
+		if not s.voice.is_empty():
+			if way == 0 and s.voice["st"] == "ring": Voice.answer(s)
+			elif s.voice["opts"].size(): Voice.pick(s, 0)
+			Voice.tick(s, 0.5)
+			s.hold_tick(3.0)
+			continue
+		Guide.tick(s)
 		if s.now() != last:
 			last = s.now()
 			act(s, last, way)

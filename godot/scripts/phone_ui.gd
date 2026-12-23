@@ -81,6 +81,7 @@ const IC_LAPTOP := ["laptop", 15, 15]
 const IC_PC := ["pc", 14, 14]
 const IC_MOBILE := ["mobile", 14, 14]
 const IC_DEL := ["del", 8, 8]
+const IC_OK := ["check", 9, 9]
 const IC_MEMO := ["memo", 17, 17]
 
 # ---------- 상태 ----------
@@ -125,12 +126,22 @@ var clock := 0.0
 var _regions := {}            # 휠로 굴릴 자리: 이름 → Rect2
 var _last_up := "choa"
 var marks: Array = []         # 볼 곳 표시 (main.gd가 채운다)
+var arrow := 0.0              # 지금 볼 곳이 화면 밖에 있다: -1 왼쪽, 1 오른쪽
+var back_glow := false        # 지금 볼 곳이 이 화면에 없다: '돌아가기'를 노랗게
+var held := false             # 할 일을 마칠 때까지 시계가 기다리는 중 (main.gd)
+var speed := 6.0              # 시계 빠르기 (main.gd의 time_scale)
+var mark_at: Array[Rect2] = []  # 이번 프레임에 그린 노란 표시 (점검용)
+var busy: Array[Rect2] = []   # 이번 프레임에 글이 놓인 자리. 여기에는 표시를 그리지 않는다
+var chap_at := -100.0         # 새 장의 물음을 보여 주기 시작한 때
+var chap_n := 0
+var _want: Array = []         # 지금 눌러야 하는 밑줄 친 말
+var _task_idle := 0.0
 var label := {}               # 가리킨 것의 이름 {visible, text, position, key}
 var dot := false              # 걷는 중의 가운데 점
 var back_hint := false        # 멈춘 화면: 아래 '돌아가기'
 var sound := {}               # [소리] 자막 {t, until}
 var rep := {"how": "", "facts": [], "quiet": false}   # 112 신고 화면에서 고르는 중인 것
-var ded_sel := {}             # 추리: id → {a, c}
+var ded_name := -1            # 추리: 형사에게 말하려고 고른 이름
 var ded_at := ""              # 추리: 펼친 물음 (한 번에 하나만 펼친다)
 var laptop := false           # 언니 노트북 화면을 보는 중
 var lap_in := ""              # 노트북 비밀번호 입력
@@ -152,6 +163,9 @@ func setup(story: Story, fr: Font, fm: Font, fb: Font, fh: Font) -> void:
 	S.notified.connect(_on_notify)
 	S.heard.connect(_on_heard)
 	S.cine.connect(_on_cine)
+	S.chapter.connect(_on_chapter)
+	S.rang.connect(_on_rang)
+	S.voiced.connect(_on_voiced)
 
 func talking() -> bool:
 	return not S.talk.is_empty()
@@ -171,15 +185,31 @@ func _process(delta: float) -> void:
 	if not cine.is_empty() and clock - float(cine["at"]) > CINE_LEN[cine["p"]]:
 		_cine_next()
 	var k := S.task()
-	var kt := String(k.get("t", "")) + String(k.get("sub", ""))
+	var kt := String(k.get("t", "")) + (String(k.get("sub", "")) if S.pro != "" else "")
 	if kt != _task_t and not blocking():
 		_task_t = kt
-		_task_show = 8.0 if kt != "" else 0.0
-	if _task_show > 0.0 and not blocking() and (banner.is_empty() or clock >= banner["until"]):
-		_task_show -= delta
+		_task_show = TASK_LONG if kt != "" else 0.0
+		_task_idle = 0.0
+	if not blocking():
+		if _task_show > 0.0:
+			_task_show -= delta
+			_task_idle = 0.0
+		else:
+			# 한참 그대로면 무엇을 하면 되는지 다시 크게 보여 준다
+			_task_idle += delta
+			if _task_idle > 28.0:
+				_task_show = TASK_LONG
+	# 할 일이 없을 때: 다음 일까지 시간을 넘길 수 있다고 알려 준다
+	var idle: bool = S.pro == "" and String(k.get("id", "")) in ["wait", "dawn"] and hush < 0.5
+	if idle and prompt.is_empty() and speed == 6.0:
+		prompt = {"keys": ["T"], "t": "다음 일까지 시간 넘기기", "idle": true}
+	elif prompt.has("idle") and (not idle or speed > 6.0):
+		prompt = {}
 	if rise != target:
 		rise = move_toward(rise, target, delta / 0.18)
 	queue_redraw()
+
+const TASK_LONG := 12.0
 
 # ---------- 그리기 도구 ----------
 # 층: 캔버스 조각을 차례로 꺼내 쓴다. 자르는 자리(clip)가 있으면 그 밖으로는 그려지지 않는다.
@@ -417,9 +447,11 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 				id = ""
 			if id != "":
 				var have: bool = S.got.has(id)
+				if not have and id in _want:
+					_glow(Rect2(xx - 2, yy - 2, w + 4, 15), 4)
 				if have:
 					rr(Rect2(xx - 1, yy - 1, w + 2, 13), 2, Color(th["got"], 1.0))
-				# 마침표 하나처럼 좁은 글은 밑줄과 누르는 자리를 넓힌다
+				# 한 글자처럼 좁은 말은 밑줄과 누르는 자리를 넓힌다
 				var ex := maxf(0.0, (7.0 - w) / 2)
 				for k in int(w + ex * 2):
 					if have or k % 2 == 0:
@@ -432,6 +464,7 @@ func draw_lines(lines: Array, x: float, y: float, c: Color, th: Dictionary, regi
 func _draw() -> void:
 	hits.clear()
 	rec.clear()
+	mark_at.clear()
 	_regions.clear()
 	WS = maxf(1.0, get_viewport().get_final_transform().get_scale().x)
 	for r in _pool:
@@ -499,11 +532,27 @@ func _draw_hud() -> void:
 		at(Vector2(11, 7), 0.8)
 		tx(0, 0, Story.hm(S.talk_now()), Color.WHITE, 12, 1.0)   # 문 앞에서 시간을 끌면 시계도 간다
 		at()
+		if not talk and S.pro == "":
+			_clock_state(11 + tw("00:00", 12) * 0.8 + 6, 9.4)
+	busy.clear()
+	var cap := _captions(talk)       # 자막 자리를 먼저 잡고, 표시는 그 자리를 비켜 그린다
+	busy.append(Rect2(256, 207, 58, 30))   # 오른쪽 아래 휴대폰과 수첩 그림
+	if back_hint:
+		busy.append(Rect2(132, 224, 56, 13))
+	if not prompt.is_empty():
+		busy.append(Rect2(90, 211, 140, 14))
+	if _banner_on():
+		busy.append(Rect2(190, 4, 126, 30))
 	if hush < 0.5:
 		_draw_task()
+	if not toast.is_empty() and clock < toast["until"]:
+		busy.append(Rect2(30, maxf(38.0, _task_h + 5), 260, 14))
+	if chap_n > 0 and clock > chap_at and clock < chap_at + 6.0:
+		busy.append(Rect2(30, 88, 260, 40))
 	if not talk:
 		_draw_marks()
 		_draw_prompt()
+		_draw_chapter()
 	if lock_code != null:
 		# 도어락: 누른 번호
 		for i in 4:
@@ -519,24 +568,98 @@ func _draw_hud() -> void:
 			_hud_item(it[1], it[2])
 	if _banner_on():
 		_notice(309.0, 24.0 if cam_on() else 7.0)
-	# 자막은 아래 가운데 한 자리에 글자만. 소리가 위, 초아의 생각이 아래. 문 앞 대화 중에는 대화가 생각을 대신한다
+	if not S.voice.is_empty():
+		_call_pill(309.0, 38.0)
+	for c in cap:
+		if c.has("bg"):
+			var y: float = c["y"]
+			grad(Rect2(0, y - 26, 320, 34), Color(0, 0, 0, 0), Color(0, 0, 0, 0.45))
+			dr(Rect2(0, y + 8, 320, 240 - y - 8), Color(0, 0, 0, 0.45))
+		_subtitle(c["lines"], c["y"], c["k"], c["c"])
+	if back_hint and not talk:
+		if back_glow:
+			_glow(Rect2(134, 225, 52, 11), 4)
+		at(Vector2(160, 228), SM)
+		txc(0, 0, "▼ 돌아가기", YELLOW if back_glow else Color(1, 1, 1, 0.7), 7)
+		at()
+
+# 자막은 아래 가운데 한 자리에 글자만. 소리가 위, 초아의 생각이 아래. 문 앞 대화 중에는 대화가 생각을 대신한다
+func _captions(talk: bool) -> Array:
+	var out: Array = []
 	var y := 206.0 if prompt.is_empty() else 200.0
 	if talk:
 		y = 135.0
 	elif clock < thought_until and S.thoughts.size():
 		var lines := wrapt(String(S.thoughts[-1]["t"]), 300)
 		y -= lines.size() * 10.4
-		grad(Rect2(0, y - 26, 320, 34), Color(0, 0, 0, 0), Color(0, 0, 0, 0.45))
-		dr(Rect2(0, y + 8, 320, 240 - y - 8), Color(0, 0, 0, 0.45))
-		_subtitle(lines, y, 0.8, PANEL_T)
+		out.append({"lines": lines, "y": y, "k": 0.8, "c": PANEL_T, "bg": true})
 		y -= 3
 	if _sound_on():
 		var lines := wrapt(String(sound["t"]), 330)
-		_subtitle(lines, y - lines.size() * 9.4, 0.72, C(25, 26, 27))
-	if back_hint and not talk:
-		at(Vector2(160, 228), SM)
-		txc(0, 0, "▼ 돌아가기", Color(1, 1, 1, 0.7), 7)
+		out.append({"lines": lines, "y": y - lines.size() * 9.4, "k": 0.72, "c": C(25, 26, 27)})
+	for c in out:
+		var w: float = wrap_w(c["lines"]) * float(c["k"])
+		busy.append(Rect2(160 - w / 2, c["y"], w, c["lines"].size() * LH * float(c["k"])))
+	return out
+
+# 시계 옆: 할 일을 기다려 주는 중이면 멈춤, T로 빨리 돌리는 중이면 빨리 감기
+func _clock_state(x: float, y: float) -> void:
+	if held or not S.voice.is_empty():
+		for i in 2:
+			dr(Rect2(x + i * 3.2, y, 1.8, 6.4), C(27, 27, 28, 0.9))
+	elif speed > 6.0:
+		at(Vector2(x, y - 1.0), SM)
+		tx(0, 0, "▶▶" + ("▶" if speed > 60.0 else ""), YELLOW, 7, 1.0)
 		at()
+
+# 새 장이 열릴 때: 이 장에서 풀 물음을 잠깐 띄운다. 이야기는 멈추지 않는다
+func _draw_chapter() -> void:
+	var s := clock - chap_at
+	if chap_n == 0 or s > 6.0:
+		return
+	var a := smoothstep(0.0, 0.8, s) * (1.0 - smoothstep(4.8, 6.0, s))
+	var q := Guide.chapter(S, chap_n)
+	grad(Rect2(0, 70, 320, 24), Color(0, 0, 0, 0), Color(0, 0, 0, 0.62 * a))
+	dr(Rect2(0, 94, 320, 34), Color(0, 0, 0, 0.62 * a))
+	grad(Rect2(0, 128, 320, 24), Color(0, 0, 0, 0.62 * a), Color(0, 0, 0, 0))
+	at(Vector2(160, 92), 0.72)
+	txc(0, 0, "%s 질문" % ["첫 번째", "두 번째", "세 번째", "네 번째"][chap_n - 1], Color(YELLOW, a), 7)
+	at(Vector2(160, 105), 1.05)
+	txc(0, 0, q, Color(1, 1, 1, a), 12)
+	at()
+
+# 노란 테두리: 지금 볼 곳
+func _glow(r: Rect2, rad := 8.0) -> void:
+	var a := 0.5 + 0.5 * sin(clock * 4.2)
+	rr(r.grow(1.0), rad, Color(YELLOW, 0.07 + 0.09 * a), 2, Color(YELLOW, 0.55 + 0.45 * a))
+
+# 지금 할 일을 하는 자리 가운데 이 휴대폰의 것들
+func goals(ph: String) -> Array:
+	return [] if S.pro != "" else S.guide.get("at", []).filter(func(w): return w.get("ph", "") == ph)
+
+func _goal(ph: String, app: String, id := "") -> bool:
+	return goals(ph).any(func(w): return w.get("app", "") == app and (id == "" or id in String(w.get("id", "")).split("|")))
+
+# 목록의 줄. 화면 밖에 있으면 어느 쪽에 있는지 알려 준다
+func _row_goal(r: Rect2, region: Rect2) -> void:
+	if r.position.y > region.end.y - 8:
+		_more = 1
+	elif r.end.y < region.position.y + 8:
+		_more = -1
+	else:
+		_glow(r.grow(-2.0), 8)
+
+var _more := 0                # 노란 줄이 아래(1)나 위(-1)에 더 있다
+
+func _draw_more(region: Rect2) -> void:
+	if _more == 0:
+		return
+	var s := "▼ 아래에 있습니다 (휠)" if _more > 0 else "▲ 위에 있습니다 (휠)"
+	var w := tw(s, 7) + 16
+	var y := region.end.y - 20 if _more > 0 else region.position.y + 5
+	rr(Rect2(SX + SW / 2 - w / 2, y, w, 15), 7, YELLOW)
+	txc(SX + SW / 2, y + 3.5, s, H("1b1706"), 7)
+	_more = 0
 
 func _subtitle(lines: Array, y: float, k: float, c: Color) -> void:
 	for i in lines.size():
@@ -564,7 +687,11 @@ func _hud_item(it: String, r: Rect2) -> void:
 		for k in 3:
 			dr(Rect2(cx - 3, 217 + k * 2.6, 6 - (2 if k == 2 else 0), 0.7), H("8a7a4e"))
 		hit(r, _open_book)
+		if S.pro == "" and S.guide.get("at", []).any(func(w): return w.has("book")):
+			_glow(Rect2(cx - 7, 212, 14, 17), 4)
 	else:
+		if goals(it).size():
+			_glow(Rect2(cx - 6.5, 211, 13, 18.5), 4)
 		var n := S.unread_all(it)
 		var shake := 0.0
 		if banner.get("phone", "") == it and clock < banner.get("until", 0.0) - 3.0:
@@ -608,7 +735,14 @@ func _notice(right: float, y: float) -> void:
 	if can:
 		hit(r, open.bind(ph, String(banner["chat"])))
 
-# 볼 곳 표시: main.gd가 자리를 계산해 준다 [{at, k, fresh, on}]
+# 볼 곳 표시: main.gd가 자리를 계산해 준다 [{at, k, fresh, on, far}]
+# [확정] 노란 '1'은 지금 할 일을 하는 자리에만 뜬다. 자막이나 알림이 놓인 자리에는 그리지 않는다
+func _clear(r: Rect2) -> bool:
+	for b in busy:
+		if b.grow(1.5).intersects(r):
+			return false
+	return true
+
 func _draw_marks() -> void:
 	for m in marks:
 		var p: Vector2 = m["at"]
@@ -616,54 +750,96 @@ func _draw_marks() -> void:
 			continue
 		if m["fresh"]:
 			var s := (9.6 if m["on"] else 7.6) * float(m["k"]) * (1.0 if m["on"] else 1.0 - hush)
+			# 글이나 그림이 놓인 자리면 그 위로(화면 위쪽이면 아래로) 비켜 그린다. 볼 곳이 어디인지는 늘 보여야 한다
+			for i in 4:
+				for b in busy:
+					if b.grow(1.5).intersects(Rect2(p - Vector2(s, s) / 2, Vector2(s, s))):
+						p.y = b.end.y + s / 2 + 3.0 if b.end.y < 90.0 else b.position.y - s / 2 - 3.0
+			if not _clear(Rect2(p - Vector2(s, s) / 2, Vector2(s, s))):
+				continue
+			mark_at.append(Rect2(p - Vector2(s, s) / 2, Vector2(s, s)))
+			var a := 0.55 if m.get("far", false) else 1.0
+			if m.get("goal", false):
+				var u := fmod(clock * 0.8, 1.0)      # 번져 나가는 고리
+				var g := s * (1.0 + u * 0.9)
+				at(p - Vector2(g, g) / 2, g / 40.0)
+				rr(Rect2(0, 0, 40, 40), 10, Color(0, 0, 0, 0), 2, Color(YELLOW, (1.0 - u) * 0.8 * a))
 			at(p - Vector2(s, s) / 2, s / 40.0)
-			rr(Rect2(-2, -1, 44, 46), 9, Color(0, 0, 0, 0.35))
-			rr(Rect2(0, 0, 40, 40), 8, YELLOW)
+			rr(Rect2(-2, -1, 44, 46), 9, Color(0, 0, 0, 0.35 * a))
+			rr(Rect2(0, 0, 40, 40), 8, Color(YELLOW, a))
 			at(p, s / 14.0)
 			txc(0, -6.4, "1", H("1b1706"), 12)
 		else:
+			if not _clear(Rect2(p - Vector2(2, 2), Vector2(4, 4))):
+				continue
 			at(p, 0.25)
 			rr(Rect2(-7, -7, 14, 14), 7, Color(0, 0, 0, 0.45))
 			rr(Rect2(-4, -4, 8, 8), 4, Color(1, 1, 1, 0.92))
+		at()
+	if arrow != 0.0 and hush < 0.5:
+		# 지금 볼 곳이 화면 밖에 있다: 고개를 돌릴 쪽
+		var ax := 160 + arrow * (147.0 + 2.0 * sin(clock * 4.0))
+		at(Vector2(ax, 112), 0.25)
+		rr(Rect2(-22, -26, 44, 52), 10, YELLOW)
+		at(Vector2(ax, 112), 0.8)
+		txc(0, -6, "◀" if arrow < 0.0 else "▶", H("1b1706"), 9)
 		at()
 	if dot:
 		at(Vector2(160, 120), 0.25)
 		rr(Rect2(-6, -6, 12, 12), 6, Color(0, 0, 0, 0.35))
 		rr(Rect2(-3, -3, 6, 6), 3, Color(1, 1, 1, 0.92))
 		at()
-	# 가리킨 것의 이름
+	# 가리킨 것의 이름. 자막과 겹치면 자막 위로 올린다
 	if not label.is_empty() and label["visible"]:
 		var p: Vector2 = label["position"]
 		var kw := 0.0
 		if label["key"]:
 			kw = 10.0
-		rr(Rect2(p.x - 4, p.y - 2.6, tw(label["text"]) * 0.68 + 8 + kw, 12.6), 3, Color(PANEL, 0.78))
+		var lw := tw(label["text"]) * 0.68 + 8 + kw
+		for i in 3:
+			for b in busy:
+				if b.grow(1.0).intersects(Rect2(p.x - 4, p.y - 2.6, lw, 12.6)):
+					p.y = b.position.y - 12.0
+		rr(Rect2(p.x - 4, p.y - 2.6, lw, 12.6), 3, Color(PANEL, 0.78))
 		if kw > 0.0:
 			_keycap(p.x - 1.5, p.y - 0.2, "E")
 		at(p + Vector2(kw, 0), 0.68)
 		tx(0, 0, label["text"], Color.WHITE)
 		at()
 
-# 지금 할 일: 바뀌면 잠깐 크게, 그다음에는 시계 아래 한 줄
+func _task_title(k: Dictionary) -> String:
+	return String(k["t"]) + _task_n(k)
+
+func _task_n(k: Dictionary) -> String:
+	return "  %d/%d" % [k["n"], k["all"]] if int(k.get("all", 0)) > 1 else ""
+
+# 지금 할 일: 바뀌면 크게(어떻게 하는지까지), 그다음에는 시계 아래 한 줄. 한참 그대로면 다시 크게
 func _draw_task() -> void:
 	_task_h = 0.0
 	var k := S.task()
 	if k.is_empty() or talking():
 		return
 	if _task_show > 0.0:
-		var lines := wrapt(String(k["t"]), 210)
-		var sub := wrapt(String(k.get("sub", "")), 210) if k.get("sub", "") != "" else []
+		var lines := wrapt(String(k["t"]), 212)
+		var sub := wrapt(String(k.get("sub", "")), 212) if k.get("sub", "") != "" else []
 		var h := (lines.size() + sub.size()) * LH + 14.0
+		if S.guide_last != "" and S.pro == "" and _task_show > TASK_LONG - 4.0:
+			at(Vector2(11, 24 + h * 0.68), SM)
+			icon(IC_OK, 0, 1.2, H("6fc48c"), 8.0)
+			tx(11, 0, S.guide_last, C(19, 23, 20), 7, 1.0)
+			at()
 		at(Vector2(11, 24), 0.68)
-		tx(0, 0, "할 일", YELLOW, 7, 0.8)
+		tx(0, 0, "할 일" + _task_n(k), YELLOW, 7, 0.8)
 		draw_lines(lines, 0, 12, Color.WHITE, TH["unni"], Rect2(), 0.8)
-		draw_lines(sub, 0, 12 + lines.size() * LH, C(23, 24, 26), TH["unni"], Rect2(), 0.8)
+		draw_lines(sub, 0, 12 + lines.size() * LH, C(25, 26, 27), TH["unni"], Rect2(), 0.8)
 		at()
 		_task_h = 24 + h * 0.68
+		busy.append(Rect2(8, 22, maxf(wrap_w(lines), wrap_w(sub)) * 0.68 + 8, h * 0.68 + 8))
 	else:
 		at(Vector2(11, 23), SM)
-		tx(0, -0.5, String(k["t"]), C(29, 29, 29), 9, 1.2)
+		tx(0, -0.5, _task_title(k), C(29, 29, 29), 9, 1.2)
 		at()
+		busy.append(Rect2(8, 21, tw(_task_title(k)) * SM + 6, 11))
 
 # 조작 안내: 키 모양 상자와 할 일
 func _draw_prompt() -> void:
@@ -712,10 +888,14 @@ func _draw_toast() -> void:
 # 휴대폰을 들고 있을 때 오른쪽: 지금 떠오른 생각 하나, 다른 휴대폰 알림, 버튼
 func _draw_side() -> void:
 	var other := "choa" if up == "unni" else "unni"
-	var y := 14.0
+	var y := 12.0
 	if _banner_on() and banner["phone"] == other and (other == "choa" or have_unni):
 		_notice(309.0, 7.0)
-		y = 38.0
+		y = 36.0
+	if not S.voice.is_empty() and up == "unni":
+		_call_pill(309.0, y)
+		y += 17.0
+	y = _side_task(y)
 	if not toast.is_empty() and clock < toast["until"]:
 		var tl := wrapt(String(toast["t"]), SIDE_W / 0.72)
 		at(Vector2(SIDE, y), 0.72)
@@ -728,7 +908,6 @@ func _draw_side() -> void:
 		draw_lines(sl, 0, 0, C(25, 26, 27), TH["unni"])
 		at()
 		y += sl.size() * LH * 0.72 + 7
-	y = maxf(y, 56.0)
 	if S.thoughts.size():
 		var t: Dictionary = S.thoughts[-1]
 		at(Vector2(SIDE, y), SM)
@@ -758,6 +937,10 @@ func _draw_side() -> void:
 		btns.append(["Q" if up == "unni" else "Tab", "초아 폰" if up == "unni" else "언니 폰", open.bind(other, "")])
 	var bx := SIDE
 	for b in btns:
+		if b[1] in ["초아 폰", "언니 폰"] and goals(other).size() and goals(up).is_empty():
+			_glow(Rect2(bx - 3, 220, _keyw(b[0]) + tw(b[1]) * SM + 8, 13), 4)
+		elif b[1] == "수첩" and S.guide.get("at", []).any(func(w): return w.has("book")) and S.pro == "":
+			_glow(Rect2(bx - 3, 220, _keyw(b[0]) + tw(b[1]) * SM + 8, 13), 4)
 		var kw := _keycap(bx, 222, b[0], 0.9)
 		at(Vector2(bx + kw + 3, 223.4), SM)
 		tx(0, -0.6, b[1], C(24, 25, 26))
@@ -765,6 +948,30 @@ func _draw_side() -> void:
 		at()
 		hit(Rect2(bx - 2, 218, kw + lw + 7, 17), b[2])
 		bx += kw + lw + 10
+
+const CMP_HELP := ["먼저 하고 싶은 말의 뜻을 고르세요.", "보낼 말을 고르세요.", "적어 둔 말투를 골라 언니처럼 고치고 '보내기'를 누르세요."]
+
+# 휴대폰을 든 동안에도 지금 할 일은 늘 보인다. 답장을 쓰는 중이면 지금 고를 것을 알려 준다
+func _side_task(y: float) -> float:
+	var k := S.task()
+	if k.is_empty():
+		return y + 2
+	var sub := String(k.get("sub", ""))
+	var cm: Dictionary = nav[up]["cmp"]
+	if not cm.is_empty():
+		sub = CMP_HELP[int(cm["step"])]
+	var a := wrapt(String(k["t"]), (SIDE_W - 8) / 0.74)
+	var b := wrapt(sub, (SIDE_W - 8) / 0.68) if sub != "" else []
+	var h := 11.0 + a.size() * LH * 0.74 + b.size() * LH * 0.68 + 4.0
+	dr(Rect2(SIDE - 5, y, 1.4, h), YELLOW)
+	at(Vector2(SIDE, y), SM)
+	tx(0, 0.5, "할 일" + _task_n(k), YELLOW, 7)
+	at(Vector2(SIDE, y + 8), 0.74)
+	draw_lines(a, 0, 0, Color.WHITE, TH["unni"])
+	at(Vector2(SIDE, y + 8 + a.size() * LH * 0.74), 0.68)
+	draw_lines(b, 0, 0, C(23, 24, 26), TH["unni"])
+	at()
+	return y + h + 7
 
 func _tone_table(pair: String, y: float) -> void:
 	dr(Rect2(SIDE, y, 118, 0.5), Color(1, 1, 1, 0.16))
@@ -799,6 +1006,9 @@ func _draw_phone(ph: String, oy: float) -> void:
 	var sy := ST
 	var v: Dictionary = nav[ph]
 	var view: String = v["view"]
+	if ph == "choa" and not S.voice.is_empty():
+		view = "voice"           # 전화가 오면 전화 화면이 다른 것을 덮는다
+	_want = goals(ph).filter(func(w): return w.has("expr")).map(func(w): return w["expr"])
 	# 몸체 (선을 가늘게 그리려고 1/4 좌표를 쓴다)
 	var b := Rect2(PHONE.position * 4, PHONE.size * 4)
 	at(Vector2(0, oy), 0.25)
@@ -824,8 +1034,10 @@ func _draw_phone(ph: String, oy: float) -> void:
 		"settings": _v_settings(ph, sy)
 		"memo": _v_memo(ph, sy)
 		"memoth": _v_memoth(ph, sy)
+		"voice": _v_voice(sy)
 	# 상태 표시줄: 시각과 배터리만
-	var dark := view in ["lock", "home"]
+	_want = []
+	var dark := view in ["lock", "home", "voice"]
 	if not dark:
 		fill(Rect2(SX, sy, SW + 1, BAR), th["head"])
 	var sc: Color = C(28, 29, 30) if dark else th["text"]
@@ -836,7 +1048,7 @@ func _draw_phone(ph: String, oy: float) -> void:
 	fill(Rect2(bx + 2, sy + 9, 3.6 if ph == "unni" else 9, 4), YELLOW if ph == "unni" else sc)
 	# 같은 휴대폰에 온 알림은 화면 위에 잠깐
 	var here: bool = (view == "chat" and v["chat"] == banner.get("chat", "")) or (view == "smsth" and "sms:" + String(v.get("sms", "")) == banner.get("chat", "")) or (view == "calls" and banner.get("chat", "") == "calls")
-	if _banner_on() and banner["phone"] == ph and not here and view != "lock":
+	if _banner_on() and banner["phone"] == ph and not here and not view in ["lock", "voice"]:
 		var r := Rect2(SX + 6, sy + BAR + 2, SW - 12, 32)
 		rr(r, 9, H("08090d", 0.97))
 		tx(r.position.x + 10, r.position.y + 5, banner["who"], C(18, 20, 23), 7)
@@ -863,6 +1075,8 @@ func _header(ph: String, sy: float, title: String, back: String, right := "") ->
 	var y := sy + BAR
 	fill(Rect2(SX, y, SW + 1, HEAD), th["head"])
 	dr(Rect2(SX, y + HEAD, SW + 1, 0.8), th["line"])
+	if back != "" and _astray(ph):
+		_glow(Rect2(SX + 4, y + 3, 17, HEAD - 6), 6)
 	icon(IC_BACK, SX + 7, y + 4.5, th["text"])
 	hit(Rect2(SX, y, 28, HEAD), _go.bind(ph, back))
 	var rw := (tw(right, 7) + 14) if right != "" else 0.0
@@ -873,6 +1087,30 @@ func _header(ph: String, sy: float, title: String, back: String, right := "") ->
 		var w := tw(right, 7) + 12
 		rr(Rect2(SX + SW - w - 9, y + 5, w, 13), 6, col)
 		tx(SX + SW - w - 3, y + 7, right, Color.WHITE, 7)
+
+# 지금 볼 곳이 이 화면이나 이 화면의 아래에 없다: '뒤로'를 눌러야 한다
+func _astray(ph: String) -> bool:
+	var gs := goals(ph)
+	if gs.is_empty() or not nav[ph]["cmp"].is_empty():
+		return false
+	var v: Dictionary = nav[ph]
+	for w in gs:
+		var app := String(w.get("app", ""))
+		var id := String(w.get("id", ""))
+		if app == "":
+			return false
+		match String(v["view"]):
+			"home", "lock": return false
+			"chats": if app == "chats": return false
+			"chat": if app == "chats" and v["chat"] == id: return false
+			"csms": if app == "chats" and id == "csms": return false
+			"report": if app == "chats" and id == "112": return false
+			"sms": if app == "sms": return false
+			"smsth": if app == "sms" and v.get("sms", "") == id: return false
+			"memo": if app == "memo": return false
+			"memoth": if app == "memo" and S.D["memo"]["notes"][int(v.get("memo", 0))]["title"] == id: return false
+			_: if app == v["view"]: return false
+	return true
 
 # 큰 글씨 하나 (휴대폰 시계)
 func _big(cx: float, y: float, s: String, c: Color, m: float) -> void:
@@ -932,6 +1170,8 @@ func _v_home(ph: String, sy: float) -> void:
 		var cx := SX + 5 + (i % 4) * 45
 		var cy := sy + 214 + int(i / 4) * 62
 		rr(Rect2(cx + 6, cy, 33, 33), 9, a[3])
+		if _goal(ph, a[0]):
+			_glow(Rect2(cx + 4, cy - 2, 37, 37), 10)
 		var ic: Array = a[2]
 		icon(ic, cx + 22.5 - ic[1] / 2.0, cy + 16.5 - ic[2] / 2.0, Color.WHITE)
 		txc(cx + 22.5, cy + 38, a[1], C(29, 30, 31), 7)
@@ -975,6 +1215,8 @@ func _v_chats(ph: String, sy: float) -> void:
 		tx(SX + 36, y + 19, clip(plain(last.get("t", "")), pw), th["text"] if u > 0 else th["dim"])
 		if u > 0:
 			badge(SX + SW - 8, y + 19, u)
+		if _goal(ph, "chats", id):
+			_row_goal(Rect2(SX, y, SW, ROW), region)
 		hit(Rect2(SX, y, SW, ROW), _goto_chat.bind(ph, id), region)
 		y += ROW
 	# 초아 휴대폰: 언니와 주고받은 문자
@@ -991,7 +1233,10 @@ func _v_chats(ph: String, sy: float) -> void:
 		var r := Rect2(SX + 8, y + 7, SW - 16, 23)
 		frame(r, RED, 8)
 		txc(SX + SW / 2, y + 13, "112 신고하기", RED)
+		if _goal(ph, "chats", "112"):
+			_row_goal(r.grow(3.0), region)
 		hit(r, _go.bind(ph, "report"), region)
+	_draw_more(region)
 	_header(ph, sy, "말풍선", "home" if ph == "unni" else "")
 
 const AV_COL := {"police": [24, 6, 6], "det": [8, 10, 18], "mj": [8, 12, 20], "mom": [20, 12, 14], "cho": [24, 16, 8], "hn": [8, 17, 12], "di": [18, 10, 20],
@@ -1059,10 +1304,15 @@ func _draw_msgs(ph: String, list: Array, ct: float, cb: float, group: bool) -> v
 	# 대화방은 아래(가장 새 말)에 붙여 둔다. scroll은 아래에서 올린 만큼
 	var y: float = (cb - total + v["scroll"]) if total > area else ct
 	y += 2
+	var seen_goal := false
 	for i in list.size():
 		var m: Dictionary = list[i]
 		var mm: Dictionary = meas[i]
 		var f: String = m["f"]
+		for id in _want:
+			if not seen_goal and not S.got.has(id) and String(m["t"]).contains("[[" + id + "|"):
+				_more = -1 if y + mm["h"] < ct + 16 else (1 if y > cb - 16 else 0)
+				seen_goal = _more == 0
 		if y > SB + 20 or y + mm["h"] < ct - 40:
 			y += mm["h"]
 			continue
@@ -1112,6 +1362,7 @@ func _draw_msgs(ph: String, list: Array, ct: float, cb: float, group: bool) -> v
 				if _show_time(list, i) or one:
 					_time(ph, m, bx - 4, yy + bh - 9, true, region)
 		y += mm["h"]
+	_draw_more(region)
 
 # 보낸 시각 (답장 시각도 단서라 누를 수 있다) + 안 읽은 '1'
 func _time(ph: String, m: Dictionary, x: float, y: float, right: bool, region: Rect2) -> void:
@@ -1173,6 +1424,8 @@ func _compose_bar(ph: String, y: float, id: String) -> void:
 	var r := Rect2(SX + 9, y + 7, SW - 18, 24)
 	rr(r, 9, th["acc"])
 	txc(SX + SW / 2, y + 13, "언니인 척 답장하기", th["acc_t"])
+	if goals(ph).any(func(w): return w.get("id", "") == id and (w.get("write", false) or S.guide["alarm"])):
+		_glow(r.grow(1.0), 10)
 	hit(r, _open_cmp.bind(ph))
 
 func chip(x: float, y: float, label: String, on: bool, th: Dictionary, cb: Callable, region := Rect2()) -> float:
@@ -1242,7 +1495,7 @@ func _composer(ph: String, py: float, id: String) -> void:
 				tx(SX + 10, y + 5.5, slot, th["dim"], 7)
 				x = SX + 42
 				var base: String = Story.BASE[slot]
-				var base_label: String = {"말끝": "그대로", "맞춤법": "됐", "마침표": "없음"}.get(slot, "빼기")
+				var base_label: String = {"말끝": "그대로", "맞춤법": "됐"}.get(slot, "빼기")
 				var all: Array = [base]
 				all.append_array(opts)
 				for o in all:
@@ -1349,6 +1602,8 @@ func _v_sms(ph: String, sy: float) -> void:
 			_avatar(id, nm, SX + 8, y + 6)
 			tx(SX + 36, y + 5, clip(nm, SW - 48, 11), th["text"], 11)
 			tx(SX + 36, y + 19, "초아 이름으로 문자 쓰기", th["dim"], 7)
+			if _goal(ph, "sms", id):
+				_row_goal(Rect2(SX, y, SW, ROW), region)
 			hit(Rect2(SX, y, SW, ROW), _goto_sms.bind(ph, id), region)
 			y += ROW
 			continue
@@ -1368,8 +1623,11 @@ func _v_sms(ph: String, sy: float) -> void:
 			badge(SX + SW - 8, y + 19, u)
 		elif S.sms_opts(id).size() > 0:
 			rr(Rect2(SX + SW - 14, y + 21, 6, 6), 3, th["acc"])   # 보낼 말이 있다
+		if _goal(ph, "sms", id):
+			_row_goal(Rect2(SX, y, SW, ROW), region)
 		hit(Rect2(SX, y, SW, ROW), _goto_sms.bind(ph, id), region)
 		y += ROW
+	_draw_more(region)
 	_header(ph, sy, "문자", "home")
 
 func _sms_last(id: String) -> float:
@@ -1438,6 +1696,8 @@ func _v_memo(ph: String, sy: float) -> void:
 		tx(SX + 8, y + 4, clip(String(n["title"]), SW - 16, 11), th["text"], 11)
 		tx(SX + 8, y + 18, String(n["w"]), th["dim"], 7)
 		fill(Rect2(SX + 6, y + ROW - 1, SW - 12, 1), th["line"])
+		if _goal(ph, "memo", String(n["title"])):
+			_glow(Rect2(SX + 2, y + 1, SW - 4, ROW - 3), 8)
 		hit(Rect2(SX, y, SW, ROW), _goto_memo.bind(ph, i))
 		y += ROW
 	_header(ph, sy, "메모", "home")
@@ -1586,7 +1846,10 @@ func _v_photos(ph: String, sy: float) -> void:
 				fill(Rect2(bx, y + 18, 10, 9), c.lerp(Color(0.95, 0.82, 0.7), 0.45))
 				fill(Rect2(bx - 3, y + 27, 16, 27), c.lerp(Color.BLACK, 0.35))
 		tx(x + 1, y + 57, clip(p["cap"], 86, 7), th["dim"], 7)
+		if _goal(ph, "photos", String(p["cap"])):
+			_row_goal(Rect2(x - 1, y - 1, 89, 68), region)
 		hit(Rect2(x, y, 87, 68), _photo.bind(i), region)   # 사진 아래 이름을 눌러도 열린다
+	_draw_more(region)
 	_header(ph, sy, "사진", "home")
 
 func _v_settings(ph: String, sy: float) -> void:
@@ -1637,7 +1900,7 @@ func _confirm_box(ph: String, sy: float) -> void:
 	hit(b2, _close_confirm)
 
 # ---------- 수첩 ----------
-const BOOK_ROWS := ["cho", "mom", "mj", "hn", "di", "dg", "bt", "dg_self", "fake"]
+const BOOK_ROWS := ["cho", "mom", "mj", "hn", "di", "dg", "bt", "fake"]
 const PAPER_TH := {"acc": Color(5 / 31.0, 5 / 31.0, 6 / 31.0), "acc_t": Color(29 / 31.0, 27 / 31.0, 22 / 31.0),
 	"line": Color(14 / 31.0, 13 / 31.0, 11 / 31.0), "bg": Color(29 / 31.0, 27 / 31.0, 22 / 31.0), "text": Color(5 / 31.0, 5 / 31.0, 6 / 31.0),
 	"got": Color(31 / 31.0, 27 / 31.0, 14 / 31.0), "pick": Color(23 / 31.0, 12 / 31.0, 2 / 31.0)}
@@ -1667,6 +1930,8 @@ func _draw_book() -> void:
 		var on: bool = book_tab == TABS[i][0]
 		var r := Rect2(286, 27 + i * 25.5, 31 if on else 28, 22)
 		rr(r, 3, YELLOW if on else H(TABS[i][2]))
+		if not on and S.guide.get("at", []).any(func(w): return int(w.get("book", -1)) == TABS[i][0]):
+			_glow(r, 4)
 		at(Vector2((294 + r.end.x) / 2, r.position.y + 7), SM)
 		txc(0, 0, TABS[i][1], INK, 11 if on else 9)
 		if TABS[i][0] == 3:
@@ -1690,7 +1955,7 @@ func _draw_book() -> void:
 		4: tall = _book_todo()
 	book_max = maxf(0.0, tall - PH2 + 6)
 	book_scroll = minf(book_scroll, book_max)
-	if _ded_down:        # 정리하기를 눌렀는데 틀렸다: 까닭이 보이게 끝까지 내린다
+	if _ded_down:        # 단서를 골랐다: 다음 물음이나 틀린 까닭이 보이게 끝까지 내린다
 		_ded_down = false
 		book_scroll = book_max
 	layer()
@@ -1785,23 +2050,38 @@ func _book_thoughts() -> float:
 			draw_lines(ls, x + 36, y, INK, PAPER_TH)])
 	return _two(items)
 
-# 할 일: 왼쪽에 지금 할 일과 큰 목표, 오른쪽에 알아 둘 것
+# 할 일: 왼쪽에 이 장의 물음과 지금 할 일, 지금까지 한 일. 오른쪽에 큰 목표와 알아 둘 것
 func _book_todo() -> float:
 	_page(false, book_scroll)
 	var y := 0.0
 	var k := S.task()
+	if S.chap > 0:
+		for l in _wrap_hand(Guide.chapter(S, S.chap), PW2 - 6):
+			tx(0, y, l, INK, 13)
+			y += 20
+		y += 6
 	if not k.is_empty():
 		var lines := wrapt(String(k["t"]), PW2 - 24)
 		var sub := wrapt(String(k.get("sub", "")), PW2 - 24) if k.get("sub", "") != "" else []
 		var h := 26.0 + (lines.size() + sub.size()) * LH
 		rr(Rect2(0, y, PW2 - 4, h), 4, H("f7e6a0"))
 		dr(Rect2(0, y + 5, 3, h - 10), H("d9a400"))
-		tx(12, y + 7, "지금 할 일", H("9a6a00"), 7)
+		tx(12, y + 7, "지금 할 일" + _task_n(k), H("9a6a00"), 7)
 		draw_lines(lines, 12, y + 19, INK, PAPER_TH)
 		draw_lines(sub, 12, y + 19 + lines.size() * LH, INK_DIM, PAPER_TH)
-		y += h + 14
+		y += h + 12
+	var past: Array = S.D["steps"].filter(func(s): return S.guided.has(s["id"]) and S.told.has(s["id"]) and s.has("ch"))
+	past.sort_custom(func(a, b): return S.guided[a["id"]] > S.guided[b["id"]])
+	for s in past:
+		icon(IC_OK, 1.0, y + 2, H("3a8a5a"))
+		var ls := wrapt(String(s["t"]), PW2 - 24)
+		draw_lines(ls, 16, y, INK_DIM, PAPER_TH)
+		y += ls.size() * LH + 4
+	var left := y
+	_page(true)
+	y = 0.0
 	tx(0, y, "오늘 밤", INK, 13)
-	y += 25
+	y += 23
 	for a in S.D["aims"]:
 		if not S.cond(a.get("show")):
 			continue
@@ -1809,49 +2089,60 @@ func _book_todo() -> float:
 		var bad: bool = S.flags.has(a.get("fail", "-"))
 		frame(Rect2(1, y + 1.5, 9, 9), INK, 2)
 		if ok or bad:
-			icon(IC_DEL, 1.5, y + 2, H("3a8a5a") if ok else RED)
+			icon(IC_OK if ok else IC_DEL, 1.2 if ok else 1.5, y + (1.2 if ok else 2.0), H("3a8a5a") if ok else RED)
 		var ls := wrapt(String(a["t"]), PW2 - 24)
 		draw_lines(ls, 18, y, INK_DIM if ok or bad else INK, PAPER_TH)
-		y += ls.size() * LH + 6
-	var left := y
-	_page(true)
-	y = 0.0
+		y += ls.size() * LH + 5
+	y += 8
 	tx(0, y, "알아 둘 것", INK, 13)
-	y += 25
+	y += 23
 	for t in S.D["howto"]:
 		var lines := wrapt(String(t), PW2 - 20)
 		rr(Rect2(2, y + 4.5, 4, 4), 2, H("b0763a"))
 		draw_lines(lines, 12, y, INK, PAPER_TH)
-		y += lines.size() * LH + 9
+		y += lines.size() * LH + 5
 	return left
 
-# 추리 정리: 왼쪽에 물음과 답, 오른쪽에 이 물음의 단서 여섯 장
+# 추리: 왼쪽에 물음과 지금까지 맞힌 것, 지금 풀 작은 물음. 오른쪽에 고를 단서 넉 장
 func _book_deduce() -> float:
 	var ids := S.deductions()
 	if ids.is_empty():
 		_page(false)
-		tx(0, 0, "아직 풀 문제가 없습니다.", INK_DIM)
+		var none := wrapt("아직 풀 문제가 없습니다. 할 일을 따라가면 단서가 모이고, 모이면 여기에 질문이 생깁니다.", PW2 - 8)
+		draw_lines(none, 0, 0, INK_DIM, PAPER_TH)
 		return 0.0
-	# 한 번에 한 물음만 펼친다. 고르지 않았으면 아직 못 푼 첫 물음
+	# 한 번에 한 물음만 펼친다. 고르지 않았으면 할 일이 가리키는 물음, 아니면 아직 못 푼 첫 물음
 	if not ded_at in ids:
 		var left := ids.filter(func(i): return not S.solved(i))
-		ded_at = left[0] if left.size() else ids[-1]
+		var g := String(S.guide.get("ded", ""))
+		ded_at = g if g in left else (left[0] if left.size() else ids[-1])
 	var id := ded_at
 	var d: Dictionary = S.D["deduce"][id]
 	var st: Dictionary = S._ded_st(id)
 	var done := S.solved(id)
+	var link := S.ded_link(id)
 	_page(false, book_scroll)
 	var y := 0.0
 	# 물음은 초아의 손글씨로
 	for l in _wrap_hand(String(d["q"]), PW2 - 6):
 		tx(0, y, l, INK, 13)
 		y += 20
-	y += 8
+	y += 5
+	# 맞힌 작은 물음들
+	for l in S.ded_links(id):
+		if not st["done"].has(l["id"]):
+			break
+		var c: String = st["done"][l["id"]]
+		icon(IC_OK if c != "" else IC_DEL, 0, y + 2, H("3a8a5a") if c != "" else INK_DIM)
+		var yl := wrapt(String(l["yes"]) if c != "" else "모르는 채로 넘어갔다: " + String(l["q"]), PW2 - 20)
+		draw_lines(yl, 13, y, INK_DIM, PAPER_TH)
+		y += yl.size() * LH + 5
 	if done:
+		y += 3
 		if d.has("answers"):
 			var al := wrapt("→ " + String(d["answers"][int(d["correct"])]), PW2 - 8)
 			draw_lines(al, 0, y, H("1d6b46"), PAPER_TH)
-			y += al.size() * LH + 6
+			y += al.size() * LH + 5
 		var ol := wrapt(d["ok"], PW2 - 8)
 		draw_lines(ol, 0, y, INK, PAPER_TH)
 		y += ol.size() * LH + 8
@@ -1861,37 +2152,46 @@ func _book_deduce() -> float:
 			draw_lines(rl, 10, y + 7, INK, PAPER_TH)
 			y += rl.size() * LH + 22
 	else:
-		var sel: Dictionary = ded_sel.get(id, {"a": -1, "c": []})
-		ded_sel[id] = sel
-		for i in d.get("answers", []).size():
-			var no: bool = i in st["aout"]
-			var on: bool = int(sel["a"]) == i
-			var ls := wrapt(d["answers"][i], PW2 - 28)
-			var h := ls.size() * LH + 5
-			rr(Rect2(1, y + 0.5, 11, 11), 5, INK if on else Color(0, 0, 0, 0), 1, Color(INK, 0.35 if no else 0.9))
-			draw_lines(ls, 20, y, Color(INK, 0.38) if no else INK, PAPER_TH)
-			if no:
-				for li in ls.size():
-					dr(Rect2(20, y + li * LH + 6, ls[li][1], 0.9), Color(RED, 0.7))
-			else:
-				hit(Rect2(-4, y - 2, PW2, h), _ded_ans.bind(id, i))
-			y += h
-		if d.has("answers"):
-			y += 8
+		# 지금 풀 작은 물음
+		var ql := wrapt(String(link["q"]) if not link.is_empty() else String(d["last"]), PW2 - 24)
+		var help := "오른쪽에서 맞는 단서를 누르세요" if not link.is_empty() else ("이름을 고르세요" if d.get("accuse", false) else "맞는 답을 누르세요")
+		var bh := ql.size() * LH + 26
+		rr(Rect2(0, y, PW2 - 4, bh), 4, H("f7e6a0"))
+		dr(Rect2(0, y + 5, 3, bh - 10), H("d9a400"))
+		draw_lines(ql, 12, y + 6, INK, PAPER_TH)
+		tx(12, y + 9 + ql.size() * LH, help, H("9a6a00"), 7)
+		y += bh + 9
+		if link.is_empty():
+			var acc: bool = d.get("accuse", false)
+			for i in d["answers"].size():
+				var no: bool = i in st["aout"]
+				var on: bool = acc and ded_name == i
+				var ls := wrapt(d["answers"][i], PW2 - 28)
+				var h := ls.size() * LH + (3 if acc else 7)
+				rr(Rect2(1, y + 0.5, 11, 11), 5, INK if on else Color(0, 0, 0, 0), 1, Color(INK, 0.35 if no else 0.9))
+				draw_lines(ls, 20, y, Color(INK, 0.38) if no else INK, PAPER_TH)
+				if no:
+					for li in ls.size():
+						dr(Rect2(20, y + li * LH + 6, ls[li][1], 0.9), Color(RED, 0.7))
+				else:
+					hit(Rect2(-4, y - 2, PW2, h), _ded_name.bind(i) if acc else _ded_ans.bind(id, i))
+				y += h
+			y += 5
+			if acc:
+				var ok := ded_name >= 0
+				rr(Rect2(0, y, 122, 24), 6, INK if ok else Color(INK, 0.25))
+				txc(61, y + 6, "형사한테 이 이름 말하기", PAPER)
+				if ok:
+					hit(Rect2(0, y, 122, 24), _ded_ans.bind(id, ded_name))
+				y += 32
 		var msg: String = st["msg"]
 		if msg != "":
 			var ml := wrapt(msg, PW2 - 8)
 			draw_lines(ml, 0, y, H("a83228"), PAPER_TH)
 			y += ml.size() * LH + 8
-		var n: int = st["kept"].size() + sel["c"].size()
-		var br := Rect2(0, y, 78, 25)
-		rr(br, 6, INK)
-		txc(39, y + 6.5, "답 맞춰 보기", PAPER)
-		hit(br, _ded_go.bind(id))
-		tx(88, y + 8, "고른 단서 %d / %d" % [n, int(d["need"])], INK_DIM, 7)
-		y += 38
 	# 다른 물음들
 	if ids.size() > 1:
+		y += 4
 		dr(Rect2(0, y, PW2 - 6, 0.8), PAPER2)
 		y += 7
 		for o in ids:
@@ -1904,17 +2204,20 @@ func _book_deduce() -> float:
 			tx(PW2 - 8 - tw(s, 7), y + 2, s, INK_DIM if ok else RED, 7)
 			hit(Rect2(-4, y - 3, PW2, 2 + ql.size() * LH), _ded_show.bind(o))
 			y += 3 + ql.size() * LH
-	# 오른쪽: 단서 여섯 장
+	# 오른쪽: 고를 단서 넉 장. 다 풀었으면 근거로 쓴 단서들
 	_page(true)
-	var cs: Array = S.ded_cards(id)
+	var cs: Array = S.ded_cards(id) if not done and not link.is_empty() else st["done"].values().filter(func(c): return c != "")
+	var lost: bool = not done and not link.is_empty() and S._ded_have(link).is_empty()
 	var cw2 := 92.0
-	var ch := 97.0
-	for i in cs.size():
+	var ch := 141.0
+	for i in cs.size() + (1 if lost else 0):
+		var r := Rect2((i % 2) * (cw2 + 6), 5 + int(i / 2) * (ch + 6), cw2, ch)
+		if i == cs.size():
+			_ded_lost(r, id, link)
+			continue
 		var c: String = cs[i]
-		var kept: bool = c in st["kept"]
-		var out: bool = c in st["out"]
-		var on: bool = not kept and not out and not done and c in ded_sel.get(id, {"c": []})["c"]
-		var r := Rect2((i % 2) * (cw2 + 6), 5 + int(i / 2) * (ch + 5), cw2, ch)
+		var pick: bool = not done and not link.is_empty()
+		var out: bool = pick and c in st["out"].get(link["id"], [])
 		var full: String = S.D["clues"][c]["name"]
 		var nm := wrapt(full, cw2 - 18)
 		var room := int((ch - 14 - nm.size() * 15) / 10.6)
@@ -1922,9 +2225,8 @@ func _book_deduce() -> float:
 		if ls.size() > room:
 			ls = ls.slice(0, room)
 			ls[-1][0][-1][0] = String(ls[-1][0][-1][0]).left(-1) + "…"
-		var ink := Color(INK, 0.35) if out or (done and not kept) else INK
-		var bg := H("dcebd3") if kept else (H("ffeb9c") if on else (H("ebe5d8") if out else H("fdfaf2")))
-		_clue_card(r, nm, [], bg, YELLOW if on else (H("7fb48c") if kept else H("cbbf9f")), ink)
+		var ink := Color(INK, 0.35) if out else INK
+		_clue_card(r, nm, [], H("ebe5d8") if out else (H("fdfaf2") if pick else H("dcebd3")), H("cbbf9f") if pick else H("7fb48c"), ink)
 		var o2 := O
 		at(O + (r.position + Vector2(9, 10 + nm.size() * 15)) * K, K * 0.82)
 		draw_lines(ls, 0, 0, Color(ink, ink.a * 0.75), PAPER_TH)
@@ -1933,9 +2235,24 @@ func _book_deduce() -> float:
 			dr(Rect2(r.position.x + 7, r.position.y + 16, cw2 - 14, 1), Color(RED, 0.8))
 		if rec_on:
 			rec.append([sr(r), full, 1])   # 점검용: 줄이 바뀐 이름도 통째로 찾을 수 있게
-		if not kept and not out and not done:
+		if pick and not out:
 			hit(r, _ded_clue.bind(id, c))
 	return y
+
+# 아직 못 찾은 단서의 자리: 어디를 보면 되는지 적혀 있다
+func _ded_lost(r: Rect2, id: String, link: Dictionary) -> void:
+	frame(r.grow(-1.0), INK_DIM, 4)
+	tx(r.position.x + 9, r.position.y + 9, "아직 못 찾았다", INK_DIM, 11)
+	var ls := wrapt(String(link.get("miss", "단서가 더 필요하다.")), (r.size.x - 14) / 0.82)
+	var o := O
+	at(O + (r.position + Vector2(9, 27)) * K, K * 0.82)
+	draw_lines(ls, 0, 0, INK_DIM, PAPER_TH)
+	at(o, BOOK_K)
+	if S.D["deduce"][id].get("accuse", false):
+		var b := Rect2(r.position.x + 7, r.end.y - 27, r.size.x - 14, 20)
+		rr(b, 5, Color(INK, 0.75))
+		txc(b.get_center().x, b.position.y + 5.5, "모른 채 넘어가기", PAPER, 7)
+		hit(b, _ded_skip.bind(id))
 
 func _wrap_hand(s: String, w: float) -> Array:
 	var out: Array = [""]
@@ -2112,6 +2429,95 @@ func _photo(i: int) -> void:
 		return
 	S.photo_tap(i)
 
+# ---------- 언니 계정에서 온 전화 (초아 폰) ----------
+func _on_chapter(n: int) -> void:
+	chap_n = n
+	chap_at = clock + 0.6
+	_task_show = 0.0
+	_task_t = "-"
+
+func _on_rang() -> void:
+	banner = {"phone": "choa", "chat": "voice", "who": "언니", "text": "음성 전화가 왔습니다", "until": clock + Voice.RING + 3.0}
+	queue_redraw()
+
+var _loud := 0.0              # 전화 너머에서 소리가 나는 동안 (이때까지 물결이 움직인다)
+
+func _on_voiced(t: String, snd: String) -> void:
+	_loud = clock + 3.2 if snd != "" and snd != "hangup" else 0.0
+	if t != "":
+		sound = {"t": "(" + t + ")", "until": clock + 6.0}
+	queue_redraw()
+
+func _call_time() -> String:
+	var n := int(float(S.voice.get("t", 0.0)))
+	return "%d:%02d" % [n / 60, n % 60]
+
+# 초아 폰을 들고 있지 않을 때: 전화가 이어져 있다는 표시
+func _call_pill(right: float, y: float) -> void:
+	if S.voice.get("st", "") != "on":
+		return
+	var s := "언니와 통화 중  " + _call_time()
+	var w := tw(s, 7) * SM + 14
+	dr(Rect2(right - w, y, w, 12), Color(H("1f5a44"), 0.94))
+	rr(Rect2(right - w + 4, y + 4.6, 3, 3), 1, H("7be0ae") if fmod(clock, 1.2) < 0.7 else H("3f8f6c"))
+	at(Vector2(right - w + 10, y + 3.4), SM)
+	tx(0, 0, s, Color.WHITE, 7)
+	at()
+
+func _v_voice(sy: float) -> void:
+	var v: Dictionary = S.voice
+	var on: bool = v["st"] == "on"
+	var mid := SX + SW / 2
+	fill(Rect2(SX, sy, SW + 1, SB - sy), H("14161c"))
+	grad(Rect2(SX, sy, SW + 1, SB - sy), H("1b1f29"), H("0c0d11"))
+	txc(mid, sy + 40, "말풍선 음성 통화", C(18, 19, 21), 7)
+	if not on:
+		var u := fmod(clock * 0.7, 1.0)
+		rr(Rect2(mid - 27 - u * 14, sy + 68 - u * 14, 54 + u * 28, 54 + u * 28), 41, Color(1, 1, 1, 0.09 * (1.0 - u)))
+	rr(Rect2(mid - 27, sy + 68, 54, 54), 27, H("5f7da6"))
+	_big(mid, sy + 82, "언", Color.WHITE, 1.0)
+	txc(mid, sy + 134, "언니", Color.WHITE, 12)
+	txc(mid, sy + 152, _call_time() if on else "전화가 왔습니다", C(21, 22, 24), 9)
+	if on:
+		# 들려오는 소리의 크기. 거의 가만히 있다가 무슨 소리가 나면 움직인다
+		var loud := 0.0 if v.get("mute", false) else (1.0 if clock < _loud else 0.08)
+		for i in 27:
+			var h := 1.2 + loud * 15.0 * absf(sin(clock * (3.0 + i % 5) + i * 1.7)) * (1.0 - absf(i - 13) / 15.0)
+			rr(Rect2(mid - 54 + i * 4, sy + 186 - h / 2, 2, h), 1, Color(1, 1, 1, 0.55))
+	var opts: Array = v["opts"]
+	if opts.size():
+		var y := SB - 66.0 - opts.size() * 29.0
+		for i in opts.size():
+			var r := Rect2(SX + 12, y, SW - 24, 24)
+			rr(r, 9, H("2c313d"))
+			txc(mid, y + 6, String(opts[i]["t"]), Color.WHITE)
+			hit(r, _call_pick.bind(i))
+			y += 29
+	var by := SB - 54.0
+	if on:
+		_call_btn(mid, by, RED, "끊기", _call_hang)
+	else:
+		_call_btn(mid - 42, by, RED, "거절", _call_hang)
+		_call_btn(mid + 42, by, H("2fa36b"), "받기", _call_answer)
+		_glow(Rect2(mid + 42 - 19, by - 3, 38, 38), 19)
+
+func _call_btn(cx: float, y: float, c: Color, t: String, cb: Callable) -> void:
+	rr(Rect2(cx - 16, y, 32, 32), 16, c)
+	icon(IC_CALL, cx - 8, y + 8, Color.WHITE)
+	txc(cx, y + 36, t, C(24, 25, 26), 7)
+	hit(Rect2(cx - 22, y - 4, 44, 52), cb)
+
+func _call_answer() -> void:
+	banner = {}
+	Voice.answer(S)
+
+func _call_hang() -> void:
+	banner = {}
+	Voice.hangup(S)
+
+func _call_pick(i: int) -> void:
+	Voice.pick(S, i)
+
 # ---------- 번호 칸 (잠금 화면, '자료' 앨범) ----------
 func _pad_open(what: String) -> void:
 	pad = {"for": what, "in": "", "msg": ""}
@@ -2220,28 +2626,20 @@ func _ded_show(id: String) -> void:
 	book_scroll = 0.0
 
 func _ded_ans(id: String, i: int) -> void:
-	ded_sel[id]["a"] = i
-	S._ded_st(id)["msg"] = ""
+	S.ded_answer(id, i)
+	ded_name = -1
+	_ded_down = true
+
+func _ded_name(i: int) -> void:
+	ded_name = i
 
 func _ded_clue(id: String, c: String) -> void:
-	var a: Array = ded_sel[id]["c"]
-	S._ded_st(id)["msg"] = ""
-	if c in a:
-		a.erase(c)
-	else:
-		a.append(c)
+	S.ded_pick(id, c)
+	_ded_down = true
 
-func _ded_go(id: String) -> void:
-	var sel: Dictionary = ded_sel.get(id, {"a": -1, "c": []})
-	if S.deduce(id, int(sel["a"]), sel["c"]):
-		book_scroll = 0.0
-	else:
-		# 남은 것과 지워진 것은 고른 목록에서 뺀다
-		var st: Dictionary = S._ded_st(id)
-		sel["c"] = sel["c"].filter(func(c): return not c in st["kept"] and not c in st["out"])
-		if int(sel["a"]) in st["aout"]:
-			sel["a"] = -1
-		_ded_down = true
+func _ded_skip(id: String) -> void:
+	S.ded_skip(id)
+	_ded_down = true
 
 func _on_flash(t: String) -> void:
 	toast = {"t": t, "until": clock + 3.5}
@@ -2251,6 +2649,10 @@ func _open_book() -> void:
 	book = true
 	if S.solved(ded_at):
 		ded_at = ""
+	for w in S.guide.get("at", []):      # 할 일이 수첩에 있으면 그 쪽을 펼친다
+		if w.has("book"):
+			book_tab = int(w["book"])
+			ded_at = String(S.guide.get("ded", ded_at))
 	book_scroll = 0.0
 
 func _close_book() -> void:
@@ -2319,6 +2721,8 @@ func open(ph: String, chat := "") -> void:
 	up = ph
 	_last_up = ph
 	book = false
+	if chat == "voice":
+		chat = ""
 	if chat != "":
 		if ph == "unni" and not unlocked:
 			unlocked = true
@@ -2393,6 +2797,8 @@ func back() -> void:
 		confirm = ""
 	elif book:
 		book = false
+	elif up == "choa" and not S.voice.is_empty():
+		down()                   # 전화 화면: 끊지 않고 폰만 내린다
 	elif up != "":
 		var v: Dictionary = nav[up]
 		if not v["cmp"].is_empty():
@@ -2955,7 +3361,6 @@ func load_failed() -> void:
 func restore(u: Dictionary) -> void:
 	have_unni = u["have_unni"]
 	unlocked = u["unlocked"]
-	ded_sel = u["ded_sel"]
 	nav["unni"]["view"] = "home" if unlocked else "lock"
 	nav["choa"]["view"] = "chats"
 	saved_hm = S.now()

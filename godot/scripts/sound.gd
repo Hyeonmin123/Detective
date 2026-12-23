@@ -34,6 +34,8 @@ var fridge := true                   # 냉장고가 돌고 있다 (dread.gd가 �
 var ajar := false                    # 문이 열려 있다: 문밖 소리가 또렷해진다
 var shut_in := false                 # 옷장 안: 모든 소리가 먹먹하다
 var fear := 0.0                      # 낮은 울림의 세기 (dread.gd)
+var line := ""                       # 전화 너머에 깔리는 소리: "" | line_room | line_wind (main.gd)
+var line_p: AudioStreamPlayer
 var phone_desk := true               # 언니 폰이 책상 위에 있다
 var road: AudioStreamPlayer
 var still: AudioStreamPlayer
@@ -67,6 +69,7 @@ func _ready() -> void:
 	road = _loop("road", -80.0)
 	still = _loop("still", -80.0)
 	pad = _loop("pad", -80.0)
+	line_p = _loop("line_room", -80.0)
 
 # 소리의 길: 방(Room) ← 문밖(Out), 창밖(Win)
 func _buses() -> void:
@@ -137,6 +140,10 @@ func _process(delta: float) -> void:
 	# 겁이 날수록 낮은 울림이 아주 작게 차오른다. 심장 소리는 쓰지 않는다: 조용한 것이 더 무섭다
 	var fr := 0.0 if hush else fear
 	pad.volume_db = move_toward(pad.volume_db, lerpf(-50.0, -29.0, clampf(fr * 1.2, 0.0, 1.0)) if fr > 0.05 else -80.0, delta * 16.0)
+	if line != "" and line_p.stream != bank[line]:
+		line_p.stream = bank[line]
+		line_p.play()
+	line_p.volume_db = move_toward(line_p.volume_db, -6.0 if line != "" else -80.0, delta * (160.0 if line != "" else 400.0))
 	road.volume_db = move_toward(road.volume_db, (-14.0 if place == "bus" else -70.0) - low, delta * 30.0)
 	still.volume_db = move_toward(still.volume_db, {"hall": -19.0, "title": -23.0}.get(place, -70.0) - low, delta * 25.0)
 	# 공회전: 차가 있으면 천천히 커지고, 떠나면 잦아든다
@@ -229,6 +236,8 @@ func play_text(s: String) -> void:
 	if s.contains("차가 멈춘다"):
 		play("carstop", -12.0, 1.0, "alley", "Win")
 		later("cardoor", 5.2, -17.0, "alley", "Win")
+	if s.contains("자판"):
+		play("keys", -7.0, 1.0, "front", "Out")
 	if s.begins_with("툭"):
 		play("thud", -3.0, 1.0, Vector3(2.9, -0.1, 8.5), "Out")
 		later("shutter", 1.7, -4.0, Vector3(2.6, 1.0, 8.2), "Out")
@@ -431,6 +440,14 @@ func _build() -> void:
 	# 철문을 두드리는 소리, 두꺼비집: 셈이 무거워 미리 만들어 둔 파일을 쓴다 (art/sound/steel_door.py)
 	for f in ["knock2", "knock3", "pound", "press", "lid", "cut"]:
 		bank[f] = load("res://assets/snd/%s.wav" % f)
+
+	# 말 없는 전화 (art/sound/voice_call.py)
+	for f in ["breath", "iron", "buzz_far", "hangup", "keys", "line_room", "line_wind"]:
+		bank[f] = load("res://assets/snd/%s.wav" % f)
+	for f in ["line_room", "line_wind"]:
+		var w: AudioStreamWAV = bank[f]
+		w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		w.loop_end = w.data.size() / 2
 
 	# 초인종: 딩-동
 	b = _buf(2.4)
