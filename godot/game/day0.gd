@@ -437,7 +437,7 @@ func stairs(first: bool) -> void:
 	isul = await g.bring("isul", Vector3(-3.0, 6.75, 2.2), -PI / 2)
 	isul.visible = false
 	isul.step_snd = "step_slip"
-	isul.step_db = -4.0
+	isul.step_db = -13.0                  # 위층 바닥 너머에서는 희미하게
 	await until(func(): return g.feet.y > 1.5)
 	g.unspot("up")
 	if bae and bae in g.cast:
@@ -451,7 +451,7 @@ func stairs(first: bool) -> void:
 	g.unspot("402")
 	sfx.play("keys", -8.0)
 	await wait(0.7)
-	sfx.play("unlock", -3.0, Vector3(6.17, 9.05, 0.0), "Hall")
+	sfx.play("unlock", -8.0, Vector3(6.17, 9.05, 0.0), "Hall")
 	await wait(0.6)
 	door402.open()
 
@@ -464,6 +464,7 @@ func meet() -> void:
 	hear("슬리퍼 끄는 소리", 2.4)
 	isul.go(g.place.ground(Vector3(-0.35, 5.6, 4.4)), 0.9)
 	await until(func(): return _up3() and (isul.at.z > 3.8 and me().distance_to(isul.eye_pos()) < 4.4 or me().distance_to(isul.eye_pos()) < 2.2))
+	isul.step_db = -8.0
 	g.free = false
 	g.lead(func(): return isul.eye_pos(), 0.55)
 	isul.eyes_on = me
@@ -881,7 +882,7 @@ var fridge_lamp: Light3D
 func go_home() -> void:
 	taeo.eyes_on = null
 	taeo.step_snd = "step_squeak"
-	taeo.step_db = -7.0
+	taeo.step_db = -10.0
 	hear("새 운동화가 찍찍거리는 소리", 2.2)
 	await taeo.go(g.place.ground(Vector3(5.8, 8.1, 0.35)), 1.05)
 	taeo.set_layer(8)
