@@ -626,7 +626,7 @@ func room(first: bool) -> void:
 	task("불 켜기", ["light"])
 	await press("light")
 	g.layers(g.box, 4)
-	sfx.play("switch", -6.0, SWITCH)
+	sfx.play("switch", -12.0, SWITCH)
 	room_light(true)
 	g.unspot("light")
 	done()
@@ -920,7 +920,7 @@ func beer(first: bool) -> void:
 	await press("light")
 	done()
 	g.free = false
-	sfx.play("switch", -5.0, SWITCH)
+	sfx.play("switch", -11.0, SWITCH)
 	sensor_auto = false
 	sensor(true)
 	room_light(false)
