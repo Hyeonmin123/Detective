@@ -6,6 +6,8 @@
 #   이어하기  장면이 바뀔 때마다 처음 화면으로 나갔다가 이어 한다
 #   누움      침대에 누워 숨은 결말까지 간다
 # --fast=6   게임의 시간을 6배로 (기본). 찍을 때는 1
+# --show=1   영상으로 뽑을 때. 사람처럼 천천히 둘러보고, 말을 다 읽고 움직인다 (play/film.sh)
+# --upto=door  그 장면이 시작되면 끝낸다
 # --snap=1   새 말이나 할 일이 나올 때마다 화면을 찍는다
 extends Node
 
@@ -13,6 +15,13 @@ var out_dir := ""
 var path := ""
 var fast := 6.0
 var snap := false
+var show := false
+var upto := ""
+var look := Vector2.INF       # 보려는 쪽 (좌우, 위아래)
+var spin := Vector2.ZERO
+var heard := Vector3.INF
+var gaze_in := 0.0
+var base := Vector2.INF
 var fails: Array = []
 var warns := {}
 var seen := {}
@@ -33,6 +42,10 @@ func _ready() -> void:
 			fast = float(a.trim_prefix("--fast="))
 		elif a.begins_with("--snap="):
 			snap = true
+		elif a.begins_with("--show="):
+			show = true
+		elif a.begins_with("--upto="):
+			upto = a.trim_prefix("--upto=")
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	Engine.time_scale = fast
 	_run()
@@ -94,7 +107,7 @@ func _finish() -> void:
 func _process(delta: float) -> void:
 	clock += delta
 	# 방은 스무 장에 한 번만 그린다 (찍을 때는 꼭 그린다). 셈은 그대로 다 한다
-	RenderingServer.render_loop_enabled = drawing > 0 or Engine.get_process_frames() % 20 == 0
+	RenderingServer.render_loop_enabled = show or drawing > 0 or Engine.get_process_frames() % 20 == 0
 	if ended or not ready_now():
 		return
 	var u := ui()
@@ -103,6 +116,11 @@ func _process(delta: float) -> void:
 	if tl.running and tl.beat != last_beat:
 		last_beat = tl.beat
 		print("[play] ── %d.%s  %d초" % [tl.n, tl.beat, int(clock)])
+		if upto == tl.beat:
+			_finish()
+			return
+	if show:
+		_eyes(delta)
 	for q in [["초아", u.say_c], ["말", u.line_c], ["소리", u.hear_c], ["할 일", u.task], ["안내", u.prompt], ["글", u.big]]:
 		if (q[1] as Dictionary).is_empty():
 			continue
@@ -115,6 +133,14 @@ func _process(delta: float) -> void:
 		if seen.has(k):
 			continue
 		seen[k] = true
+		if q[0] == "소리" and m().place == "room":
+			for w in ["계단", "발소리", "구두", "번호", "두드리"]:
+				if t.contains(w):
+					heard = Vector3(2.35, 1.25, 7.0)
+					gaze_in = 6.0
+		elif t.contains("문 앞까지 와서"):
+			heard = Vector3(2.35, 0.75, 7.0)
+			gaze_in = 22.0
 		print("[play] %4d초 %s %s  %s" % [int(clock), S().now(), q[0], t])
 		if snap:
 			n_shot += 1
@@ -187,6 +213,11 @@ func warn(s: String) -> void:
 
 # ---------- 손 ----------
 func move(p: Vector2) -> void:
+	if show:
+		var p0 := get_viewport().get_mouse_position()
+		for i in 9:
+			get_viewport().warp_mouse(p0.lerp(p, smoothstep(0.0, 1.0, (i + 1) / 9.0)))
+			await get_tree().process_frame
 	get_viewport().warp_mouse(p)
 	await frames(2)
 
@@ -218,6 +249,39 @@ func key(code: int, uni := 0) -> void:
 
 # 마우스를 이만큼 움직인 것처럼 (걷는 동안의 시선)
 func turn_by(dyaw: float, dpitch: float) -> void:
+	if show:
+		look = Vector2(m().yaw + dyaw, clampf(m().pitch + dpitch, -1.1, 1.1))
+	else:
+		_turn(dyaw, dpitch)
+
+# 영상용: 보려는 쪽으로 고개를 부드럽게 돌린다
+func _eyes(delta: float) -> void:
+	gaze_in -= delta
+	if look == Vector2.INF or m().view != "W" or m().led or m().moving or m().glance_t > 0.0 or ui().up != "":
+		spin = Vector2.ZERO
+		look = Vector2.INF
+		return
+	var e := Vector2(wrapf(look.x - m().yaw, -PI, PI), look.y - m().pitch)
+	spin += (e * 20.0 - spin * 9.0) * delta
+	spin = spin.limit_length(2.1)
+	_turn(spin.x * delta, spin.y * delta)
+
+# 할 일이 없을 때: 소리가 난 쪽을 보고, 가끔 천천히 둘러본다
+func _gaze() -> void:
+	if heard != Vector3.INF:
+		var d: Vector3 = heard - m().pp
+		look = Vector2(atan2(-d.x, -d.z), atan2(d.y, Vector2(d.x, d.z).length()))
+		if gaze_in <= 0.0:
+			heard = Vector3.INF
+			gaze_in = 3.0
+			base = look
+	elif gaze_in <= 0.0:
+		if base == Vector2.INF or absf(wrapf(base.x - m().yaw, -PI, PI)) > 0.4:
+			base = Vector2(m().yaw, -0.06)
+		gaze_in = rng.randf_range(3.5, 6.0)
+		look = base + Vector2(rng.randf_range(-0.16, 0.16), rng.randf_range(-0.06, 0.05))
+
+func _turn(dyaw: float, dpitch: float) -> void:
 	var ev := InputEventMouseMotion.new()
 	var d := Vector2(-dyaw, -dpitch) / (0.0022 * ui().sens)
 	ev.relative = d
@@ -359,11 +423,13 @@ func walk_to(h: Array) -> bool:
 	while now_ms() < lim and not (at >= way.size() - 2 and ready.call(here.call())):
 		var me: Vector2 = here.call()
 		for k in range(at, mini(at + 6, way.size())):
-			if (Vector2(way[k]) * 0.1).distance_to(me) < 0.2:
+			if (Vector2(way[k]) * 0.1).distance_to(me) < (0.32 if show else 0.2):
 				at = k
 		var d: Vector2 = Vector2(way[mini(at + 3, way.size() - 1)]) * 0.1 - me
 		if d.length() < 0.03:
 			break
+		if show:   # 몸을 먼저 돌리고 걷는다
+			hold(KEY_W, absf(wrapf(atan2(-d.x, -d.y) - m().yaw, -PI, PI)) < 0.55)
 		turn_by(wrapf(atan2(-d.x, -d.y) - m().yaw, -PI, PI), clampf(-0.1 - m().pitch, -0.3, 0.3))
 		await get_tree().process_frame
 	hold(KEY_W, false)
@@ -380,10 +446,11 @@ func aim(h: Array, idx: int) -> bool:
 	var on := 0
 	while now_ms() < lim:
 		var d: Vector3 = m()._hs_pos(h) - m().pp
-		turn_by(clampf(wrapf(atan2(-d.x, -d.z) - m().yaw, -PI, PI), -0.5, 0.5), clampf(atan2(d.y, Vector2(d.x, d.z).length()) - m().pitch, -0.5, 0.5))
+		var far := PI if show else 0.5
+		turn_by(clampf(wrapf(atan2(-d.x, -d.z) - m().yaw, -PI, PI), -far, far), clampf(atan2(d.y, Vector2(d.x, d.z).length()) - m().pitch, -far, far))
 		await frames(1)
 		on = on + 1 if m().hover == idx and m().label.visible else 0
-		if on > 4:
+		if on > (14 if show else 4):
 			return true
 	var o: int = m().hover
 	await fail("'%s'를 바라봐도 집히지 않는다 (대신 '%s', 자리 %.2f, %.2f)" % [h[3], m().spots()[o][3] if o >= 0 else "없음", m().pp.x, m().pp.z])
@@ -441,6 +508,9 @@ func _run() -> void:
 			return
 		await _step()
 
+func _reading(c: Dictionary) -> bool:
+	return ui()._on(c)
+
 var stuck_task := ""
 var stuck_t := 0.0
 
@@ -456,11 +526,15 @@ func _step() -> void:
 	elif tk != "" and clock - stuck_t > 240.0:
 		await fail("'%s'에서 막혔다" % tk)
 		stuck_t = clock
+	if show and (_reading(u.say_c) or _reading(u.line_c)) and not (u.up != "" and not S().call.get(u.up, {}).is_empty()):
+		if u.up == "" and m().view == "W" and m().place != "bus":
+			_gaze()
+		return
 	# 고를 말
 	if u.up != "" and u.rise > 0.95:
 		if not S().opts.is_empty() and S().opts["ph"] == u.up and u.nav[u.up]["view"] == S().opts["app"] + ":":
 			var list: Array = S().opts["list"]
-			await pause(0.8)
+			await pause(2.2 if show else 0.8)
 			if not S().opts.is_empty():
 				await tap(list[rng.randi_range(0, list.size() - 1)])
 			return
@@ -524,7 +598,7 @@ func _step() -> void:
 		return
 	if m().cam_feed:
 		idle += get_process_delta_time()
-		if idle > 9.0:
+		if idle > (6.0 if show else 9.0):
 			idle = 0.0
 			await button(MOUSE_BUTTON_RIGHT)
 		return
@@ -543,13 +617,15 @@ func _step() -> void:
 				return
 			if ch and (ch.did as Dictionary).has(String(g).trim_prefix("!")) and goal.size() > 1:
 				continue
-			await pause(0.5)
+			await pause(1.0 if show else 0.5)
 			if not await spot(g):
 				await frames(10)
 			return
 	elif m().view != "W":
 		await button(MOUSE_BUTTON_RIGHT)
 		await _still()
+	elif show:
+		_gaze()
 	elif m().place == "bus":
 		turn_by(rng.randf_range(-0.12, 0.10), 0.0)
 	else:

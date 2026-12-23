@@ -1,6 +1,6 @@
 # 사람 모델
 
-사용자가 그림을 보고 좋다고 하기 전에는 게임에 넣지 않는다. **윤도겸, 염기준 형사, 석주원은 확정되어 게임에 들어갔다 [확정].**
+사용자가 그림을 보고 좋다고 하기 전에는 게임에 넣지 않는다. **윤도겸, 염기준 형사, 석주원, 한초아를 모두 확정했다 [확정].** 도겸은 6장의 문 카메라에 나온다. 형사와 주원은 5장에서, 초아는 4장에서 나온다.
 
 ## 바탕
 
@@ -14,9 +14,9 @@
 | 염기준 (44) | Male_Adult_09 | Construction_Male_02 | 묶은 머리를 없애고 주름, 수염 자국, 옆머리의 흰머리를 더했다. 카키색 점퍼, 회색 셔츠. 신분증 |
 | 석주원 (29) | Male_Adult_10 | Medical_Male_01 | 흰 가운을 짙은 회색 긴 코트로 바꾸고 명찰과 펜을 지웠다. 밤을 새운 눈. 휴대폰 |
 
-## 한초아 (22), 확정 전
+## 한초아 (22) [확정]
 
-'아무도 없네' 장면을 보여 드리려고 만든 시제품이다. **아직 게임에 넣지 않았다.** 파일은 `godot/proto/choa.glb`.
+'아무도 없네' 장면의 영상으로 보고 확정했다. 파일은 `godot/proto/choa.glb`이고 4장을 만들 때 `godot/assets/`로 옮긴다. 6장 끝에서 자판을 치는 엄지(`godot/assets/ui/thumb.png`)는 이 모델의 왼손을 `thumb.py`로 찍은 것이다.
 
 - 바탕: pixiv가 VRoid Studio와 함께 내놓은 공식 견본 **AvatarSample_A**. [이용 조건](https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z)이 상업 이용과 고치기를 허락한다(파일 안의 표시도 commercialUssageName: Allow). CC0는 아니므로 견본 파일을 그대로 다시 나눠 주지 않는다.
 - 걷기와 서 있기 동작은 Rocketbox(MIT)의 `f_walk_slow_01`, `f_idle_neutral_01`을 옮겨 붙였다.
@@ -29,7 +29,7 @@
 - 안경 [확정]: 뿌연 유리(`godot/shaders/lens.gdshader`). 하얗게 번쩍이는 안경은 쓰지 않는다. 문이 열릴 때는 맑고, 휴대폰을 달라고 할 때 뿌예진다.
 - 신분증은 읽을 수 없는 글자뿐이다(`yg_id.png`). 실제 경찰 표식은 쓰지 않는다.
 - 형사와 주원은 몸이 둘이다: 문이 닫혀 있을 때 물건을 든 몸(`_BODY`), 문이 열렸을 때 손을 내린 몸(`_BODY2`). 머리와 눈은 같이 쓴다.
-- 주원의 인터폰 그림은 얼굴이 빛에 번져 보이지 않는다(시나리오 03:05). 문을 열어야 얼굴이 보인다.
+- 인터폰은 이제 그림이 아니라 복도를 실제로 찍는 카메라다(`godot/scripts/doorman.gd`).
 
 ## 다시 만들기
 
@@ -39,4 +39,3 @@ RB_DIR=로켓박스폴더 BPY_DIR=bpy위치 art/people/rb_make.sh 작업폴더
 
 - `rb_prep.py`(fbx → blend) → `rb_paint.py`(살빛, 주름, 옷 색) → `rb_build.py`(표정, 자세, 소품, 구석 그늘, glb). 소품은 `rb_props.py`, 그림은 `rb_view.py dg|mj|yg`.
 - 결과는 `dogyeom.glb`, `yeom.glb`, `juwon.glb`(하나에 약 3MB) → `godot/assets/`. 이름은 `DG_`·`YG_`·`MJ_` + `HEAD`(눈 감기 모양 `blink`), `BODY`, `BODY2`, `EYE_L`, `EYE_R`.
-- 인터폰 그림(`godot/assets/tex/intercom_suit|det|tall|empty|dark.png`, 128×96, 위아래를 뒤집어 저장)은 게임에서 `--ui="talk:dg;dgcam"`(어둠은 `dgcam:dark`, 빈 복도는 `dgcam`만)으로 찍은 화면을 줄인 것이다.
