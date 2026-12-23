@@ -1,7 +1,7 @@
 // 「세」의 장소에 함께 쓰는 도구: 구멍 뚫린 벽, 낡은 겉면 무늬, 글씨, 등
 import * as THREE from 'three';
 import { canvasTex, M, MP, Mglow, TEX, ps1 } from '../ps1.js';
-import { add, bx, rb, cyl, tube, crease, slab } from '../kit.js';
+import { lathe, add, bx, rb, cyl, tube, crease, slab } from '../kit.js';
 
 export const PI = Math.PI;
 export const F = { pen: 'Pen', gaegu: 'Gaegu', sign: 'DoHyeon', bold: 'BlackHan', sans: '"WenQuanYi Zen Hei"' };
@@ -71,4 +71,5 @@ export function lamp(p, kind, pos, { color = 0xffe2b0, power = 6, dist = 8, deca
 export const glow = (c, k, name) => { const m = Mglow(c, k); if (name) m.name = name; return m; };
 export function tubeLight(p, a, len, axis = 'x', name = '', k = 1.5) { const g = grp(p, a, axis === 'z' ? PI / 2 : 0); bx(g, [-len / 2, 0, -0.05], [len / 2, 0.05, 0.05], MP({ color: 0xd8d6cc })); cyl(g, 0.014, 0.014, len - 0.06, 8, glow(0xf0f6ff, k, name && 'GLOW_' + name), [0, -0.018, 0], [0, 0, PI / 2], { cast: false }); for (const s of [-1, 1]) bx(g, [s * (len / 2 - 0.02) - 0.02, -0.035, -0.02], [s * (len / 2 - 0.02) + 0.02, 0, 0.02], M({ color: 0xe8e6de })); return g; }
 export function bulb(p, pos, drop = 0.35, name = '', k = 2.2) { const g = grp(p, pos); cyl(g, 0.004, 0.004, drop, 5, M({ color: 0x161616 }), [0, -drop / 2, 0]); cyl(g, 0.018, 0.022, 0.05, 10, M({ color: 0x1a1a1a }), [0, -drop, 0]); add(g, new THREE.SphereGeometry(0.034, 10, 8), glow(0xffc070, k, name && 'GLOW_' + name), [0, -drop - 0.052, 0], [0, 0, 0], { cast: false, scale: [1, 1.2, 1] }); return g; }
+export function roundLight(r, name, k = 1.15) { const g = grp(null); cyl(g, r, r, 0.03, 28, MP({ color: 0xe4e0d6, shininess: 40 }), [0, -0.015, 0]); lathe(g, [[0, -0.062], [r * 0.6, -0.058], [r * 0.9, -0.044], [r * 0.95, -0.028]], 28, glow(0xfff2dc, k, name && 'GLOW_' + name), [0, 0, 0], [0, 0, 0], { cast: false }); return g; }
 export { THREE, M, MP, Mglow, TEX, canvasTex, ps1 };
