@@ -37,7 +37,7 @@ func _process(_dt: float) -> void:
 		idle += _dt
 		if idle > float(args.get("title", "2.0")):
 			idle = 0.0
-			g.start("")
+			g.start("auto" if args.has("cont") else "")
 
 func _look(p: Vector3, dt: float, sec := 0.55) -> void:
 	var d: Vector3 = p - g.eye()
