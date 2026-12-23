@@ -1,6 +1,42 @@
-# 「1」 Godot 프로젝트
+# 「세」 Godot 프로젝트
 
-Godot 4.3 이상, Compatibility 렌더러.
+Godot 4.3 이상, Compatibility 렌더러. 켜면 `game/game.tscn`이 뜬다. 장소 모델은 커밋하지 않으므로 처음 받으면 먼저 뽑는다.
+
+```
+cd art && npm install && node export_se.mjs
+```
+
+## 「세」 게임
+
+| 파일 | 하는 일 |
+|---|---|
+| `game/game.gd` | 장소 불러오기, 걷기, 둘러보기, 가까이 간 것 누르기 |
+| `game/act.gd` | 장면의 바탕. 기다리기, 대사, 생각, 소리 자막, 할 일 |
+| `game/day0.gd` | 이사 오는 날. 차례는 `STEPS`에 있고, 차례가 바뀔 때마다 저장한다 |
+| `game/bus.gd` | 막차 안 |
+| `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
+| `game/door.gd` | 여닫는 문 |
+| `game/person.gd` | 사람의 걸음, 고개, 입, 앉기, 손에 든 것 |
+| `game/hud.gd` | 자막, 할 일, 처음 화면, 멈춤, 설정, 계약서 |
+| `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가 만든다 |
+| `game/keep.gd` | 저장 (`user://se/auto.dat`) |
+
+- 장소 모델을 고치면 바닥도 다시 뽑는다: `godot --headless --path godot -s game/dev/walk.gd -- villa`
+- 「세」의 글꼴: 제목과 계약서는 Nanum Myeongjo, 손으로 쓴 이름은 Nanum Pen Script. 둘 다 SIL OFL 1.1이고 조건은 `game/fonts/`에 있다.
+
+점검하는 도구는 `game/dev/`에 있다. 실행 파일에는 들어가지 않는다. 앞에 `GODOT=고도`를 붙인다.
+
+| 명령 | 하는 일 |
+|---|---|
+| `game/dev/play.sh 기록파일` | 화면 없이 처음부터 끝까지 논다. 막히면 어디서 막혔는지 적는다 |
+| `game/dev/look.sh 폴더 이름 초` | 놀면서 몇 초마다 사진을 남긴다 |
+| `game/dev/film.sh 폴더 이름` | 놀면서 영상으로 뽑는다 (소리 포함) |
+| `game/dev/see.sh 일감.json` | 정한 자리에서 한 장 찍는다 |
+| `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
+
+앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다.
+
+아래는 모델을 뽑는 법과 옛 이야기(`main.tscn`)의 설명이다.
 
 ## 방 다시 내보내기
 
@@ -14,15 +50,13 @@ cd art && node export.mjs
 
 ## 「세」의 장소와 사람 보기
 
-아직 게임에 넣지 않은 모델이다. `godot/se/`에는 `.gdignore`가 있어서 편집기와 실행 파일에 들어가지 않는다.
-
 ```
 cd art && npm install && node export_se.mjs
 ```
 
 `art/scene/se/`의 코드가 `godot/se/place/`에 `장소.glb`와 `장소.json`(빛)으로 나온다. 1분이 안 걸리므로 커밋하지 않는다. 장소 이름을 주면 그것만 내보낸다. 사람은 `godot/se/people/`에 있다.
 
-게임 화면 그대로 찍어 보려면 `godot --path godot -- --proto=se_look --jobs=일감.json`을 쓴다. 일감을 적는 법은 `proto/se_look.gd` 첫머리에 있다.
+모델만 찍어 보려면 `godot --path godot res://main.tscn -- --proto=se_look --jobs=일감.json`을 쓴다. 일감을 적는 법은 `proto/se_look.gd` 첫머리에 있다.
 
 ### 분위기
 
@@ -38,7 +72,7 @@ cd art && npm install && node export_se.mjs
 | `face`, `eye` | 사람이 받는 빛, 눈이 어둠에 익은 만큼 보이는 둘레 |
 | `lo`, `hi`, `sat`, `toe`, `gain`, `grain`, `vign` | 필름 느낌: 어두운 곳과 밝은 곳의 빛깔, 채도, 검은색의 깊이, 밝기, 입자, 가장자리 어둠 |
 
-값을 넣지 않으면 모두 0이라 지금 게임의 화면은 달라지지 않는다. 일감에 `"raw": true`를 적으면 분위기를 끄고 찍는다.
+값을 넣지 않으면 모두 0이라 옛 이야기의 화면은 달라지지 않는다. 일감에 `"raw": true`를 적으면 분위기를 끄고 찍는다.
 
 간판과 쪽지의 글씨는 Nanum Pen Script, Gaegu, Do Hyeon, Black Han Sans로 그린 그림이다. 모두 SIL OFL 1.1이고 조건은 `art/scene/se/fonts/`에 있다.
 

@@ -1,4 +1,4 @@
-# 진짜 키와 마우스 신호를 넣어 처음 화면, 멈춤, 걷기, 이름 쓰기를 확인한다
+# 진짜 키와 마우스 신호를 넣어 처음 화면, 설정, 멈춤, 벨 누르기, 걷기, 저장을 확인한다
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
 extends Node
 
