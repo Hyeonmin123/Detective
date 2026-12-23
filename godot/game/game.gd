@@ -355,10 +355,10 @@ func ride() -> void:
 	bus.setup(self)
 	bus_mode = true
 	seat = {"at": BusRide.SEAT, "yaw": -0.05, "lim": 1.75}
-	yaw = -0.42
+	yaw = -0.30
 	pitch = -0.08
 	var m := Mood.of("bus")
-	m["_hemi"] = [Vector3(0.30, 0.36, 0.52), Vector3(0.18, 0.18, 0.22)]
+	m["_hemi"] = [Vector3(0.42, 0.50, 0.64), Vector3(0.44, 0.44, 0.48)]
 	mood_from = m
 	mood_to = m
 	mood_k = 1.0

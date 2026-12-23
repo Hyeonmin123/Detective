@@ -26,10 +26,12 @@ func setup(game) -> void:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for i in 6:
 		(model.find_child("Rider%d" % i, true, false) as Node3D).visible = false      # 손님은 나 하나다
-	_omni(Vector3(0.0, 1.5, -2.2), "#8a94b8", 1.5, 5.0)
-	_omni(Vector3(0.7, 1.6, -3.2), "#9aa4c8", 1.2, 3.0)
-	_omni(Vector3(0.4, 1.6, -4.6), "#ff5030", 0.35, 1.8)
-	_omni(Vector3(0.6, 1.95, 0.3), "#cdd6c0", 0.9, 2.6)
+	# 천장 등은 절반만 켜져 있다
+	_omni(Vector3(0.0, 1.95, -0.7), "#c4d0c2", 3.6, 4.4)
+	_omni(Vector3(0.0, 1.95, -3.0), "#aebccb", 4.0, 4.8)
+	_omni(Vector3(0.0, 1.95, -5.2), "#aebccb", 2.8, 3.8)
+	_omni(Vector3(0.4, 1.6, -4.6), "#ff5030", 0.5, 1.8)
+	_omni(Vector3(0.75, 1.85, 0.2), "#cdd6c0", 2.1, 2.6)
 	lamp = Lamps.make({"type": "spot", "color": "#ffb060", "energy": 24.0, "pos": [3.4, 3.4, 0.0], "target": [0.4, 0.8, 0.0], "shadow": true, "range": 10.0, "decay": 1.6, "angle": 1.35, "penumbra": 0.9})
 	lamp.shadow_bias = 0.06
 	add_child(lamp)
