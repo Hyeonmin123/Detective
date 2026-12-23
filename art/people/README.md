@@ -31,8 +31,8 @@
 |---|---|---|
 | 이설 | `isul` | 확정한 초아 모델(AvatarSample_A). 슬리퍼와 앉는 동작을 더했다 |
 | 강태오 | `taeo` | HairSample_Male |
-| 문 씨 (문정훈) | `moon` | Sakurada_Fumiriya, 머리는 Vita |
-| 배상호 | `bae` | HairSample_Male, Sakurada_Fumiriya |
+| 문 씨 (문정훈) | `moon` | Sakurada_Fumiriya, 머리는 직접 심었다 |
+| 배상호 | `bae` | HairSample_Male, Sakurada_Fumiriya, 머리는 직접 심었다 |
 | 엄마 | `mom` | HairSample_Female |
 | 편의점 점원 | `clerk` | Sendagaya_Shibu, 머리는 Sendagaya_Shino |
 | 이한 | `han` | Sakurada_Fumiriya |
@@ -42,6 +42,7 @@
 - 동작(걷기, 서 있기, 앉기)은 Rocketbox(MIT)에서 옮겼다.
 - 아빠와 어린 나는 사진에만 나온다. 사진은 `se_photo.py`와 `se_album.py`로 만든다.
 - 만드는 차례: `se_paint.py`(무늬) → `se_make.py`(조립) → `se_photo.py`, `se_album.py`(사진) → `se_lord.py`(집주인), `se_isul.py`(이설) → `se_soft.py`(얼굴 음영). 생김새와 옷은 모두 `se_cast.py`에 적는다. 쓰는 법은 파일마다 첫 줄에 있다.
+- 문 씨와 배상호의 머리는 견본을 쓰지 않는다. 견본을 자르고 눌러 썼더니 이마가 비고 옆이 부풀었다. `se_hair.py`가 머리통 모양을 재고 가마와 가르마에서 한 가닥씩 심는다. 다른 짧은 남자 머리도 여기에 모양을 더하면 된다.
 - `se_soft.py`를 빠뜨리면 천장 불빛 아래에서 코 밑에 검은 줄이 생긴다.
 
 ## 정한 것

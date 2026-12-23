@@ -5,6 +5,14 @@ uniform sampler2D screen_tex : hint_screen_texture, filter_linear;
 uniform float fade = 0.0;   // 0 = 그대로, 1 = 검정 (장면 전환)
 uniform float blur = 0.0;
 uniform float cctv = 0.0;
+uniform float film = 0.0;   // 낡은 필름처럼: 검은 데는 더 검게, 빛깔을 한쪽으로, 입자 (data/mood.json)
+uniform vec3 film_lo = vec3(0.86, 1.0, 0.98);   // 어두운 곳의 빛깔
+uniform vec3 film_hi = vec3(1.04, 1.0, 0.88);   // 밝은 곳의 빛깔
+uniform float film_sat = 0.8;
+uniform float film_toe = 0.05;
+uniform float film_gain = 1.0;
+uniform float film_grain = 0.07;
+uniform float film_vign = 0.5;
 uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -20,6 +28,20 @@ vec3 fearful(vec3 c, vec2 uv) {
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
 	c = mix(c, vec3(l) * vec3(0.94, 0.98, 1.04), dread * 0.38);
 	return c * (1.0 - v * dread * 0.66);
+}
+
+vec3 filmic(vec3 c, vec2 uv, vec2 px) {
+	float l = dot(c, vec3(0.3, 0.59, 0.11));
+	c = mix(vec3(l), c, film_sat);
+	c = max(c - film_toe, 0.0) / (1.0 - film_toe) * film_gain;
+	c = mix(c, c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0)), 0.45);
+	c = c / (1.0 + max(c - 0.72, 0.0) * 0.9);                      // 밝은 데가 하얗게 타지 않게 누른다
+	c *= mix(film_lo, film_hi, smoothstep(0.05, 0.6, l));
+	vec2 q = (uv - 0.5) * vec2(1.10, 1.0);
+	c *= 1.0 - film_vign * smoothstep(0.22, 0.82, length(q));
+	float n = rnd(floor(uv / px / 1.5) + fract(floor(TIME * 12.0) * 0.137) * 91.0) + rnd(floor(uv / px / 3.0) - fract(floor(TIME * 12.0) * 0.211) * 57.0) - 1.0;
+	c += n * film_grain * (0.35 + 0.65 * smoothstep(0.0, 0.25, l)) * (1.0 - 0.6 * l);
+	return max(c, vec3(0.0));
 }
 
 void fragment() {
@@ -52,7 +74,15 @@ void fragment() {
 		}
 		COLOR = vec4(fearful(c / 24.0, uv) * (1.0 - fade), 1.0);
 	} else {
-		vec3 c = fearful(texture(screen_tex, uv).rgb, uv) * (1.0 - fade);
+		vec3 c = texture(screen_tex, uv).rgb;
+		if (film > 0.0) {
+			// 가장자리로 갈수록 빛깔이 조금 어긋나고 번진다
+			vec2 r = uv - 0.5;
+			vec2 o = r * dot(r, r) * 0.010;
+			vec3 f = vec3(texture(screen_tex, uv + o).r, c.g, texture(screen_tex, uv - o).b);
+			c = mix(c, filmic(f, uv, SCREEN_PIXEL_SIZE), film);
+		}
+		c = fearful(c, uv) * (1.0 - fade);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float t = BAYER[p.y * 4 + p.x] / 16.0 - 0.5;
 		vec3 q = clamp(floor(c * 31.0 + 0.5 + t), 0.0, 31.0);

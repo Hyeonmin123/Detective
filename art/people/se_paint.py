@@ -97,6 +97,8 @@ def hair(n,c):
     st=rng.random((1,w)); st=np.asarray(blurI(Image.fromarray((np.repeat(st,8,0)*255).astype(np.uint8)),1.1),np.float32)[4]/255; st=(st-st.mean())/st.std()
     big=noise(8,w,34,11)[4]*2; yy=np.linspace(0,1,hh)[:,None]; k=(1+.17*st[None]+.22*big[None])*(1+.38*yy**1.5)*(1+.30*np.exp(-((yy-.27)/.07)**2)*(1+.6*st[None])); x=H[None,None]*k[...,None]
     if gray: m=np.clip((st[None]*.8+big[None]*2.2+gray*2.6-1.5)*1.5,0,1)*(.75+.25*yy); m=m*c.get('grayk',1.); x=x*(1-m[...,None])+np.array([.56,.55,.54])*(k*.95)[...,None]*m[...,None]
+    if c.get('grow') and gray:      # 심은 머리: 왼쪽 반은 검고 흰 올이 드문드문, 오른쪽 반은 희끗희끗하다 (관자놀이)
+        g=np.linspace(0,1,w)[None]; q=np.clip((g-.42)/.12,0,1); m=(.03+.07*np.clip(st-.4,0,2))*(1-q)+q*np.clip(.44+.20*st,.08,.80); x=H[None,None]*k[...,None]; x=x*(1-m[...,None])+np.array([.50,.49,.475])*(k*.95)[...,None]*m[...,None]
     save(n,'hair',np.dstack([x,np.ones((hh,w))]))
     t=S(c.get('cap','SF')).tex('HairBack'); g=lum(t)[...,None]; g=g/np.median(g[t[...,3]>.9]); x=H*np.clip(g,.55,1.5)**1.3*1.12
     if gray: q=np.clip((noise(1024,1024,5,3)+gray*.6-.15)*4,0,.8)[...,None]; x=x*(1-q)+np.array([.5,.49,.48])*g*q

@@ -12,6 +12,12 @@ render_mode {MODES};
 
 global uniform vec3 hemi_sky;
 global uniform vec3 hemi_ground;
+// 화면 전체의 낡은 정도 (data/mood.json, scripts/mood.gd). 모두 0이면 아무 일도 하지 않는다
+global uniform float look_wash;   // 물건의 색이 바랜 정도
+global uniform float look_grime;  // 벽과 바닥의 때
+global uniform float look_face;   // 사람이 받는 반구광 (천장등 밑에서 얼굴이 새까매지지 않게)
+global uniform vec4 look_fog;     // 먼 곳이 묻히는 색과 진하기
+global uniform float look_fog_from;
 
 uniform vec4 albedo_color : source_color = vec4(1.0);
 uniform sampler2D albedo_tex : source_color, filter_nearest_mipmap, repeat_enable, hint_default_white;
@@ -21,17 +27,33 @@ uniform sampler2D emission_tex : source_color, filter_nearest_mipmap, repeat_ena
 uniform float roughness = 1.0;
 uniform float vcol = 0.0;     // 정점 색(사람 모델의 구석 그늘)을 곱하는 정도
 uniform float hemi_k = 1.0;   // 반구광을 받는 정도 (복도는 방의 빛을 거의 받지 않는다)
+uniform float fog_k = 1.0;   // 하늘, 해, 먼 건물은 이미 뿌옇게 그려 두었으니 안개를 겹치지 않는다
+uniform float grime_k = 0.35;   // 벽과 바닥은 1, 물건은 조금만
+uniform sampler2D grime_tex : filter_linear_mipmap, repeat_enable, hint_default_black;
+varying vec3 lp;
+varying vec3 ln;
+
+void vertex() {
+	lp = VERTEX;
+	ln = NORMAL;
+}
 
 void fragment() {
 	vec4 a = albedo_color * texture(albedo_tex, UV);
 	a.rgb *= mix(vec3(1.0), COLOR.rgb, vcol);
+	{LOOK}
+	float fog = 1.0 - exp(-max(length(VERTEX) - look_fog_from, 0.0) * look_fog.a);
+	fog *= fog_k;
+	a.rgb *= 1.0 - fog;
 	ALBEDO = a.rgb;
 	{ALPHA}
 	ROUGHNESS = roughness;
 	METALLIC = 0.0;
 	SPECULAR = 0.5;
-	vec3 e = emission_color * emission_energy * texture(emission_tex, UV).rgb;
+	vec3 e = emission_color * emission_energy * texture(emission_tex, UV).rgb * (1.0 - fog);
+	e = mix(e, vec3(dot(e, vec3(0.3, 0.59, 0.11))), look_wash * 0.75);   // 간판과 화면의 색도 바랜다
 	{HEMI}
+	e += look_fog.rgb * fog;
 	EMISSION = e;
 }
 {LIGHT}
@@ -51,7 +73,25 @@ void light() {
 }
 """
 
+# 바래고 더러워진 겉면: 색을 빼고, 큰 얼룩과 잔 때와 물때를 물건 자리에 맞춰 덧입힌다
+const LOOK := """
+	float lum = dot(a.rgb, vec3(0.3, 0.59, 0.11));
+	a.rgb = mix(a.rgb, vec3(lum) * vec3(1.02, 1.0, 0.94), look_wash * {WASH}) * (1.0 - look_wash * {DIM});
+	if (look_grime > 0.0 && {GRIME}) {
+		vec3 an = abs(ln);
+		bool flat_ = an.y > 0.7;
+		vec2 q = flat_ ? lp.xz : (an.x > an.z ? lp.zy : lp.xy);
+		vec3 g1 = texture(grime_tex, q * vec2(0.24, -0.24)).rgb;
+		vec3 g2 = texture(grime_tex, q * vec2(1.3, -1.3) + 0.37).rgb;
+		float drip = flat_ ? 0.0 : texture(grime_tex, q * vec2(0.42, -0.30) + 0.61).b;
+		float dirt = clamp(0.62 * g1.r + 0.55 * drip + 0.18 * g2.r, 0.0, 1.0) * look_grime * grime_k;
+		a.rgb *= mix(vec3(1.0), vec3(0.34, 0.29, 0.22), dirt);
+		a.rgb *= 1.0 + (g2.g - 0.5) * 0.75 * look_grime * mix(0.5, 1.0, grime_k);
+	}
+"""
+
 static var _cache := {}
+static var _grime: Texture2D
 
 # person: 사람은 무늬를 부드럽게 늘리고, 빛이 살을 감싸듯 조금 돌아 들어간다
 static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := false) -> Shader:
@@ -74,8 +114,9 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := fa
 		code = code.replace("{HEMI}", "e += a.rgb;")
 	else:
 		# 반구광: 하늘색과 땅색을 법선의 위아래로 섞는다. three.js처럼 1/π
-		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k / 3.14159265;")
+		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k%s / 3.14159265;" % (" * look_face" if person else ""))
 	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
+	code = code.replace("{LOOK}", LOOK.replace("{WASH}", "0.7" if person else "1.0").replace("{DIM}", "0.36" if person else "0.0").replace("{GRIME}", "false" if person or unshaded else "true"))
 	if person:
 		# 검은 머리카락과 눈썹이 허옇게 번들거리지 않게 어두운 데는 윤기를 뺀다
 		code = code.replace("ROUGHNESS = roughness;", "ROUGHNESS = roughness < 0.2 ? roughness : mix(1.0, roughness, smoothstep(0.03, 0.25, dot(a.rgb, vec3(0.3, 0.6, 0.1))));")
@@ -98,6 +139,14 @@ static func convert(m: Material, person := false) -> ShaderMaterial:
 	var out := ShaderMaterial.new()
 	out.shader = shader(unshaded, alpha, ds, person)
 	out.resource_name = sm.resource_name
+	if unshaded and sm.resource_name.get_slice(".", 0) in ["SKY", "SUN", "FAR"]:
+		out.set_shader_parameter("fog_k", 0.0)
+	if not person and not unshaded:
+		if _grime == null:
+			_grime = load("res://assets/tex/grime.png")
+		out.set_shader_parameter("grime_tex", _grime)
+		if sm.resource_name.begins_with("WALL"):
+			out.set_shader_parameter("grime_k", 1.0)
 	out.set_shader_parameter("albedo_color", sm.albedo_color)
 	if sm.albedo_texture:
 		out.set_shader_parameter("albedo_tex", sm.albedo_texture)

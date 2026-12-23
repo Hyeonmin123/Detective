@@ -103,6 +103,11 @@ if c.get('cut')=='bun':        # 뒤로 낮게 묶은 머리
 nz=b0[B+'C_Neck'].z
 def hw(p):
     t=smooth(nz-.02,nz-.13,p.z); return (('C_Head',1-t),('C_UpperChest',t))
+if c.get('grow'):              # 견본 머리 대신 한 가닥씩 심은 머리를 쓴다 (견본은 머리통 모양을 재는 데만)
+    from se_hair import grow
+    G_=grow(c['grow'],H,ez,[face]+([cap] if cap else []),MT['hair'])
+    for o in hs: bpy.data.objects.remove(o)
+    hs=[G_]
 for o in hs: rigid(o,hw)
 hair=join(hs,UP+'HAIR')
 # ---------- 몸과 옷 ----------
@@ -147,6 +152,22 @@ if 'sleeve' in c:
         for e in q.groups:
             n=body.vertex_groups[e.group].name; (so.vertex_groups.get(n) or so.vertex_groups.new(name=n)).add([v.index],e.weight,'REPLACE')
     cut(body,lambda f,b: 'BODY' in body.data.materials[f.material_index].name and all(s0<abs(v.co.x)<wr-.030 for v in f.verts))
+    if c.get('man'):                     # 조끼 속 셔츠: 진동 둘레로 속이 비어 보이지 않게 조끼 안쪽에 셔츠를 한 겹 대고 막는다
+        ins=body.copy(); ins.data=body.data.copy(); sc.collection.objects.link(ins); cut(ins,lambda f,b: 'TOP' not in ins.data.materials[f.material_index].name or min(abs(v.co.x) for v in f.verts)<.075 or min(v.co.z for v in f.verts)<a_.z-.21 or max(v.co.z for v in f.verts)>a_.z+.045)
+        bm=bmesh.new(); bm.from_mesh(ins.data); dl=bm.verts.layers.deform.active; bmesh.ops.remove_doubles(bm,verts=bm.verts,dist=1e-5); bm.normal_update()
+        for v in bm.verts: q=Vector((v.co.x,.0,v.co.z))-v.co; q.z=0; v.co+=(-v.normal*.007 if v.normal.length>.5 else q.normalized()*.007)
+        for sg in (1,-1):
+            ed=[e for e in bm.edges if e.is_boundary and all(v.co.x*sg>s0-.045 for v in e.verts) and all(v.co.z>a_.z-.15 for v in e.verts)]
+            if not ed: continue
+            rv=list({v for e in ed for v in e.verts}); m_=bm.verts.new(sum((v.co for v in rv),Vector())/len(rv)+Vector((sg*.010,0,0))); near=min(rv,key=lambda v:(v.co-m_.co).length)
+            for k_,x_ in near[dl].items(): m_[dl][k_]=x_
+            ul=bm.loops.layers.uv.active; u0=near.link_loops[0][ul].uv.copy()
+            for e in ed:
+                f=bm.faces.new((e.verts[0],e.verts[1],m_)); f.smooth=True
+                for l in f.loops: l[ul].uv=u0
+        bm.to_mesh(ins.data); bm.free(); ins.data.materials.clear(); ins.data.materials.append(MT['sleeve'])
+        for q in ins.data.polygons: q.material_index=0
+        ins.name='inner'; extra.append(ins)
 if 'legs' in c:
     J=['C_Hips','L_UpperLeg','L_LowerLeg','L_Foot']
     def xt(s):

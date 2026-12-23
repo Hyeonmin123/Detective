@@ -43,7 +43,8 @@ const _memo = new Map(); export const once = (k, f) => { if (!_memo.has(k)) _mem
 export const label = (g, tex, w, h, pos, rot = [0, 0, 0], glow = 0, side) => add(g, new THREE.PlaneGeometry(w, h), glow ? ps1(new THREE.MeshLambertMaterial({ color: 0x000000, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: glow, side })) : M({ map: tex, side }), pos, rot, { cast: false });
 
 // ---------- 벽: a에서 b로 걸을 때 왼쪽... 앞면은 (−dz, dx) 쪽. 방 안쪽은 (x0,z0)→(x1,z0)→(x1,z1)→(x0,z1) 차례로 돈다 ----------
-export function pane(p, o, u, v, mat, tile = [1, 1], uv0 = [0, 0], opt) {       // o에서 u(가로), v(세로)로 펼친 판. 앞면 = u×v
+export function pane(p, o, u, v, mat, tile = [1, 1], uv0 = [0, 0], opt) { if (mat && !mat.name && !mat.transparent && !mat.isMeshBasicMaterial) mat.name = 'WALL';   // 때는 벽과 바닥에 가장 많이 낀다 (ps1.gd)
+        // o에서 u(가로), v(세로)로 펼친 판. 앞면 = u×v
   const U = new THREE.Vector3(...u), V = new THREE.Vector3(...v), N = U.clone().cross(V).normalize(), w = U.length(), h = V.length(), g = new THREE.BufferGeometry(), q = (a, b) => [o[0] + u[0] * a + v[0] * b, o[1] + u[1] * a + v[1] * b, o[2] + u[2] * a + v[2] * b];
   g.setAttribute('position', new THREE.Float32BufferAttribute([...q(0, 0), ...q(1, 0), ...q(1, 1), ...q(0, 1)], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([...N, ...N, ...N, ...N], 3));
   const a = uv0[0] / tile[0], b = uv0[1] / tile[1], c = a + w / tile[0], d = b + h / tile[1]; g.setAttribute('uv', new THREE.Float32BufferAttribute([a, b, c, b, c, d, a, d], 2)); g.setIndex([0, 1, 2, 0, 2, 3]); return add(p, g, mat, [0, 0, 0], [0, 0, 0], { cast: false, ...opt });

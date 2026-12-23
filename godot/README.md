@@ -24,6 +24,22 @@ cd art && npm install && node export_se.mjs
 
 게임 화면 그대로 찍어 보려면 `godot --path godot -- --proto=se_look --jobs=일감.json`을 쓴다. 일감을 적는 법은 `proto/se_look.gd` 첫머리에 있다.
 
+### 분위기
+
+「세」의 장소는 `data/mood.json`에 적은 값으로 어둡고 낡게 보인다. `scripts/mood.gd`가 이 값을 읽는다. 처음 만든 화면이 어린이 만화 같다는 말을 듣고 넣었다.
+
+| 값 | 하는 일 |
+|---|---|
+| `wash` | 물건과 옷의 색을 뺀다 |
+| `grime` | 벽과 바닥에 얼룩, 물때, 긁힌 자국을 낸다. 무늬는 `art/grime.py`로 만든다 |
+| `hemi`, `sky`, `ground` | 사방에서 고르게 들어오는 빛의 세기와 색. 낮출수록 구석이 어둡다 |
+| `lights` | 등마다 세기와 색을 바꾼다 |
+| `fog` | 먼 곳을 묻는 색(앞의 셋), 진하기, 시작하는 거리 |
+| `face`, `eye` | 사람이 받는 빛, 눈이 어둠에 익은 만큼 보이는 둘레 |
+| `lo`, `hi`, `sat`, `toe`, `gain`, `grain`, `vign` | 필름 느낌: 어두운 곳과 밝은 곳의 빛깔, 채도, 검은색의 깊이, 밝기, 입자, 가장자리 어둠 |
+
+값을 넣지 않으면 모두 0이라 지금 게임의 화면은 달라지지 않는다. 일감에 `"raw": true`를 적으면 분위기를 끄고 찍는다.
+
 간판과 쪽지의 글씨는 Nanum Pen Script, Gaegu, Do Hyeon, Black Han Sans로 그린 그림이다. 모두 SIL OFL 1.1이고 조건은 `art/scene/se/fonts/`에 있다.
 
 ## 실행 파일 만들기

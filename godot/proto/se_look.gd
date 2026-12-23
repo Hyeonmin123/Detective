@@ -1,6 +1,7 @@
 # 「세」의 장소, 소품, 사람을 게임 화면 그대로 찍어 본다: --proto=se_look --jobs=일감.json
 # 일감: [{"place": 이름, "cam": [x,y,z], "look": [x,y,z], "fov": 70, "out": 그림.png, "people": [{"name","pos","yaw","anim","t"}],
-#         "tags": {빛 이름: 세기 배수}, "hide": [이름], "show": [이름], "props": [{"name","pos","yaw"}], "hemi": 배수}]
+#         "tags": {빛 이름: 세기 배수}, "hide": [이름], "show": [이름], "props": [{"name","pos","yaw"}], "hemi": 배수,
+#         "raw": true면 분위기(data/mood.json)를 끈다, "mood": {값 덮어쓰기}}]
 extends Node3D
 
 var m: Node
@@ -75,7 +76,22 @@ func shoot(j: Dictionary) -> void:
 	var tags: Dictionary = j.get("tags", {})
 	var sky := Vector3.ZERO
 	var gr := Vector3.ZERO
-	for d in info["lights"]:
+	var mood := Mood.of(j["place"]) if not j.get("raw", false) else {}
+	if not mood.is_empty():
+		mood.merge(j.get("mood", {}), true)
+		Mood.apply(mood, m.post.material)
+	else:
+		Mood.clear(m.post.material)
+	for d0 in info["lights"]:
+		var d: Dictionary = d0
+		if not mood.is_empty():
+			d = Mood.light(mood, d0)
+			if d["type"] == "hemi":
+				d = d.duplicate()
+				d["energy"] = float(d["energy"]) * float(mood["hemi"])
+				if mood.has("sky"):
+					d["color"] = mood["sky"]
+					d["ground"] = mood["ground"]
 		var k: float = tags.get(d["tag"], tags.get("*", 1.0))
 		if k <= 0.0:
 			continue
@@ -129,6 +145,14 @@ func shoot(j: Dictionary) -> void:
 	cam.look_at(v3(j["look"]))
 	cam.fov = float(j.get("fov", 68.0))
 	cam.far = 160.0
+	if not mood.is_empty() and float(mood["eye"]) > 0.0:      # 눈이 어둠에 익은 만큼: 가까운 것만 겨우 보인다
+		var el := OmniLight3D.new()
+		el.light_energy = float(mood["eye"])
+		el.light_color = Color(0.86, 0.95, 1.0)
+		el.omni_range = 4.0
+		el.omni_attenuation = 1.0
+		add_child(el)
+		el.position = cam.position + Vector3(0, -0.15, 0)
 	for i in 5:
 		await RenderingServer.frame_post_draw
 	get_viewport().get_texture().get_image().save_png(j["out"])

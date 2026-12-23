@@ -53,3 +53,23 @@ hemi_ground={
 "type": "vec3",
 "value": Vector3(0, 0, 0)
 }
+look_wash={
+"type": "float",
+"value": 0.0
+}
+look_grime={
+"type": "float",
+"value": 0.0
+}
+look_face={
+"type": "float",
+"value": 1.0
+}
+look_fog={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+look_fog_from={
+"type": "float",
+"value": 0.0
+}
