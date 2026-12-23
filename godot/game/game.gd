@@ -75,6 +75,8 @@ static var boot := ""                 # 처음 화면을 거치지 않고 시작
 var _args := {}
 var _th: Thread
 var _todo: Array = []
+var tod := 0.0                       # 시계가 가리키는 때 (자정부터 초)
+var hands: Array = []                # [바늘, 한 바퀴 도는 초]
 var _done := {}                       # 경로 → Node3D
 var _mx := Mutex.new()
 
@@ -329,7 +331,23 @@ func enter(k: String) -> void:
 	_zone = ""
 	_mood(true)
 
+# 시계들을 한 시각에 맞춘다. 그 뒤로는 실제 시간만큼 바늘이 간다
+func clocks(names: Array, h: int, m: int) -> void:
+	tod = h * 3600.0 + m * 60.0 + 14.0
+	hands.clear()
+	for n in names:
+		for e in [["HAND_H*", 43200.0], ["HAND_M*", 3600.0], ["HAND_S*", 60.0]]:
+			for o in place.find(n).find_children(e[0], "", true, false):
+				hands.append([o, e[1]])
+	_hands()
+
+func _hands() -> void:
+	var s := floorf(tod)
+	for e in hands:
+		(e[0] as Node3D).rotation = Vector3(0, 0, -fmod(s, e[1]) / e[1] * TAU)
+
 func leave() -> void:
+	hands.clear()
 	for p in cast:
 		remove_child(p)
 	cast.clear()
@@ -498,6 +516,10 @@ func _process(delta: float) -> void:
 				p.tick(dt)
 	elif bus_mode:
 		bus.tick(dt)
+	var was := int(tod)
+	tod = fmod(tod + dt, 86400.0)
+	if int(tod) != was:
+		_hands()
 	_camera(dt)
 	_find()
 	ticked.emit()

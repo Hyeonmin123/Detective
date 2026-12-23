@@ -254,7 +254,10 @@ func office(_first: bool) -> void:
 	g.store("stairs")
 	await stand_up()
 
+const WHEN := {"office": 52, "stairs": 54, "room": 55, "water": 57, "beer": 59}      # 밤 열한 시 몇 분
+
 func villa_ready() -> void:
+	g.clocks(["CLOCK0", "CLOCK1", "CLOCK2", "CLOCK3", "CLOCK4", "CLOCK5", "IT_CLOCK"], 23, WHEN.get(g.save.get("at", ""), 52))
 	g.place.find("MINE").visible = false
 	g.place.find("BANCHAN").visible = false
 	g.place.find("MY_SHOES").visible = false

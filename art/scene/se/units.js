@@ -6,7 +6,7 @@ import { keep } from '../gltf.js';
 import { frontDoor, kitchen, bathDoor, ceilingLight, sneaker, lightSwitch, breakerBox, shoeCabinet, sensorLight } from '../props.js';
 import { closet, windowUnit, outlet, officeChair, airConditioner, wallShelf } from '../props_room.js';
 import { bathroom } from '../bath.js';
-import { cup, plant, tableClock, blanket, book, photoFrame, banchan, momNote, chair, movingBox, beer, bat, wallClock, frame, scenic, pen, ledger, slipper } from './props.js';
+import { cup, plant, live, tableClock, blanket, book, photoFrame, banchan, momNote, chair, movingBox, beer, bat, wallClock, frame, scenic, pen, ledger, slipper } from './props.js';
 import { table, drawers } from './office.js';
 const at = (p, o, pos, ry = 0) => { o.position.set(...pos); o.rotation.y = ry; p.add(o); return o; }, chrome = MP({ color: 0xa8a8ac, shininess: 70, specular: 0x8a8a8a });
 // 냉장고: 아래 문이 열리고 안에 칸과 불이 있다. 앞이 +z, 경첩은 +x 쪽
@@ -49,7 +49,7 @@ export function room402() {
   const sn = grp(g, [2.30, H, 6.30]); cyl(sn, 0.085, 0.085, 0.016, 24, MP({ color: 0xc8c4b8, shininess: 30 }), [0, -0.008, 0]); add(sn, new THREE.SphereGeometry(0.075, 20, 8, 0, PI * 2, PI / 2, PI / 2), glow(0xffd8a0, 1.7, 'GLOW_SENSOR'), [0, -0.014, 0], [0, 0, 0], { cast: false }).scale.set(1, 0.5, 1);
   lamp(g, 'omni', [2.30, H - 0.22, 6.30], { color: 0xffcf96, power: 2.2, dist: 3.6, decay: 1.4, tag: 'sensor' });
   const it = keep(grp(g), 'MINE'), y = 0.722;       // 이삿날 풀어 놓은 물건. 게임에서는 플레이어가 놓는다
-  at(it, keep(cup(), 'IT_CUP1'), [T[0] - 0.18, y, T[1] - 0.10], 0.6); at(it, keep(cup(), 'IT_CUP2'), [T[0] + 0.16, y, T[1] - 0.24], 2.2); at(it, keep(plant(), 'IT_PLANT'), [2.16, 0.95, 0.02], 0.4); at(it, keep(tableClock(2, 50), 'IT_CLOCK'), [W - 0.20, 0.722, 3.38], -PI / 2 + 0.2); at(it, keep(photoFrame(3), 'IT_PHOTO'), [W - 0.20, 0.722, 3.66], -PI / 2 - 0.15); at(it, keep(blanket(), 'IT_BLANKET'), [0.52, 0.55, 1.62], 0.08); for (let i = 0; i < 3; i++) at(it, keep(book(i), 'IT_BOOK' + i), [T[0] + 0.12 + i * 0.006, y + [0, 0.024, 0.054][i], T[1] + 0.22], PI / 2 + i * 0.16);
+  at(it, keep(cup(), 'IT_CUP1'), [T[0] - 0.18, y, T[1] - 0.10], 0.6); at(it, keep(cup(), 'IT_CUP2'), [T[0] + 0.16, y, T[1] - 0.24], 2.2); at(it, keep(plant(), 'IT_PLANT'), [2.16, 0.95, 0.02], 0.4); at(it, keep(live(tableClock(2, 50)), 'IT_CLOCK'), [W - 0.20, 0.722, 3.38], -PI / 2 + 0.2); at(it, keep(photoFrame(3), 'IT_PHOTO'), [W - 0.20, 0.722, 3.66], -PI / 2 - 0.15); at(it, keep(blanket(), 'IT_BLANKET'), [0.52, 0.55, 1.62], 0.08); for (let i = 0; i < 3; i++) at(it, keep(book(i), 'IT_BOOK' + i), [T[0] + 0.12 + i * 0.006, y + [0, 0.024, 0.054][i], T[1] + 0.22], PI / 2 + i * 0.16);
   at(it, keep(momNote(0), 'MOMNOTE'), [W - 0.604, 1.20, 5.78], -PI / 2); const bc = keep(grp(g), 'BANCHAN'); [0, 1, 2].forEach(i => at(bc, keep(banchan(i), 'BAN' + i), [W - 0.30, [0.566, 0.336, 0.336][i], [5.80, 5.90, 5.70][i]], -PI / 2)); at(g, keep(beer(), 'BEER'), [T[0] - 0.22, y, T[1] + 0.30], 0.5).visible = false;
   g.userData.info = { put: { table: [T[0], 0.72, T[1]], sill: [1.65, 0.95, 0.02], drawer: [W - 0.2, 0.72, 3.55], bed: [0.55, 0.52, 1.3], shelf: [W - 0.12, 1.55, 3.55] } }; return g;
 }

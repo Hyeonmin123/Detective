@@ -20,6 +20,8 @@ export function plant() {
   return g;
 }
 const hand = (p, w, l, m, z, n) => { const h = named(grp(p, [0, 0, z]), n); bx(h, [-w / 2, -l * 0.14, 0], [w / 2, l, 0.0016], m, { cast: false }); return h; };
+// 게임에서 바늘이 돌아가야 하는 시계: 바늘을 따로 남긴다
+export const live = c => { c.traverse(o => { if (o.name.startsWith('HAND_')) o.userData.keep = true; }); return c; };
 export function setClock(g, h, m, s = 0) { g.traverse(o => { if (o.name === 'HAND_H') o.rotation.z = -(h % 12 + m / 60) / 12 * 2 * PI; if (o.name === 'HAND_M') o.rotation.z = -m / 60 * 2 * PI; if (o.name === 'HAND_S') o.rotation.z = -s / 60 * 2 * PI; }); return g; }
 const dial = (bg, fg, style = 0) => board(128, 128, (g, n) => { g.fillStyle = bg; g.fillRect(0, 0, n, n); g.translate(n / 2, n / 2); g.fillStyle = fg; for (let i = 0; i < 60; i++) { g.save(); g.rotate(i * PI / 30); g.fillRect(-(i % 5 ? 0.5 : 1.5), -60, i % 5 ? 1 : 3, i % 5 ? 3 : 7); g.restore(); } g.font = `${style === 2 ? 15 : 18}px ${style === 1 ? 'serif' : F.sign}`; g.textAlign = 'center'; g.textBaseline = 'middle'; const R = ['Ⅻ', 'Ⅰ', 'Ⅱ', 'Ⅲ', 'Ⅳ', 'Ⅴ', 'Ⅵ', 'Ⅶ', 'Ⅷ', 'Ⅸ', 'Ⅹ', 'Ⅺ']; for (let i = 0; i < 12; i++) if (style !== 2 || i % 3 === 0) g.fillText(style === 1 ? R[i] : String(i || 12), Math.sin(i * PI / 6) * 43, -Math.cos(i * PI / 6) * 43); });
 export function tableClock(h = 9, m = 10) {       // 탁상시계 (종 두 개)
