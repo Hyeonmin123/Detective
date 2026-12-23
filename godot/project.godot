@@ -10,10 +10,10 @@ config_version=5
 
 [application]
 
-config/name="1"
-config/description="언니가 나에게 메시지를 보냈다"
-config/version="0.8.0"
-run/main_scene="res://main.tscn"
+config/name="세"
+config/description="월세 5만 원. 새벽 세 시부터 한 시간은 집주인의 것입니다."
+config/version="0.9.0"
+run/main_scene="res://game/game.tscn"
 config/features=PackedStringArray("4.3", "GL Compatibility")
 config/icon="res://icon.png"
 

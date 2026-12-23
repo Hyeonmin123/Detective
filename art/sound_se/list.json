@@ -1,0 +1,1102 @@
+{
+ "raw": {
+  "fconc": [
+   "Designers-Choice-Collection-Footsteps",
+   "FEETHmn-Samsung Galaxy Smartphone, MCU_Footsteps On Concrete_Nicholas Judy_TDC.wav"
+  ],
+  "fstair": [
+   "Designers-Choice-Collection-Footsteps",
+   "FEETHmn-Samsung Galaxy Smartphone_Walking Upstairs, Reverberant Hallway, Looped_Nicholas Judy_TDC.wav"
+  ],
+  "fslow": [
+   "Red_Library_Footsteps_1",
+   "R10-25-Steady Light Steps.wav"
+  ],
+  "fdelib": [
+   "Red_Library_Footsteps_2",
+   "R10-53-Slow Deliberate Footsteps.wav"
+  ],
+  "fslide": [
+   "Red_Library_Footsteps_2",
+   "R10-54-Sliding Footsteps.wav"
+  ],
+  "fsqk": [
+   "Red_Library_Footsteps_2",
+   "R10-37-Creaking Footsteps with Shoe Squeak.wav"
+  ],
+  "shopbell": [
+   "Red_Library_Bells_Horns_Whistles",
+   "R04-62-Shop Bell.wav"
+  ],
+  "bathdoor": [
+   "Designers-Choice-Collection-Doors",
+   "DOORWood-Samsung Galaxy Smartphone, CU_Master Bathroom, Door Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "doorshut": [
+   "Red_Library_Doors",
+   "R09-10-Door Shutting.wav"
+  ],
+  "doorrd": [
+   "Red_Library_Doors",
+   "R09-41-Opening Shutting and Locking Door.wav"
+  ],
+  "keyj": [
+   "Red_Library_Doors",
+   "R09-42-Unlocking a Door with Key Jingle.wav"
+  ],
+  "bolt": [
+   "Designers-Choice-Collection-Doors",
+   "DOORHdwr-Samsung Galaxy Smartphone, CU_Door Lock, Locking, Unlocking_Nicholas Judy_TDC.wav"
+  ],
+  "fridge": [
+   "Designers-Choice-Collection-Doors",
+   "DOORAppl-Samsung Galaxy Smartphone_Refrigerator, Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "coolerd": [
+   "designers-choice-complete",
+   "DOORS/APPLIANCE/DOORAppl-Blue Snowball Microphone, CU_Minifridge, Cooler, Door Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "bottle": [
+   "designers-choice-complete",
+   "OBJECTS/CONTAINER/OBJCont-Blue Snowball Microphone, CU_Bottle, Soda, Empty, Lid, Screw, Unscrew_Nicholas Judy_TDC.wav"
+  ],
+  "barcode": [
+   "designers-choice-complete",
+   "TOYS/ELECTRONIC/TOYElec-Blue Snowball Microphone, MCU_Barcode Scanner, Beeps_Nicholas Judy_TDC.wav"
+  ],
+  "beepgen": [
+   "designers-choice-complete",
+   "BEEPS/GENERAL/BEEP-Blue Snowball Microphone_High Pitched_Nicholas Judy_TDC.wav"
+  ],
+  "bus_int": [
+   "SSE_Library_VEHICLES",
+   "INTERIOR/VEHInt_Steady car driving; Could be interior or_CS_USC.wav"
+  ],
+  "bus_stop": [
+   "SSE_Library_VEHICLES",
+   "BUS/VEHBus_Partridge Family school bus; in and stop_CS_USC.wav"
+  ],
+  "airdoor": [
+   "designers-choice-complete",
+   "DOORS/HYDRAULIC & PNEUMATIC/DOORHydr-Samsung Galaxy Smartphone, CU_Rec Inside Telephone Booth-Hydraulic Releasing Air, Then Close_Nicholas Judy_TDC.wav"
+  ],
+  "bus_r": [
+   "Red_Library_Trucks",
+   "R05-19-Bus Sounds.wav"
+  ],
+  "radioam": [
+   "designers-choice-complete",
+   "COMMUNICATIONS/RADIO/COMRadio_Tuning, AM Radio_Nicholas Judy_TDC.wav"
+  ],
+  "nightair": [
+   "designers-choice-complete",
+   "AMBIENCES/AIR/AMBAir-Samsung Galaxy Smartphone, MCU_Quiet, Nighttime_The Designer's Choice_GNRL2.wav"
+  ],
+  "trafdist": [
+   "SSE_Library_AMBIENCE",
+   "TRAFFIC/AMBTraf_Distant traffic rumble_CS_USC.wav"
+  ],
+  "wind1": [
+   "SSE_Library_WIND",
+   "DESIGNED/WINDDsgn_Light wind with metal squeaks; sign or porch_CS_USC.wav"
+  ],
+  "dog1": [
+   "Red_Library_Animals_Dogs",
+   "R01-62-Single Dog Barks.wav"
+  ],
+  "roomfan": [
+   "designers-choice-complete",
+   "AMBIENCES/ROOM TONE/AMBRoom-Samsung Galaxy Smartphone, CU_Tone, Faint Fan Running_The Designer's Choice_GNRL2.wav"
+  ],
+  "minifr": [
+   "designers-choice-complete",
+   "MACHINES/APPLIANCE/MACHAppl-Blue Snowball Microphone_Frigidaire Mini Fridge Or Cooler, Turn On, Run, Off_Nicholas Judy_TDC.wav"
+  ],
+  "clock1": [
+   "Red_Library_Machines_2",
+   "R28-22-Small Clock Ticking.wav"
+  ],
+  "paper1": [
+   "Red_Library_Foley_Props_2",
+   "R19-10-Sheet of Paper Movement and Crumple.wav"
+  ],
+  "quill": [
+   "designers-choice-complete",
+   "OBJECTS/WRITING/OBJWrite-Blue Snowball Microphone, MCU_Quill, Pen, Writing_Nicholas Judy_TDC.wav"
+  ],
+  "chairsc": [
+   "designers-choice-complete",
+   "OBJECTS/FURNITURE/OBJFurn-Samsung Galaxy Smartphone, CU_Chair Scrapes_Nicholas Judy_TDC.wav"
+  ],
+  "fabric": [
+   "Red_Library_Foley_Props_2",
+   "R21-42-Heavy Fabric Rustling.wav"
+  ],
+  "pizza": [
+   "designers-choice-complete",
+   "FOLEY/PROP/FOLYProp-Blue Snowball Microphone_Pizza Box, Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "taperip": [
+   "designers-choice-complete",
+   "OBJECTS/TAPE/OBJTape-Samsung Galaxy Smartphone, CU_Rip_Nicholas Judy_TDC.wav"
+  ],
+  "cupset": [
+   "Red_Library_Foley_Props_2",
+   "R19-11-Set Cup Down on Table.wav"
+  ],
+  "bowl": [
+   "designers-choice-complete",
+   "CERAMICS/HANDLE/CERMHndl-Blue Snowball Microphone, CU_Bowl, Ceramic, Pick Up, Put Down_The Designer's Choice_GNRL2.wav"
+  ],
+  "alarmput": [
+   "designers-choice-complete",
+   "FOLEY/PROP/FOLYProp-Blue Snowball Microphone_Alarm Clock, Put Down_Nicholas Judy_TDC.wav"
+  ],
+  "books": [
+   "designers-choice-complete",
+   "OBJECTS/BOOK/OBJBook-Blue Snowball Microphone_Comic Book, Drop to Floor_Nicholas Judy_TDC.wav"
+  ],
+  "game1": [
+   "designers-choice-complete",
+   "FOLEY/PROP/FOLYProp-Blue Snowball Microphone, CU_Nintendo Switch Game Case, Set Down on Floor_Nicholas Judy_TDC.wav"
+  ],
+  "canput": [
+   "designers-choice-complete",
+   "OBJECTS/CONTAINER/OBJCont-Blue Snowball Microphone_Aluminum Can, Pick Up, Put Down_Nicholas Judy_TDC.wav"
+  ],
+  "switchw": [
+   "designers-choice-complete",
+   "MECHSwtch-Samsung Galaxy Smartphone_Light Switch, Wall_Nicholas Judy_TDC.wav"
+  ],
+  "gasp": [
+   "designers-choice-complete",
+   "HMNBrth-Blue Snowball Microphone, CU_Gasps, Short, Various_Nicholas Judy_TDC.wav"
+  ]
+ },
+ "cut": {
+  "step_road": [
+   "fconc",
+   [
+    [
+     0.06,
+     0.36
+    ],
+    [
+     0.6,
+     0.88
+    ],
+    [
+     1.16,
+     1.42
+    ],
+    [
+     1.68,
+     1.98
+    ],
+    [
+     2.93,
+     3.2
+    ],
+    [
+     3.71,
+     3.96
+    ],
+    [
+     4.3,
+     4.58
+    ],
+    [
+     6.72,
+     7.0
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.1
+   }
+  ],
+  "step_stair": [
+   "fstair",
+   [
+    [
+     0.61,
+     0.98
+    ],
+    [
+     1.19,
+     1.55
+    ],
+    [
+     1.78,
+     2.1
+    ],
+    [
+     2.41,
+     2.78
+    ],
+    [
+     3.04,
+     3.42
+    ],
+    [
+     3.63,
+     4.05
+    ],
+    [
+     4.24,
+     4.66
+    ],
+    [
+     5.45,
+     5.85
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.12
+   }
+  ],
+  "step_floor": [
+   "fslow",
+   [
+    [
+     2.73,
+     3.06
+    ],
+    [
+     3.45,
+     3.76
+    ],
+    [
+     4.15,
+     4.4
+    ],
+    [
+     4.85,
+     5.05
+    ],
+    [
+     5.47,
+     5.68
+    ],
+    [
+     6.1,
+     6.3
+    ],
+    [
+     12.85,
+     13.05
+    ],
+    [
+     13.53,
+     13.72
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.08
+   }
+  ],
+  "step_shoe": [
+   "fdelib",
+   [
+    [
+     0.71,
+     1.1
+    ],
+    [
+     1.45,
+     1.85
+    ],
+    [
+     2.23,
+     2.62
+    ],
+    [
+     2.97,
+     3.4
+    ],
+    [
+     3.79,
+     4.2
+    ],
+    [
+     5.31,
+     5.7
+    ],
+    [
+     6.11,
+     6.5
+    ],
+    [
+     6.92,
+     7.3
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.15
+   }
+  ],
+  "step_slip": [
+   "fslide",
+   [
+    [
+     0.4,
+     0.75
+    ],
+    [
+     0.93,
+     1.34
+    ],
+    [
+     17.22,
+     17.7
+    ],
+    [
+     19.27,
+     19.8
+    ],
+    [
+     20.0,
+     20.7
+    ],
+    [
+     16.39,
+     16.8
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.1,
+    "hp": 120
+   }
+  ],
+  "step_squeak": [
+   "fsqk",
+   [
+    [
+     5.18,
+     5.5
+    ],
+    [
+     8.51,
+     8.88
+    ],
+    [
+     9.43,
+     9.7
+    ],
+    [
+     11.53,
+     11.98
+    ],
+    [
+     13.03,
+     13.5
+    ],
+    [
+     16.41,
+     16.9
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.1,
+    "hp": 150
+   }
+  ],
+  "store_bell": [
+   "shopbell",
+   [
+    [
+     0.38,
+     2.3
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.7,
+    "hp": 200
+   }
+  ],
+  "wood_open": [
+   "bathdoor",
+   [
+    [
+     1.7,
+     2.2
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.12
+   }
+  ],
+  "wood_shut": [
+   "bathdoor",
+   [
+    [
+     2.6,
+     3.3
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.2
+   }
+  ],
+  "glass_open": [
+   "doorshut",
+   [
+    [
+     0.85,
+     1.65
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.15
+   }
+  ],
+  "glass_shut": [
+   "doorshut",
+   [
+    [
+     3.2,
+     3.72
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.12
+   }
+  ],
+  "steel_open": [
+   "doorrd",
+   [
+    [
+     1.32,
+     3.65
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.3
+   }
+  ],
+  "steel_shut": [
+   "doorrd",
+   [
+    [
+     5.38,
+     6.6
+    ]
+   ],
+   "one",
+   {
+    "db": -4,
+    "out": 0.3
+   }
+  ],
+  "steel_lock": [
+   "doorrd",
+   [
+    [
+     7.33,
+     7.8
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.1
+   }
+  ],
+  "keys": [
+   "keyj",
+   [
+    [
+     2.77,
+     3.2
+    ],
+    [
+     6.73,
+     7.65
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.12,
+    "hp": 200
+   }
+  ],
+  "unlock": [
+   "bolt",
+   [
+    [
+     1.2,
+     1.6
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.08
+   }
+  ],
+  "fridge_open": [
+   "fridge",
+   [
+    [
+     7.66,
+     8.0
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.12
+   }
+  ],
+  "fridge_shut": [
+   "fridge",
+   [
+    [
+     9.5,
+     10.6
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.25
+   }
+  ],
+  "cooler_open": [
+   "coolerd",
+   [
+    [
+     4.17,
+     4.85
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.15
+   }
+  ],
+  "cooler_shut": [
+   "coolerd",
+   [
+    [
+     6.52,
+     7.0
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.12
+   }
+  ],
+  "bottle": [
+   "bottle",
+   [
+    [
+     5.03,
+     5.42
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.1
+   }
+  ],
+  "barcode": [
+   "barcode",
+   [
+    [
+     6.13,
+     6.3
+    ]
+   ],
+   "one",
+   {
+    "db": -13,
+    "out": 0.03,
+    "hp": 600
+   }
+  ],
+  "bus_bell": [
+   "beepgen",
+   [
+    [
+     0,
+     0.12
+    ]
+   ],
+   "one",
+   {
+    "db": -13,
+    "out": 0.02
+   }
+  ],
+  "bus_run": [
+   "bus_int",
+   [
+    [
+     1,
+     19.5
+    ]
+   ],
+   "loop",
+   {
+    "db": -24,
+    "hp": 45
+   }
+  ],
+  "bus_halt": [
+   "bus_stop",
+   [
+    [
+     9.5,
+     26.0
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "in": 1.2,
+    "out": 2.5,
+    "hp": 45
+   }
+  ],
+  "bus_door": [
+   "airdoor",
+   [
+    [
+     0.02,
+     1.7
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.2
+   }
+  ],
+  "bus_leave": [
+   "bus_r",
+   [
+    [
+     0.35,
+     7.2
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "in": 0.4,
+    "out": 4.5,
+    "hp": 45,
+    "lp": 3500
+   }
+  ],
+  "radio": [
+   "radioam",
+   [
+    [
+     3.3,
+     7.9
+    ]
+   ],
+   "loop",
+   {
+    "db": -30,
+    "hp": 300,
+    "lp": 3800
+   }
+  ],
+  "dial": [
+   "radioam",
+   [
+    [
+     12.6,
+     14.2
+    ]
+   ],
+   "one",
+   {
+    "db": -14,
+    "in": 0.05,
+    "out": 0.5,
+    "hp": 300,
+    "lp": 5000
+   }
+  ],
+  "night": [
+   "nightair",
+   [
+    [
+     4,
+     44
+    ]
+   ],
+   "loop",
+   {
+    "db": -34,
+    "hp": 90
+   }
+  ],
+  "city": [
+   "trafdist",
+   [
+    [
+     5,
+     40
+    ]
+   ],
+   "loop",
+   {
+    "db": -34,
+    "hp": 60
+   }
+  ],
+  "wind": [
+   "wind1",
+   [
+    [
+     7,
+     19.8
+    ]
+   ],
+   "loop",
+   {
+    "db": -34,
+    "hp": 80
+   }
+  ],
+  "dog": [
+   "dog1",
+   [
+    [
+     12.75,
+     15.1
+    ]
+   ],
+   "one",
+   {
+    "db": -10,
+    "out": 0.3,
+    "hp": 200,
+    "lp": 2600
+   }
+  ],
+  "indoor": [
+   "roomfan",
+   [
+    [
+     3,
+     38
+    ]
+   ],
+   "loop",
+   {
+    "db": -38,
+    "hp": 70,
+    "lp": 5000
+   }
+  ],
+  "cooler": [
+   "minifr",
+   [
+    [
+     10,
+     19
+    ]
+   ],
+   "loop",
+   {
+    "db": -34,
+    "hp": 70
+   }
+  ],
+  "clock": [
+   "clock1",
+   [
+    [
+     2.21,
+     12.1
+    ]
+   ],
+   "loop",
+   {
+    "db": -34,
+    "hp": 700
+   }
+  ],
+  "paper": [
+   "paper1",
+   [
+    [
+     3.31,
+     4.6
+    ],
+    [
+     6.09,
+     6.5
+    ],
+    [
+     10.02,
+     10.5
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.1,
+    "hp": 150
+   }
+  ],
+  "pen": [
+   "quill",
+   [
+    [
+     1.51,
+     3.1
+    ],
+    [
+     11.28,
+     13.1
+    ]
+   ],
+   "one",
+   {
+    "db": -13,
+    "out": 0.15,
+    "hp": 400
+   }
+  ],
+  "chair": [
+   "chairsc",
+   [
+    [
+     0.1,
+     1.5
+    ],
+    [
+     1.5,
+     2.7
+    ]
+   ],
+   "one",
+   {
+    "db": -11,
+    "in": 0.05,
+    "out": 0.3
+   }
+  ],
+  "cloth": [
+   "fabric",
+   [
+    [
+     3.33,
+     3.95
+    ],
+    [
+     4.28,
+     4.9
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.15
+   }
+  ],
+  "box": [
+   "pizza",
+   [
+    [
+     2.1,
+     3.6
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.2
+   }
+  ],
+  "tape": [
+   "taperip",
+   [
+    [
+     0.0,
+     0.5
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.08
+   }
+  ],
+  "put_cup": [
+   "cupset",
+   [
+    [
+     3.94,
+     4.2
+    ],
+    [
+     5.56,
+     5.85
+    ],
+    [
+     10.11,
+     10.42
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.08
+   }
+  ],
+  "put_pot": [
+   "bowl",
+   [
+    [
+     2.45,
+     2.72
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.1
+   }
+  ],
+  "put_hard": [
+   "alarmput",
+   [
+    [
+     0.02,
+     0.3
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.06
+   }
+  ],
+  "put_book": [
+   "books",
+   [
+    [
+     0.02,
+     0.3
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.06
+   }
+  ],
+  "put_frame": [
+   "game1",
+   [
+    [
+     0.01,
+     0.6
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.12,
+    "lp": 6000
+   }
+  ],
+  "can_put": [
+   "canput",
+   [
+    [
+     28.25,
+     28.5
+    ],
+    [
+     12.31,
+     12.6
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.1
+   }
+  ],
+  "can_fumble": [
+   "canput",
+   [
+    [
+     9.76,
+     10.1
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.1
+   }
+  ],
+  "switch": [
+   "switchw",
+   [
+    [
+     1.35,
+     1.6
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.05
+   }
+  ],
+  "gasp": [
+   "gasp",
+   [
+    [
+     3.4,
+     3.85
+    ]
+   ],
+   "one",
+   {
+    "db": -10,
+    "out": 0.1,
+    "hp": 150
+   }
+  ]
+ }
+}

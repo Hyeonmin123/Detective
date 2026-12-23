@@ -5,4 +5,4 @@
 cd "$(dirname "$0")/.." || exit 1
 X=(); [ -z "$DISPLAY" ] && X=(xvfb-run -a -s "-screen 0 1280x960x24")
 mkdir -p "$4/$1"
-timeout "${LIMIT:-900}" "${X[@]}" "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution "${RES:-960x720}" --fixed-fps "${FPS:-24}" --write-movie "$4/$1.avi" -- "--rl=${RL:-480}" --play=끝까지 --fast=1 --show=1 "--at=$2" "--upto=$3" "--playout=$4/$1" "--savedir=$4/$1/save_$(date +%s)" > "$4/$1.log" 2>&1
+timeout "${LIMIT:-900}" "${X[@]}" "${GODOT:-godot}" --path . --rendering-driver opengl3 --resolution "${RES:-960x720}" --fixed-fps "${FPS:-24}" --write-movie "$4/$1.avi" res://main.tscn -- "--rl=${RL:-480}" --play=끝까지 --fast=1 --show=1 "--at=$2" "--upto=$3" "--playout=$4/$1" "--savedir=$4/$1/save_$(date +%s)" > "$4/$1.log" 2>&1

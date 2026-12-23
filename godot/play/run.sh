@@ -12,7 +12,7 @@ stamp=$(date +%s)
 one() {
 	mkdir -p "$OUT/$1"
 	# 저장은 돌릴 때마다 새 폴더에 한다 (앞선 점검의 저장과 섞이지 않게)
-	timeout "${LIMIT:-600}" "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-640x480}" -- "--rl=${RL:-120}" "--play=$1" "--playout=$OUT/$1" "--savedir=$OUT/$1/save_$stamp" "--fast=${FAST:-6}" ${AT:+--at=$AT} ${SNAP:+--snap=1} > "$OUT/$1.log" 2>&1
+	timeout "${LIMIT:-600}" "${X[@]}" "$G" --path . --rendering-driver opengl3 --audio-driver Dummy --resolution "${RES:-640x480}" res://main.tscn -- "--rl=${RL:-120}" "--play=$1" "--playout=$OUT/$1" "--savedir=$OUT/$1/save_$stamp" "--fast=${FAST:-6}" ${AT:+--at=$AT} ${SNAP:+--snap=1} > "$OUT/$1.log" 2>&1
 	local rc=$?
 	grep -a "SCRIPT ERROR\|Parse Error" "$OUT/$1.log" | sort | uniq -c | head -5
 	grep -a "play\] \(!!\|??\|=====\)" "$OUT/$1.log"

@@ -9,6 +9,6 @@ for job in "$@"; do
   read -ra parts <<< "$job"
   v="${parts[0]}"; args=("--view=$v"); name="$v"
   for kv in "${parts[@]:1}"; do args+=("--$kv"); name+="_${kv/=/-}"; done
-  xvfb-run -a -s "-screen 0 1280x960x24" "$G" --path . --rendering-driver opengl3 -- "${args[@]}" "--shot=$OUT/$name.png" >/dev/null 2>&1 || echo "failed: $job"
+  xvfb-run -a -s "-screen 0 1280x960x24" "$G" --path . --rendering-driver opengl3 res://main.tscn -- "${args[@]}" "--shot=$OUT/$name.png" >/dev/null 2>&1 || echo "failed: $job"
   echo "$OUT/$name.png"
 done

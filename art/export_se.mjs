@@ -19,5 +19,8 @@ await page.goto(`http://localhost:${srv.address().port}/scene/se/export.html?onl
 await page.waitForFunction(() => window.__done, null, { timeout: 300000 });
 const files = await page.evaluate(() => window.__out);
 fs.mkdirSync(dest, { recursive: true });
-for (const [name, b64] of Object.entries(files)) fs.writeFileSync(path.join(dest, name), Buffer.from(b64, 'base64'));
+for (const [name, b64] of Object.entries(files)) {
+  fs.writeFileSync(path.join(dest, name), Buffer.from(b64, 'base64'));
+  if (name.endsWith('.glb')) fs.writeFileSync(path.join(dest, name + '.import'), '[remap]\n\nimporter="keep"\n');      // 게임이 켜진 뒤 직접 읽는다
+}
 await browser.close(); srv.close(); process.exit(bad);

@@ -1,0 +1,513 @@
+# 화면에 얹는 글과 그림: 자막, 할 일, 볼 곳 표시, 처음 화면, 멈춤, 계약서. 좌표는 320×240 (ink.gd)
+class_name Hud
+extends Ink
+
+signal started(slot: String)
+signal signed(name: String)
+
+var MJ: Font                         # 명조 (제목, 계약서)
+var MJB: Font
+var PEN: Font                        # 손글씨
+
+var task := {}                       # {t, at}
+var say_c := {}                      # 내 말 {t, at, until}
+var line_c := {}                     # 다른 사람의 말 {who, t, at, until}
+var hear_c := {}                     # 소리
+var prompt := {}                     # {keys, t}
+var black := 0.0
+var big := {}                        # 까만 화면의 글 {t, a, k}
+var marks: Array = []
+var arrow := 0.0
+var label := {"visible": false, "text": "", "at": Vector2.ZERO}
+var dot := false
+var title := false
+var busy_t := ""                     # 불러오는 중
+var page := 0
+var pause := false
+var slots := {}
+var sens := 1.0
+var captions := true
+var soft := false                    # 놀라는 장면 줄이기
+var clock := 0.0
+var busy: Array[Rect2] = []
+var paper := {}                      # 계약서 {a, zoom, name, write}
+var edit: LineEdit
+
+func setup(fr: Font, fm: Font, fb: Font) -> void:
+	FR = fr
+	FM = fm
+	FB = fb
+	MJ = load("res://game/fonts/myeongjo.woff2")
+	MJB = load("res://game/fonts/myeongjo_bold.woff2")
+	PEN = load("res://game/fonts/pen.woff2")
+	set_anchors_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	edit = LineEdit.new()
+	edit.visible = false
+	edit.max_length = 8
+	edit.context_menu_enabled = false
+	edit.caret_blink = true
+	for s in ["normal", "focus", "read_only"]:
+		edit.add_theme_stylebox_override(s, StyleBoxEmpty.new())
+	edit.add_theme_font_override("font", PEN)
+	edit.add_theme_color_override("font_color", INK)
+	edit.add_theme_color_override("caret_color", INK)
+	add_child(edit)
+	edit.text_submitted.connect(func(_t): sign_it())
+
+func blocking() -> bool:
+	return title or pause or not paper.is_empty() or black > 0.5
+
+func _process(delta: float) -> void:
+	if not pause:
+		clock += delta
+	queue_redraw()
+
+func _draw() -> void:
+	hits.clear()
+	rec.clear()
+	busy.clear()
+	WS = maxf(1.0, get_viewport().get_final_transform().get_scale().x)
+	for r in _pool:
+		RenderingServer.canvas_item_clear(r)
+	_used = 0
+	O = Vector2.ZERO
+	K = 1.0
+	layer()
+	edit.visible = false
+	if title:
+		_draw_title()
+		return
+	if pause:
+		_draw_pause()
+		return
+	if not paper.is_empty():
+		_draw_paper()
+	if black > 0.0:
+		fill(FULL, Color(0, 0, 0, black))
+	if black < 0.98:
+		_shade()
+		if paper.is_empty():
+			_draw_task()
+	_draw_captions()
+	if black < 0.5:
+		if paper.is_empty():
+			_draw_marks()
+		_draw_prompt()
+	_draw_big()
+	if busy_t != "":
+		at(Vector2(160, 214), SM)
+		txc(0, 0, busy_t, Color(1, 1, 1, 0.35 + 0.2 * sin(clock * 3.0)), 7)
+		at()
+
+# 아무 글꼴로나 쓴다. size: 글자 크기(화면 좌표), al: 0 왼쪽 1 가운데
+func tf(f: Font, x: float, y: float, s: String, size: float, c: Color, al := 0, rot := 0.0) -> float:
+	var want := size * K
+	var n := maxf(1.0, roundf(want * WS))
+	var t := want / n
+	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, REF).x * size / REF
+	var p := O + Vector2(x - (w / 2.0 if al == 1 else 0.0), y) * K
+	RenderingServer.canvas_item_add_set_transform(G, Transform2D(rot, Vector2(t, t), 0.0, p))
+	f.draw_string(G, Vector2.ZERO, s, HORIZONTAL_ALIGNMENT_LEFT, -1, int(n), c)
+	_xf()
+	if rec_on:
+		_rec(Rect2(x - (w / 2.0 if al == 1 else 0.0), y - size * 0.8, w, size), s)
+	return w
+
+func fw(f: Font, s: String, size: float) -> float:
+	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, REF).x * size / REF
+
+func fwrap(f: Font, s: String, size: float, w: float) -> Array:
+	var out: Array = []
+	var cur := ""
+	for word in s.split(" "):
+		var t := word if cur == "" else cur + " " + word
+		if cur != "" and fw(f, t, size) > w:
+			out.append(cur)
+			cur = word
+		else:
+			cur = t
+	out.append(cur)
+	return out
+
+func _draw_big() -> void:
+	if big.is_empty():
+		return
+	var a: float = big["a"]
+	if big["k"] == "title":
+		at(Vector2(160, 120), 1.0)
+		tf(MJB, 0, 22, "세", 64.0, Color(0.90, 0.88, 0.84, a), 1)
+	else:
+		tf(MJ, 160, 122, big["t"], 11.0, Color(0.86, 0.85, 0.82, a), 1)
+	at()
+
+# ---------- 자막 ----------
+func _on(c: Dictionary) -> bool:
+	return not c.is_empty() and clock < float(c["until"])
+
+func _fade_of(c: Dictionary) -> float:
+	return smoothstep(0.0, 0.22, clock - float(c["at"])) * (1.0 - smoothstep(float(c["until"]) - 0.35, float(c["until"]), clock))
+
+func _base() -> float:
+	return 214.0 if prompt.is_empty() or black > 0.5 else 202.0
+
+func _shade() -> void:
+	var h := 0.0
+	var dk := 0.0
+	for c in [say_c, line_c, hear_c]:
+		if _on(c):
+			h += wrapt(c["t"], 270).size() * LH + 4.0
+			dk = maxf(dk, _fade_of(c))
+	dk *= 0.5 * (1.0 - black)
+	if dk <= 0.0:
+		return
+	var top := _base() - h
+	grad(Rect2(0, top - 20, 320, 32), Color(0, 0, 0, 0), Color(0, 0, 0, dk))
+	dr(Rect2(0, top + 12, 320, 228 - top), Color(0, 0, 0, dk))
+
+func _draw_captions() -> void:
+	var y := _base()
+	var rows: Array = []
+	if _on(say_c):
+		rows.append([say_c, wrapt(say_c["t"], 270), 0.92, PANEL_T, ""])
+	if _on(line_c):
+		rows.append([line_c, wrapt(line_c["t"], 270), 0.92, H("e2e4e6"), line_c["who"]])
+	if _on(hear_c):
+		rows.append([hear_c, wrapt(hear_c["t"], 330), 0.74, H("b4b6b2"), ""])
+	for q in rows:
+		var ls: Array = q[1]
+		var k: float = q[2]
+		y -= ls.size() * LH * k
+		var a := _fade_of(q[0])
+		var c: Color = q[3]
+		for i in ls.size():
+			var w: float = ls[i][1]
+			var pre: String = q[4] if i == 0 else ""
+			var pw := tw(pre) + 8.0 if pre != "" else 0.0
+			at(Vector2(160 - (w + pw) * k / 2, y + i * LH * k), k)
+			if pre != "":
+				tx(0, 0, pre, Color(H("d2b98a"), a), 9, 1.2)
+			tx(pw, 0, ls[i][0], Color(c, a), 9, 1.2)
+		at()
+		busy.append(Rect2(30, y, 260, ls.size() * LH * k))
+		y -= 4.0
+
+func _draw_task() -> void:
+	if task.is_empty():
+		return
+	var s := clock - float(task["at"])
+	var a := smoothstep(0.0, 0.5, s) * (1.0 - black)
+	var k := lerpf(0.90, 0.76, smoothstep(4.0, 4.6, s))
+	var ls := wrapt(task["t"], 150 / k)
+	dr(Rect2(10, 10.5, 1.0, 1.0 + ls.size() * LH * k), Color(GOLD, 0.85 * a))
+	at(Vector2(14.5, 10.5), k)
+	draw_lines(ls, 0, 0, Color(1, 1, 1, a), 1.0)
+	at()
+	busy.append(Rect2(8, 8, wrap_w(ls) * k + 10, ls.size() * LH * k + 6))
+
+const GOLD := Color(0.93, 0.76, 0.42)
+const INK := Color(0.12, 0.13, 0.22)
+
+func _clear(r: Rect2) -> bool:
+	for b in busy:
+		if b.grow(1.5).intersects(r):
+			return false
+	return true
+
+func _draw_marks() -> void:
+	if label["visible"]:
+		busy.append(Rect2(150, 120, 20, 22))
+	for m in marks:
+		var p: Vector2 = m["at"]
+		if not _clear(Rect2(p - Vector2(3, 3), Vector2(6, 6))):
+			continue
+		var a: float = 0.55 if m.get("far", false) else 0.95
+		if m["goal"]:
+			var u := fmod(clock * 0.5, 1.0)
+			at(p, 0.25)
+			var gg := 10.0 + u * 20.0
+			rr(Rect2(-gg, -gg, gg * 2, gg * 2), gg, Color(0, 0, 0, 0), 2, Color(GOLD, (1.0 - u) * 0.7 * a))
+			rr(Rect2(-8, -8, 16, 16), 8, Color(0, 0, 0, 0.4 * a))
+			rr(Rect2(-5, -5, 10, 10), 5, Color(GOLD, a))
+		elif not m["on"]:
+			at(p, 0.25)
+			rr(Rect2(-6, -6, 12, 12), 6, Color(0, 0, 0, 0.35 * a))
+			rr(Rect2(-3, -3, 6, 6), 3, Color(1, 1, 1, 0.75 * a))
+		at()
+	if arrow != 0.0:
+		at(Vector2(160 + arrow * (149.0 + 1.6 * sin(clock * 3.0)), 116), 0.7)
+		txc(0, -6, "◀" if arrow < 0.0 else "▶", Color(GOLD, 0.75), 9)
+		at()
+	if dot:
+		at(Vector2(160, 120), 0.25)
+		rr(Rect2(-5, -5, 10, 10), 5, Color(0, 0, 0, 0.35))
+		rr(Rect2(-2.5, -2.5, 5, 5), 2, Color(1, 1, 1, 0.7))
+		at()
+	if label["visible"]:
+		var k := 0.76
+		var kw := 11.0
+		var w := tw(label["text"]) * k + kw
+		var p := Vector2(clampf(160 - w / 2, 6, 314 - w), 131)
+		_keycap(p.x, p.y + 0.8, "E")
+		at(p + Vector2(kw, 0), k)
+		tx(0, 0, label["text"], Color.WHITE, 9, 1.3)
+		at()
+
+func _draw_prompt() -> void:
+	if prompt.is_empty():
+		return
+	var w := tw(prompt["t"]) * 0.74 + 3
+	for key in prompt["keys"]:
+		w += _keyw(key) + 2.5
+	var x := (160.0 if paper.is_empty() else 280.0) - w / 2      # 종이 위에 겹치지 않게 옆으로
+	for key in prompt["keys"]:
+		x += _keycap(x, 217.0, key) + 2.5
+	at(Vector2(x + 1, 217.0 - 0.2), 0.74)
+	tx(0, 0, prompt["t"], Color.WHITE, 9, 1.2)
+	at()
+	busy.append(Rect2(x - w, 214, w, 14))
+
+func _keyw(k: String) -> float:
+	return maxf(8.0, tw(k, 7) * SM + 5)
+
+func _keycap(x: float, y: float, k: String) -> float:
+	var w := _keyw(k)
+	at(Vector2(x, y), 0.25)
+	rr(Rect2(0, 0, w * 4, 33), 6, Color(0.06, 0.06, 0.07, 0.78), 2, Color(1, 1, 1, 0.6))
+	at(Vector2(x + w / 2, y + 1.7), SM)
+	txc(0, 0, k, Color.WHITE, 7)
+	at()
+	return w
+
+# ---------- 계약서 ----------
+const TERMS := ["하나. 임차인은 새벽 세 시부터 네 시까지의 시간을 임대인에게 빌려준다.",
+	"둘. 그동안 임차인은 자기 문 앞에 서서 문을 본다. 돌아보지 않는다.",
+	"셋. 네 시에 돌아와 없어진 것 하나를 장부에 적어 문고리에 건다."]
+const PW := 214.0
+const PH := 300.0
+const NAME_AT := Vector2(70, 258)         # 종이 안의 이름 칸
+
+func _draw_paper() -> void:
+	var a: float = paper["a"]
+	var z: float = paper["zoom"]
+	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
+	# 멀리: 종이 전체, 가까이: 이름 칸
+	var k := lerpf(0.755, 1.55, z)
+	var o0 := Vector2(160 - PW * 0.755 / 2, 6.0 + (1.0 - a) * 60.0)
+	var o1 := Vector2(160, 122) - (NAME_AT + Vector2(38, -6)) * 1.55
+	at(o0.lerp(o1, z), k)
+	var sh := Color(0, 0, 0, 0.35 * a)
+	dr(Rect2(3, 4, PW, PH), sh)
+	fill(Rect2(0, 0, PW, PH), Color(0.83, 0.80, 0.71, a))
+	grad(Rect2(0, 0, PW, 70), Color(0.40, 0.32, 0.18, 0.16 * a), Color(0.40, 0.32, 0.18, 0.0))
+	grad(Rect2(0, PH - 60, PW, 60), Color(0.35, 0.28, 0.16, 0.0), Color(0.35, 0.28, 0.16, 0.20 * a))
+	for y in [100.0, 200.0]:           # 접은 자국
+		dr(Rect2(0, y, PW, 0.5), Color(0.35, 0.30, 0.2, 0.22 * a))
+		dr(Rect2(0, y + 0.5, PW, 0.6), Color(1, 1, 1, 0.20 * a))
+	var ik := Color(0.13, 0.12, 0.11, 0.93 * a)
+	var x0 := 20.0
+	tf(MJB, PW / 2, 31, "임대차 계약서", 15.0, ik, 1)
+	dr(Rect2(x0, 40, PW - 40, 0.8), Color(ik, 0.7 * a))
+	var rows := [["소재지", "무상빌라 402호"], ["보증금", "없음"], ["월세", "금 오만 원"]]
+	for i in rows.size():
+		tf(MJB, x0 + 2, 55 + i * 14.5, rows[i][0], 9.0, ik)
+		tf(MJ, x0 + 46, 55 + i * 14.5, rows[i][1], 9.4, ik)
+		dr(Rect2(x0, 59.5 + i * 14.5, PW - 40, 0.35), Color(ik, 0.45 * a))
+	tf(MJB, x0 + 2, 110, "특약 사항", 9.6, ik)
+	var y2 := 126.0
+	for t in TERMS:
+		for l in fwrap(MJ, t, 9.6, PW - 46):
+			tf(MJ, x0 + 3, y2, l, 9.6, ik)
+			y2 += 14.2
+		y2 += 5.0
+	tf(MJ, x0 + 2, 238, "위 내용에 동의합니다.", 8.4, Color(ik, 0.85 * a))
+	tf(MJB, x0 + 2, NAME_AT.y, "임차인", 9.4, ik)
+	dr(Rect2(NAME_AT.x - 6, NAME_AT.y + 4, 110, 0.5), Color(ik, 0.7 * a))
+	tf(MJB, x0 + 2, NAME_AT.y + 21, "임대인", 9.4, ik)
+	dr(Rect2(NAME_AT.x - 6, NAME_AT.y + 25, 110, 0.5), Color(ik, 0.7 * a))
+	_pressed(a * smoothstep(0.35, 1.0, z))
+	if paper["name"] != "":
+		tf(PEN, NAME_AT.x, NAME_AT.y + 1.0, paper["name"], 19.0, Color(INK, a))
+	at()
+	if paper["write"]:
+		# 글 쓰는 칸은 창 해상도로 그린다
+		var sz := 19.0 * k
+		var p := o0.lerp(o1, z) + (NAME_AT + Vector2(-4.0, -19.5)) * k
+		edit.visible = true
+		edit.scale = Vector2.ONE / WS
+		edit.position = p
+		edit.size = Vector2(118 * k, 27 * k) * WS
+		edit.add_theme_font_size_override("font_size", int(roundf(sz * WS)))
+		edit.add_theme_constant_override("caret_width", int(maxf(1.0, WS * 0.5)))
+		if not edit.has_focus():
+			edit.grab_focus()
+		tf(FR, 46, 186, "이름을 쓰세요", 8.4, Color(0.13, 0.12, 0.11, 0.62 * a))
+		var ok := edit.text.strip_edges() != ""
+		if ok:
+			_btn(Rect2(236, 173, 54, 17), "다 썼다", sign_it, true)
+
+# 앞 장에 눌러쓴 글씨 자국: 같은 자리에 겹겹이 나 있어 읽을 수 없다
+const PRESS := ["ㄴㅣㅇㅅ", "ㅎㅓㄴ", "ㅇㅣㄱㅜ", "ㅈㅡㅎ", "ㅅㅜㅇㅁ", "ㄱㅣㄹㅇ", "ㅁㅏㅈ", "ㅇㅗㄴㅣ", "ㄷㅏㅎ"]
+
+func _pressed(a: float) -> void:
+	if a <= 0.0:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 403
+	for i in PRESS.size() * 2:
+		var s: String = PRESS[i % PRESS.size()]
+		var p := NAME_AT + Vector2(rng.randf_range(-3.0, 9.0), rng.randf_range(-2.2, 3.4))
+		var r := rng.randf_range(-0.06, 0.06)
+		var sz := rng.randf_range(17.5, 20.5)
+		tf(PEN, p.x + 0.45, p.y + 0.45, s, sz, Color(1.0, 0.98, 0.90, 0.20 * a), 0, r)
+		tf(PEN, p.x, p.y, s, sz, Color(0.42, 0.36, 0.25, 0.115 * a), 0, r)
+
+func write(on: bool) -> void:
+	paper["write"] = on
+	if on:
+		edit.text = ""
+	else:
+		edit.release_focus()
+		edit.visible = false
+
+func sign_it() -> void:
+	var t := edit.text.strip_edges()
+	if t == "" or not paper.get("write", false):
+		return
+	signed.emit(t)
+
+# ---------- 눌러서 고르는 것 ----------
+func click(p: Vector2) -> bool:
+	for i in range(hits.size() - 1, -1, -1):
+		if (hits[i][0] as Rect2).has_point(p):
+			(hits[i][1] as Callable).call()
+			return true
+	return false
+
+func over_button(p: Vector2) -> bool:
+	return hits.any(func(h): return (h[0] as Rect2).has_point(p))
+
+func _btn(r: Rect2, s: String, cb: Callable, main := false) -> void:
+	var on := r.has_point(get_viewport().get_mouse_position())
+	rr(r, 2, Color(0.88, 0.85, 0.78) if on else Color(0.03, 0.03, 0.035, 0.72), 0 if on else 1, Color(1, 1, 1, 0.35 if main else 0.14))
+	at(Vector2(r.get_center().x, r.get_center().y - 4.8), 0.82)
+	txc(0, 0, s, H("161412") if on else Color(1, 1, 1, 0.94))
+	at()
+	hit(r, cb)
+
+func _menu(y: float, s: String, cb: Callable) -> void:
+	var r := Rect2(22, y, 84, 17)
+	var on := r.has_point(get_viewport().get_mouse_position())
+	if on:
+		dr(Rect2(24, y + 4.4, 1.0, 8.6), GOLD)
+	at(Vector2(30, y + 3.4), 0.96)
+	tx(0, 0, s, Color.WHITE if on else Color(1, 1, 1, 0.72), 9, 1.2)
+	at()
+	hit(r, cb)
+
+func _draw_title() -> void:
+	grad(Rect2(0, 0, 200, 240), Color(0, 0, 0.0, 0.80), Color(0, 0, 0, 0.0), true)
+	grad(Rect2(0, 170, 320, 70), Color(0, 0, 0, 0.0), Color(0, 0, 0, 0.6))
+	if page == 1:
+		_draw_before()
+		return
+	if page == 2:
+		_draw_options(false)
+		return
+	tf(MJB, 26, 104, "세", 62.0, Color(0.90, 0.88, 0.84))
+	var menu: Array = []
+	if slots.has("auto"):
+		menu.append(["이어 하기", started.emit.bind("auto")])
+	menu.append(["처음부터" if slots.has("auto") else "시작", func(): page = 1])
+	menu.append(["설정", func(): page = 2])
+	menu.append(["끝내기", quit])
+	var y := 214.0 - menu.size() * 18.0
+	for m in menu:
+		_menu(y, m[0], m[1])
+		y += 18.0
+
+func _draw_before() -> void:
+	fill(FULL, Color(0, 0, 0, 0.78))
+	tf(MJB, 52, 66, "시작하기 전에", 14.0, Color(0.92, 0.90, 0.86))
+	var ls := wrapt("귀신보다 사람이 사라지는 일을 다룹니다. 때리거나 피가 나는 장면은 나오지 않습니다. 갑자기 놀라게 하는 장면이 이야기 전체에 네 번 있습니다. 설정에서 약하게 바꿀 수 있습니다.\n소리가 중요한 게임입니다. 이어폰이나 헤드폰을 끼고 하세요.", 262)
+	at(Vector2(52, 78), 0.82)
+	draw_lines(ls, 0, 0, H("bcbcb6"))
+	at()
+	var y := 78.0 + ls.size() * LH * 0.82 + 14
+	_btn(Rect2(52, y, 62, 18), "시작하기", started.emit.bind(""), true)
+	_btn(Rect2(120, y, 40, 18), "뒤로", back)
+	if slots.has("auto"):
+		at(Vector2(168, y + 5.4), SM)
+		tx(0, 0, "'이어 하기'의 기록은 지워집니다", H("9c9c98"), 7)
+		at()
+
+func _draw_options(in_game: bool) -> void:
+	fill(FULL, Color(0.0, 0.0, 0.0, 0.84))
+	tf(MJB, 70, 44, "잠깐 멈춤" if in_game else "설정", 14.0, Color(0.92, 0.90, 0.86))
+	var y := 58.0
+	if in_game:
+		_btn(Rect2(70, y, 180, 18), "계속하기", back, true)
+		y += 26.0
+	var rows := [["마우스 빠르기  %.1f" % sens, "", Callable()], ["소리 자막", "켜짐" if captions else "꺼짐", _flip.bind("captions")],
+		["놀라는 장면 줄이기", "켜짐" if soft else "꺼짐", _flip.bind("soft")]]
+	for r in rows:
+		at(Vector2(70, y + 3.0), 0.82)
+		tx(0, 0, r[0], H("d6d6d0"))
+		at()
+		if r[1] == "":
+			_btn(Rect2(176, y, 35, 16), "느리게", _set_sens.bind(-0.1))
+			_btn(Rect2(215, y, 35, 16), "빠르게", _set_sens.bind(0.1))
+		else:
+			_btn(Rect2(176, y, 74, 16), r[1], r[2])
+		y += 20.0
+	y += 5.0
+	var keys := [["W A S D", "걷기"], ["마우스", "둘러보기"], ["E, 클릭", "보기, 집기, 열기, 놓기"], ["Esc", "잠깐 멈춤"], ["F11", "전체 화면"]]
+	at(Vector2(70, y), 0.74)
+	for i in keys.size():
+		tx(0, i * 14.5, keys[i][0], GOLD)
+		tx(72, i * 14.5, keys[i][1], H("c0c0ba"))
+	at()
+	y += keys.size() * 14.5 * 0.74 + 8.0
+	if in_game:
+		_btn(Rect2(70, y, 88, 17), "처음 화면으로", func(): to_title.emit())
+		_btn(Rect2(162, y, 88, 17), "끝내기", quit)
+	else:
+		_btn(Rect2(70, y, 40, 17), "뒤로", back, true)
+
+signal to_title
+
+func _draw_pause() -> void:
+	_draw_options(true)
+
+func back() -> void:
+	if title:
+		page = 0
+	elif pause:
+		pause = false
+
+const SETTINGS := "user://settings.cfg"
+
+func load_settings() -> void:
+	var cf := ConfigFile.new()
+	if cf.load(SETTINGS) == OK:
+		sens = clampf(float(cf.get_value("mouse", "sens", 1.0)), 0.2, 3.0)
+		captions = bool(cf.get_value("sound", "captions", true))
+		soft = bool(cf.get_value("scene", "soft", false))
+
+func _save_settings() -> void:
+	var cf := ConfigFile.new()
+	cf.set_value("mouse", "sens", sens)
+	cf.set_value("sound", "captions", captions)
+	cf.set_value("scene", "soft", soft)
+	cf.save(SETTINGS)
+
+func _set_sens(d: float) -> void:
+	sens = clampf(snappedf(sens + d, 0.1), 0.2, 3.0)
+	_save_settings()
+
+func _flip(k: String) -> void:
+	set(k, not get(k))
+	_save_settings()
+
+func quit() -> void:
+	get_tree().quit()

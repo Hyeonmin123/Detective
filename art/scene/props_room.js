@@ -162,7 +162,7 @@ export function wallCalendar(hi = false) {
 }
 
 // ======================= 벽 선반 =======================
-export function wallShelf(w = 0.9) {
+export function wallShelf(w = 0.9, { empty = false } = {}) {
   const g = new THREE.Group();
   const wood = MP({ map: TEX.wood([1, 1], [196, 166, 124]), shininess: 14 });
   rb(g, [-w / 2, 0, 0], [w / 2, 0.022, 0.22], wood, 0.005);
@@ -170,6 +170,7 @@ export function wallShelf(w = 0.9) {
     bx(g, [x - 0.008, -0.12, 0], [x + 0.008, 0, 0.004], M({ color: 0x404040 }));
     bx(g, [x - 0.008, -0.004, 0], [x + 0.008, 0.0, 0.18], M({ color: 0x404040 }));
   }
+  if (empty) return g;
   const r = rnd(9);
   let x = -w / 2 + 0.03;
   const cols = [0x2a3a5a, 0xd8d0c0, 0x6a2a2a, 0x2a4a3a, 0xe0c060, 0x404048, 0xa04848, 0xc8c8c0];

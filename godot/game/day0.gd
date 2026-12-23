@@ -1,0 +1,942 @@
+# 이사 오는 날. 막차 → 편의점 → 골목 → 무상빌라 관리실에서 계약 → 계단에서 이설 → 402호에 짐 풀기 → 태오 → 불을 끈다
+extends Act
+
+const STEPS := ["bus", "alley", "office", "stairs", "room", "water", "beer"]
+const LIT := 16                       # 402호 안의 사람과 물건 (place.gd의 겹)
+
+var bae: Person
+var clerk: Person
+var isul: Person
+var taeo: Person
+var box: Node3D
+var bottle: Node3D
+
+func run(from: String) -> void:
+	var i := maxi(0, STEPS.find(from.get_slice(".", 0)))
+	while i < STEPS.size():
+		g.store(STEPS[i])
+		g.note("== " + STEPS[i])
+		await call(STEPS[i], i == maxi(0, STEPS.find(from.get_slice(".", 0))))
+		i += 1
+	await ending()
+
+# 앞 장면을 건너뛰고 시작할 때 손에 상자를 들려 준다
+func _box() -> void:
+	if g.box == null:
+		var b: Node3D = g.prop("BoxClosed")
+		g.add_child(b)
+		g.box = b
+	g.layers(g.box, 4 if g.zone_at(g.feet) == "room402" else 1)
+
+func me() -> Vector3:
+	return g.eye()
+
+# ================= 막차 =================
+func bus(_first: bool) -> void:
+	g.ride()
+	hud.black = 1.0
+	sfx.bed({"bus_run": 0.0, "radio": -6.0}, 1.0)
+	var lap: Node3D = g.prop("BoxClosed")
+	g.bus.add_child(lap)
+	lap.position = Vector3(0.84, 0.60, -0.34)
+	var bell: Node3D = g.prop("BusBell")
+	g.bus.add_child(bell)
+	bell.position = BELL
+	bell.rotation.y = -PI / 2
+	await wait(1.0)
+	line("라디오", "전세 보증금을 돌려받지 못한 세입자들이 오늘도 집주인을 찾지 못했습니다.")
+	await fade(0.0, 2.2)
+	g.still = true
+	ask(["마우스"], "둘러보기")
+	await wait(4.2)
+	unask()
+	line("라디오", "피해자는 대부분 이삼십 대로, 이들은 당장 다음 달부터", null)
+	await wait(3.6)
+	hud.line_c["until"] = hud.clock + 0.2
+	sfx.play("dial", -2.0, Vector3(-0.8, 1.2, -5.0))
+	hear("라디오 채널을 돌리는 소리", 2.0)
+	await wait(2.2)
+	line("라디오", "내일은 전국이 맑겠습니다. 아침에는 쌀쌀하니 겉옷을 챙기세요.")
+	await wait(4.6)
+	g.lead(Vector3(0.86, 0.78, -0.42), 0.9)
+	await wait(0.6)
+	await said("짐이 상자 하나라서 이사는 편하네.", 0.4)
+	g.unlead()
+	await wait(0.4)
+	line("안내 방송", "다음은 종점입니다. 두고 내리는 물건이 없는지 살펴보세요.")
+	await wait(1.6)
+	g.spot("bell", BELL, "벨 누르기", 2.2, 0.06)
+	task("내리는 벨 누르기", ["bell"])
+	await press("bell")
+	g.unspot("bell")
+	done()
+	sfx.play("bus_bell", -2.0, BELL)
+	await wait(0.9)
+	sfx.bed({"bus_run": -9.0}, 4.0)
+	sfx.play("bus_halt", -4.0)
+	await slide(1.0, 0.0, 6.0, func(k): g.bus.run = k)
+	sfx.bed({"bus_run": -14.0}, 1.0)
+	await wait(0.6)
+	sfx.play("bus_door", -3.0, Vector3(1.0, 0.8, -4.5))
+	await wait(0.5)
+	g.still = false
+	await fade(1.0, 1.2)
+	await wait(0.5)
+
+const BELL := Vector3(1.178, 1.27, -0.20)     # 창틀 기둥
+
+# ================= 골목과 편의점 =================
+func alley(_first: bool) -> void:
+	hud.black = 1.0
+	await g.enter("alley")
+	g.feet = g.place.ground(Vector3(-1.0, 0, 21.0))
+	g.eye_y = g.feet.y
+	g.yaw = 0.04
+	g.pitch = 0.0
+	_box()
+	sfx.bed({"night": 0.0, "city": -3.0, "wind": -8.0}, 1.0)
+	sfx.play("bus_leave", -7.0, Vector3(2.5, 0.6, 25.0), "Out")
+	clerk = await g.bring("clerk", Vector3(-5.95, 0.05, 9.35), PI)
+	clerk.solid = false
+	clerk.eyes_on = func(): return me() if me().distance_to(clerk.position) < 5.0 else clerk.position + Vector3(-0.1, 0.9, 1.0)
+	bae = await g.bring("bae", Vector3(0.62, 2.12, -16.2), PI)
+	bae.solid = false
+	bae.eyes_on = me
+	bae.reach("R", 0.0, Vector3(-0.28, 1.62, 0.24))
+	var d: Door = g.door("store", ["DOOR_STORE"], Vector3(-2.97, 0.0, 11.79), Vector3(0, 0, -0.94), -1.45)
+	d.snd_open = "store_bell"
+	d.snd_shut = "glass_shut"
+	d.db = -8.0
+	d.sec = 0.7
+	g.place.gate("counter", true, Vector3(-7.9, 0, 10.55), Vector3(-6.9, 0, 10.55))      # 계산대 안쪽은 점원 자리
+	sfx.near("cooler", "cooler", Vector3(-8.6, 1.0, 12.2), 2.0, 1.4)
+	g.free = true
+	await fade(0.0, 1.8)
+	ask(["W", "A", "S", "D"], "걷기")
+	say("이 시간에 문 연 데는 편의점뿐이네. 물만 사서 가자.")
+	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 14.0)
+	task("편의점에서 물 사기", ["store"])
+	var w0: float = g.walked
+	await until(func(): return g.walked - w0 > 2.5 or did.has("store"))
+	unask()
+	_door_loop(d, "store")
+	g.spot("water", Vector3(-8.32, 1.25, 12.35), "물 꺼내기", 1.9, 0.2)
+	await until(func(): return d.want > 0.0)
+	g.goals = ["water"]
+	sfx.bed({"night": -14.0, "indoor": 0.0}, 1.2)
+	await press("water")
+	g.unspot("water")
+	done()
+	sfx.play("cooler_open", -4.0, Vector3(-8.3, 1.2, 12.3))
+	await wait(0.55)
+	sfx.play("bottle", -4.0)
+	bottle = g.prop("WaterBottle")
+	g.add_child(bottle)
+	g.layers(bottle, 1)
+	g.take(bottle, Transform3D(Basis.from_euler(Vector3(0.15, 0.5, -0.12)), Vector3(0.20, -0.33, -0.48)))
+	await wait(0.8)
+	sfx.play("cooler_shut", -5.0, Vector3(-8.3, 1.2, 12.3))
+	g.spot("counter", Vector3(-6.0, 1.06, 10.42), "계산하기", 1.7, 0.2)
+	task("계산하기", ["counter"])
+	await press("counter")
+	g.unspot("counter")
+	done()
+	await buy()
+	g.free = true
+	task("무상빌라 찾아가기", ["entry"])
+	g.spot("entry", Vector3(0.45, 3.22, -15.0), "들어가기", 2.0, 0.4, 60.0)
+	g.spot("sign", Vector3(-2.42, 3.55, -13.98), "안내문 보기", 1.9, 0.2)
+	await until(func(): return d.want > 0.0 and g.feet.x > -3.2 or g.feet.x > -2.4)
+	sfx.bed({"night": 0.0, "city": -5.0, "wind": -6.0}, 1.2)
+	await until(func(): return g.feet.z < 3.0)
+	sfx.play("dog", -14.0, Vector3(16.0, 3.0, -4.0), "Out")
+	hear("멀리서 개가 짖는다", 2.2)
+	await until(func(): return g.feet.z < -8.2)
+	bae.wave = 1.0
+	bae.reach("R", 1.0)
+	bae.feel({"smile": 0.35})
+	await until(func(): return did.has("sign") or did.has("entry"), 12.0)
+	if did.has("sign"):
+		g.unspot("sign")
+		say("빈방 있음. 월 5만. 진짜였네.")
+	await until(func(): return did.has("entry"))
+	done()
+	g.free = false
+	sfx.play("glass_open", -5.0, Vector3(0, 3.2, -15.0))
+	bae.reach("R", 0.0)
+	await fade(1.0, 0.9)
+	await wait(0.5)
+	bae.wave = 0.0
+	sfx.bed({"indoor": -2.0}, 1.5)
+
+# 누르면 열리고 지나가면 닫히는 문
+func _door_loop(d: Door, id: String) -> void:
+	while g.doors.has(d.id) and g.doors[d.id] == d:
+		if did.has(id):
+			did.erase(id)
+			d.open()
+		if g.spots.has(id):
+			g.spots[id]["on"] = d.want == 0.0
+		await tick()
+
+const COUNTER := Vector3(-5.99, 0.97, 10.04)
+
+func buy() -> void:
+	g.free = false
+	g.lead(func(): return clerk.eye_pos() if clerk else me(), 0.5)
+	var b: Node3D = g.drop()
+	await glide(b, Transform3D(Basis(Vector3.UP, 0.4), COUNTER), 0.45)
+	sfx.play("put_cup", -9.0, COUNTER)
+	await wait(0.5)
+	sfx.play("barcode", -2.0, COUNTER)
+	await wait(0.7)
+	await line("점원", "천이백 원이요.", clerk)
+	await line("점원", "또 오셨네요. 오늘은 컵라면 안 사세요?", clerk, 0.6)
+	await line("나", "저 이 동네 처음 왔는데요.")
+	clerk.feel({"brow_up": 0.4})
+	await line("점원", "아, 네.", clerk, 0.5)
+	sfx.play("bottle", -6.0)
+	await glide(b, g.cam.global_transform * Transform3D(Basis(), Vector3(0.05, -0.55, -0.35)), 0.4)
+	b.visible = false
+	g.unlead()
+	clerk.feel({})
+	say("사람을 잘못 봤나 보네. 그럴 수도 있지.")
+
+# ================= 관리실 =================
+const SEAT := Vector3(8.75, 1.16, -1.02)
+const BAE_SEAT := Vector3(8.75, 0.0, -2.41)
+var office_door: Door
+
+func office(_first: bool) -> void:
+	hud.black = 1.0
+	await g.enter("villa")
+	g.feet = g.place.ground(Vector3(9.75, 0, 3.2))
+	g.eye_y = g.feet.y
+	g.yaw = PI / 2 - 0.15
+	g.pitch = 0.02
+	_box()
+	villa_ready()
+	sfx.bed({"indoor": -2.0, "wind": -16.0}, 1.0)
+	sfx.near("clock", "clock", Vector3(8.6, 2.0, -3.4), 6.0, 1.2)
+	bae = await g.bring("bae", Vector3(8.15, 0, 2.55), -PI / 2 - 0.3)
+	bae.step_snd = "step_floor"
+	bae.step_db = -9.0
+	bae.eyes_on = me
+	bae.feel({"smile": 0.35})
+	await wait(0.3)
+	sfx.play("glass_shut", -6.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	g.lead(func(): return bae.eye_pos(), 0.5)
+	g.lit(bae, 0.22)
+	await fade(0.0, 1.2)
+	await line("관리인", "402호 계약하러 오신 분이죠? 밤길에 고생하셨어요.", bae)
+	line("관리인", "이쪽으로 오세요. 앉아서 천천히 씁시다.", bae)
+	await wait(1.0)
+	g.unlead()
+	g.free = true
+	bae.eyes_on = null
+	g.lit(null)
+	bae_in()
+	g.spot("chair", Vector3(8.75, 0.92, -1.0), "의자에 앉기", 1.8, 0.25, 9.0)
+	g.spots["chair"]["on"] = false
+	looks()
+	task("관리인 따라가기", [])
+	await until(func(): return bae.pose == "sit")
+	g.spots["chair"]["on"] = true
+	g.goals = ["chair"]
+	await press("chair")
+	g.unspot("chair")
+	done()
+	await sit_down()
+	await contract()
+	g.store("stairs")
+	await stand_up()
+
+func villa_ready() -> void:
+	g.place.find("MINE").visible = false
+	g.place.find("BANCHAN").visible = false
+	g.place.find("MY_SHOES").visible = false
+	g.place.find("KEYRING").visible = true
+	room_light(false)
+	sensor(false)
+	sensor_loop()
+
+# 관리실의 살림: 가까이 가면 한 번씩 볼 수 있다
+func looks() -> void:
+	var l := {"clocks": [Vector3(7.45, 2.05, -3.62), "시계 보기", "시계가 여섯 개나 있네."],
+		"coats": [Vector3(7.05, 1.4, -2.3), "코트 보기", "겨울 코트가 왜 이렇게 많지. 사이즈도 다 다르네."],
+		"frames": [Vector3(10.2, 1.5, -1.9), "액자 보기", "가족이 많으신가 보다. 닮은 얼굴이 하나도 없네."],
+		"mail": [Vector3(2.2, 1.35, 6.5), "우편함 보기", "402호 우편함은 비어 있네."]}
+	for k in l:
+		g.spot(k, l[k][0], l[k][1], 1.6, 0.25)
+	while g.place and g.place.key == "villa" and not l.is_empty():
+		for k in l.keys():
+			if did.has(k):
+				say(l[k][2])
+				g.unspot(k)
+				l.erase(k)
+		await tick()
+
+func bae_in() -> void:
+	office_door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
+	office_door.auto = false
+	office_door.snd_open = "wood_open"
+	office_door.snd_shut = "wood_shut"
+	office_door.bus = "Hall"
+	await bae.go(Vector3(9.75, 0, 0.85), 1.15)
+	bae.turn_to = 0.2
+	await wait(0.35)
+	bae.reach("L", 1.0, Vector3(0.05, 1.05, 0.42))
+	await wait(0.4)
+	office_door.open()
+	await wait(0.5)
+	bae.reach("L", 0.0)
+	await bae.go(BAE_SEAT + Vector3(0.62, 0, 0.1), 1.0)
+	bae.solid = false
+	bae.turn_to = PI
+	await slide(0.0, 1.0, 0.6, func(k): bae.at = (BAE_SEAT + Vector3(0.62, 0, 0.1)).lerp(BAE_SEAT, k))
+	sfx.play("chair", -9.0, BAE_SEAT)
+	bae.pose = "sit"
+	bae.lift = BAE_LIFT
+	bae.yaw = PI
+	bae.eyes_on = me
+
+const BAE_LIFT := -0.38
+
+func sit_down() -> void:
+	g.free = false
+	g.steps_on = false
+	# 상자는 의자 옆 바닥에 둔다
+	box = g.box
+	g.box = null
+	if box:
+		glide(box, Transform3D(Basis(Vector3.UP, 0.25), Vector3(7.98, 0.0, -0.75)), 0.7)
+		sfx.play("put_hard", -12.0, Vector3(7.98, 0.1, -0.75))
+	sfx.play("chair", -8.0, Vector3(8.75, 0.2, -1.0))
+	var from: Vector3 = me()
+	g.seat = {"at": from, "yaw": 0.0, "lim": 1.9}
+	g.lead(func(): return bae.eye_pos(), 0.5)
+	(g.place.find("CHAIR_ME") as Node3D).visible = false
+	await slide(0.0, 1.0, 1.1, func(k): g.seat["at"] = from.lerp(SEAT, k) + Vector3(0, 0.05 * sin(k * PI), 0))
+	g.steps_on = true
+	await wait(0.4)
+
+func stand_up() -> void:
+	sfx.play("chair", -9.0, Vector3(8.75, 0.2, -1.0))
+	var to: Vector3 = g.place.ground(Vector3(9.35, 0, -0.75))
+	g.feet = to
+	g.eye_y = to.y
+	await slide(0.0, 1.0, 0.9, func(k): g.seat["at"] = SEAT.lerp(to + Vector3(0, g.EYE, 0), k))
+	g.seat = null
+	(g.place.find("CHAIR_ME") as Node3D).visible = true
+	if box:
+		g.box = box
+		box = null
+		sfx.play("box", -14.0)
+	g.unlead()
+
+func contract() -> void:
+	g.unlead()
+	g.still = true
+	await line("관리인", "월세 5만 원 맞아요. 보증금은 없고.", bae)
+	await line("나", "왜 이렇게 싸요?")
+	await line("관리인", "특약이 좀 있어요. 별거 아니에요.", bae)
+	g.free = true
+	g.spot("paper_", Vector3(8.75, 0.73, -1.61), "계약서 읽기", 1.6, 0.14)
+	task("계약서 읽기", ["paper_"])
+	await press("paper_")
+	g.unspot("paper_")
+	done()
+	g.free = false
+	g.lead(Vector3(8.75, 0.72, -1.62), 0.45)
+	sfx.play("paper", -4.0)
+	hud.paper = {"a": 0.0, "zoom": 0.0, "name": "", "write": false}
+	await slide(0.0, 1.0, 0.45, func(k): hud.paper["a"] = k)
+	await wait(2.5)
+	ask(["E"], "내려놓기")
+	did.erase("paper")
+	await until(func(): return did.has("paper"))
+	unask()
+	sfx.play("paper", -7.0)
+	await slide(1.0, 0.0, 0.3, func(k): hud.paper["a"] = k)
+	hud.paper = {}
+	g.lead(func(): return bae.eye_pos(), 0.45)
+	await wait(0.3)
+	await line("나", "없어진 걸 적으라는 건 뭐예요?")
+	await line("관리인", "오래된 건물이라 물건이 자주 없어져요. 적어 주시면 찾아 드립니다.", bae)
+	await line("나", "집주인은 어떤 분이세요?")
+	bae.feel({"smile": 0.1})
+	await wait(0.7)
+	await line("관리인", "조용하신 분이에요.", bae, 0.5)
+	bae.feel({"smile": 0.35})
+	line("관리인", "여기에 이름 쓰시면 됩니다.", bae)
+	await wait(1.1)
+	# 이름 쓰기
+	g.lead(Vector3(8.75, 0.72, -1.62), 0.4)
+	sfx.play("paper", -6.0)
+	hud.paper = {"a": 0.0, "zoom": 0.0, "name": "", "write": false}
+	await slide(0.0, 1.0, 0.4, func(k): hud.paper["a"] = k)
+	await slide(0.0, 1.0, 0.7, func(k): hud.paper["zoom"] = k)
+	hud.write(true)
+	var n := [""]
+	var last := [0.0]
+	var scr := func(_t):
+		if hud.clock - last[0] > 0.45:
+			last[0] = hud.clock
+			sfx.play("pen", -6.0)
+	hud.edit.text_changed.connect(scr)
+	hud.signed.connect(func(t): n[0] = t, CONNECT_ONE_SHOT)
+	await until(func(): return n[0] != "")
+	hud.edit.text_changed.disconnect(scr)
+	hud.write(false)
+	g.player_name = n[0]
+	hud.paper["name"] = n[0]
+	g.note("[이름] " + ("씀" if n[0] != "" else "없음"))
+	await wait(0.9)
+	await said("앞 장에 얼마나 눌러썼길래 자국이 이렇게 많지.", 0.2)
+	sfx.play("paper", -7.0)
+	await slide(1.0, 0.0, 0.35, func(k): hud.paper["a"] = k)
+	hud.paper = {}
+	g.lead(func(): return bae.eye_pos(), 0.45)
+	await line("관리인", "%s 씨. 이름 좋네요." % n[0], bae)
+	(g.place.find("KEYRING") as Node3D).visible = false
+	sfx.play("keys", -4.0, Vector3(9.0, 0.8, -1.7))
+	await line("관리인", "이게 402호 열쇠예요. 계단으로 4층까지 올라가시면 됩니다.", bae)
+	g.still = false
+
+# ================= 계단 =================
+var door402: Door
+
+func stairs(first: bool) -> void:
+	if first:
+		hud.black = 1.0
+		await g.enter("villa")
+		villa_ready()
+		g.feet = g.place.ground(Vector3(9.3, 0, 0.8))
+		g.eye_y = g.feet.y
+		g.yaw = PI / 2
+		_box()
+		sfx.bed({"indoor": -2.0, "wind": -16.0}, 1.0)
+		await fade(0.0, 1.0)
+	g.free = true
+	door402 = g.door("402", ["DOOR_402", "LEAF"], Vector3(5.36, 8.1, -0.03), Vector3(0.88, 0, 0), -1.5)
+	door402.auto = false
+	door402.snd_open = "steel_open"
+	door402.snd_shut = "steel_shut"
+	door402.bus = "Hall"
+	door402.sec = 1.3
+	g.spot("up", Vector3(-0.2, 1.0, 4.35), "", 0.0, 0.1, 14.0)
+	g.spot("402", Vector3(6.17, 9.1, 0.05), "열쇠로 열기", 1.6, 0.16, 8.0)
+	g.spots["402"]["on"] = false
+	task("402호로 올라가기", ["up", "402"])
+	isul = await g.bring("isul", Vector3(-3.0, 6.75, 2.2), -PI / 2)
+	isul.visible = false
+	isul.step_snd = "step_slip"
+	isul.step_db = -4.0
+	await until(func(): return g.feet.y > 1.5)
+	g.unspot("up")
+	if bae and bae in g.cast:
+		g.send_off(bae)
+	await until(func(): return g.feet.y > 4.2 and g.feet.x < -0.6 and g.feet.z < 3.2)
+	await meet()
+	g.spots["402"]["on"] = true
+	g.goals = ["402"]
+	await press("402")
+	done()
+	g.unspot("402")
+	sfx.play("keys", -8.0)
+	await wait(0.7)
+	sfx.play("unlock", -3.0, Vector3(6.17, 9.05, 0.0), "Hall")
+	await wait(0.6)
+	door402.open()
+
+func meet() -> void:
+	# 위층에서 슬리퍼 끄는 소리가 먼저 들리고, 3층에 올라서면 계단 위로 내려오는 사람이 보인다
+	isul.put(g.place.sole(Vector3(-2.3, 6.9, 2.5)), PI / 2)
+	isul.visible = true
+	isul.solid = false
+	isul.eyes_on = null
+	hear("슬리퍼 끄는 소리", 2.4)
+	isul.go(g.place.ground(Vector3(-0.35, 5.6, 4.4)), 0.9)
+	await until(func(): return _up3() and (isul.at.z > 3.8 and me().distance_to(isul.eye_pos()) < 4.4 or me().distance_to(isul.eye_pos()) < 2.2))
+	g.free = false
+	g.lead(func(): return isul.eye_pos(), 0.55)
+	isul.eyes_on = me
+	g.lit(isul, 0.75)
+	await until(func(): return me().distance_to(isul.eye_pos()) < 1.75 or not isul.walking(), 6.0)
+	isul.stop()
+	await wait(1.0)
+	await line("이설", "이번엔 402호네요.", isul, 0.5)
+	await line("나", "네?")
+	isul.feel({"mouth_down": 0.35, "brow_sad": 0.5})
+	await wait(0.6)
+	await line("이설", "아니에요. 처음 뵙겠습니다.", isul, 0.3)
+	isul.feel({"mouth_down": 0.35})
+	isul.eyes_on = null
+	leave_isul()
+	await wait(1.6)
+	g.unlead()
+	g.free = true
+	await wait(1.2)
+	say("내가 402호인 건 어떻게 알았지?")
+
+func _up3() -> bool:
+	return g.feet.y > 5.2 and (g.feet.x > -0.5 or g.feet.z > 3.6)
+
+# 나를 비켜 돌아 아래층으로 내려간다
+func leave_isul() -> void:
+	var x := 1.0 if g.feet.x < 0.55 else -0.05
+	await isul.go(g.place.ground(Vector3(x, 5.4, 4.3)), 0.85)
+	isul.solid = true
+	g.lit(null)
+	await isul.go(g.place.ground(Vector3(x, 5.4, 2.7)), 0.9)
+	await isul.go(g.place.ground(Vector3(-0.3, 5.3, 2.2)), 0.9)
+	await isul.go(g.place.ground(Vector3(0.6, 2.7, 3.4)), 0.95)
+	await isul.go(g.place.ground(Vector3(8.0, 2.7, 0.8)), 0.95)
+	if isul in g.cast:
+		g.send_off(isul)
+
+# ================= 402호 =================
+const ROOM := Vector3(3.45, 8.22, -7.1)
+const SWITCH := Vector3(4.88, 9.42, -0.24)
+
+func room_light(on: bool) -> void:
+	g.place.dim("room", 1.0 if on else 0.0, "room402")
+	for m in g.place.mats("GLOW_"):
+		var n: String = m.resource_name
+		if n.contains("PEEP") or n.contains("TUBE") or n.contains("STRIP") or not n.contains("CEIL") and not n.contains("ROOM"):
+			continue
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+	g.room_dark = not on
+	if g.place:
+		g._mood(true)
+
+# 현관 센서등: 신발 벗는 자리에 사람이 있으면 켜지고 잠시 뒤 꺼진다
+var sensor_is := true
+var sensor_auto := true
+
+func sensor(on: bool) -> void:
+	if on == sensor_is:
+		return
+	sensor_is = on
+	g.place.dim("sensor", 0.72 if on else 0.0, "room402")
+	for m in g.place.mats("GLOW_SENSOR"):
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+
+func sensor_loop() -> void:
+	var here: Place = g.place
+	var left := 0.0
+	while g.place == here:
+		var t := await tick()
+		if g.place != here or not sensor_auto:
+			continue
+		var on: bool = g.zone_at(g.feet) == "room402" and g.feet.z > -1.35
+		if taeo and taeo in g.cast and taeo.visible and taeo.at.y > 7.9 and taeo.at.z > -1.35 and taeo.at.z < 0.15:
+			on = true
+		left = 4.0 if on else left - t
+		sensor(left > 0.0)
+
+func fridge_near() -> void:
+	sfx.near("fridge", "cooler", Vector3(6.4, 8.6, -1.3), -6.0, 0.8)
+
+func in_room(first: bool) -> void:
+	if not first:
+		return
+	hud.black = 1.0
+	await g.enter("villa")
+	villa_ready()
+	g.feet = g.place.ground(Vector3(5.7, 8.22, -2.0))
+	g.eye_y = g.feet.y
+	g.yaw = 0.1
+	g.pitch = -0.1
+	room_light(true)
+	door402 = g.door("402", ["DOOR_402", "LEAF"], Vector3(5.36, 8.1, -0.03), Vector3(0.88, 0, 0), -1.5)
+	door402.auto = false
+	door402.snd_shut = "steel_shut"
+	door402.bus = "Hall"
+	door402.open(true)
+	sfx.bed({"indoor": -3.0, "wind": -14.0}, 1.0)
+	fridge_near()
+	g.place.find("MY_SHOES").visible = true
+	place_all()
+
+# 물건: [이름, 노드들, 손에 들 때 자리, 놓을 수 있는 곳, 놓고 하는 말, 놓는 소리]
+const ITEMS := [
+	["cups", "파란 컵 두 개", ["IT_CUP1", "IT_CUP2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "하나는 엄마 오시면 드려야지.", "put_cup"],
+	["plant", "화분", ["IT_PLANT"], ["table1", "table2", "drawer1", "drawer2", "sink", "sill"], "여기까지 오는 동안 잘 버텼네.", "put_pot"],
+	["clock", "탁상시계", ["IT_CLOCK"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "", "put_hard"],
+	["blanket", "담요", ["IT_BLANKET"], ["bed", "chair"], "", "cloth"],
+	["books", "책 세 권", ["IT_BOOK0", "IT_BOOK1", "IT_BOOK2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill", "bed"], "이사 때마다 버리고 세 권 남았다.", "put_book"],
+	["photo", "가족사진", ["IT_PHOTO"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill"], "아빠가 이날 모자를 바다에 빠뜨렸지.", "put_frame"],
+]
+# 놓을 곳: 이름 → [자리, 방향(도), 부르는 이름]
+const PUTS := {
+	"table1": [Vector3(5.98, 8.942, -5.08), -50.0, "탁자 앞쪽"], "table2": [Vector3(6.14, 8.942, -5.54), -60.0, "탁자 안쪽"],
+	"drawer1": [Vector3(6.55, 8.942, -3.73), -90.0, "서랍장 왼쪽"], "drawer2": [Vector3(6.55, 8.942, -3.42), -90.0, "서랍장 오른쪽"],
+	"shelf1": [Vector3(6.64, 9.764, -3.80), -90.0, "선반 왼쪽"], "shelf2": [Vector3(6.64, 9.764, -3.32), -90.0, "선반 오른쪽"],
+	"sink": [Vector3(6.60, 9.10, -2.62), -90.0, "싱크대 옆"], "sill": [Vector3(5.12, 9.172, -7.0), 0.0, "창가"],
+	"bed": [Vector3(4.02, 8.765, -5.55), 95.0, "침대 위"], "chair": [Vector3(6.05, 8.68, -4.50), 180.0, "의자 위"],
+}
+const SPREAD := {"cups": [Vector3(-0.075, 0, 0.0), Vector3(0.075, 0, 0.02)], "books": [Vector3.ZERO, Vector3(0, 0.028, 0), Vector3(0, 0.056, 0)]}
+const TILT := {"cups": [25.0, 150.0], "books": [90.0, 97.0, 104.0], "blanket": [0.0]}
+
+func nodes_of(it: Array) -> Array:
+	return (it[2] as Array).map(func(n): return g.place.find(n))
+
+func rest_at(it: Array, i: int, spot: String) -> Transform3D:
+	var p: Array = PUTS[spot]
+	var b := Basis(Vector3.UP, deg_to_rad(float(p[1])))
+	var o: Vector3 = SPREAD[it[0]][i] if SPREAD.has(it[0]) else Vector3.ZERO
+	var t: float = TILT[it[0]][i] if TILT.has(it[0]) else 0.0
+	return Transform3D(b * Basis(Vector3.UP, deg_to_rad(t)), p[0] + b * o)
+
+func place_all() -> void:
+	var put: Dictionary = g.save.get("put", {})
+	var def := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
+	g.place.find("MINE").visible = true
+	(g.place.find("MOMNOTE") as Node3D).visible = false
+	for it in ITEMS:
+		var ns := nodes_of(it)
+		for i in ns.size():
+			(ns[i] as Node3D).visible = true
+			(ns[i] as Node3D).global_transform = rest_at(it, i, put.get(it[0], def[it[0]]))
+
+func room(first: bool) -> void:
+	if first:
+		await in_room(true)
+		g.place.find("MINE").visible = false
+		room_light(false)
+		_box()
+		g.feet = g.place.ground(Vector3(5.8, 8.1, 0.7))
+		g.eye_y = g.feet.y
+		await fade(0.0, 1.0)
+		g.free = true
+	fridge_near()
+	g.spot("light", SWITCH, "불 켜기", 1.5, 0.1, 5.0)
+	g.spots["light"]["in"] = "room402"
+	task("불 켜기", ["light"])
+	await press("light")
+	g.layers(g.box, 4)
+	sfx.play("switch", -6.0, SWITCH)
+	room_light(true)
+	g.unspot("light")
+	done()
+	g.place.find("MY_SHOES").visible = true
+	sfx.play("cloth", -14.0)
+	await wait(0.5)
+	say("생각보다 깨끗하네. 창문도 있고.")
+	var floor_at := Vector3(5.05, 8.222, -3.65)
+	g.spot("down", floor_at + Vector3(0, 0.1, 0), "상자 내려놓기", 1.9, 0.3)
+	task("짐 풀기", ["down"])
+	await press("down")
+	g.unspot("down")
+	box = g.box
+	g.box = null
+	await glide(box, Transform3D(Basis(Vector3.UP, 0.35), floor_at), 0.55)
+	sfx.play("put_hard", -9.0, floor_at)
+	await wait(0.45)
+	sfx.play("tape", -4.0, floor_at)
+	hear("테이프 뜯는 소리", 1.6)
+	await wait(0.5)
+	var op: Node3D = g.prop("BoxOpen")
+	g.add_child(op)
+	g.layers(op, 4)
+	op.global_transform = box.global_transform
+	box.queue_free()
+	box = op
+	sfx.play("box", -8.0, floor_at)
+	bottle = g.prop("WaterBottle")
+	g.add_child(bottle)
+	g.layers(bottle, 4)
+	bottle.global_position = floor_at + Vector3(0.42, 0, 0.18)
+	(g.place.find("MINE") as Node3D).visible = true
+	(g.place.find("MOMNOTE") as Node3D).visible = false
+	for it in ITEMS:
+		for n in nodes_of(it):
+			(n as Node3D).visible = false
+	await unpack(floor_at)
+	await wait(1.6)
+	sfx.play("box", -6.0, floor_at)
+	box.queue_free()
+	box = null
+
+func unpack(floor_at: Vector3) -> void:
+	var put := {}
+	var used := []
+	for it in ITEMS:
+		var id: String = it[0]
+		g.spot("box", floor_at + Vector3(0, 0.28, 0), "%s 꺼내기" % it[1], 1.8, 0.25)
+		g.goals = ["box"]
+		await press("box")
+		g.unspot("box")
+		var ns := nodes_of(it)
+		var hold := Node3D.new()
+		g.add_child(hold)
+		for i in ns.size():
+			var n: Node3D = ns[i]
+			n.visible = true
+			n.reparent(hold, false)
+			var o: Vector3 = SPREAD[id][i] if SPREAD.has(id) else Vector3.ZERO
+			n.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(TILT[id][i] if TILT.has(id) else 0.0)), o)
+		sfx.play("cloth" if id == "blanket" else "box", -16.0)
+		g.take(hold, HOLD.get(id, Transform3D(Basis(), Vector3(0.12, -0.27, -0.50))))
+		var open_ := (it[3] as Array).filter(func(s): return not s in used)
+		for s in open_:
+			g.spot("put:" + s, (PUTS[s][0] as Vector3) + Vector3(0, 0.05, 0), "%s에 놓기" % PUTS[s][2], 1.9, 0.12, 6.0)
+		task("%s 놓을 곳 고르기" % it[1], open_.map(func(s): return "put:" + s))
+		var got := [""]
+		await until(func():
+			for s in open_:
+				if did.has("put:" + s):
+					got[0] = s
+					return true
+			return false)
+		did.erase("put:" + String(got[0]))
+		for s in open_:
+			g.unspot("put:" + s)
+		done()
+		used.append(got[0])
+		put[id] = got[0]
+		g.drop()
+		var mine: Node3D = g.place.find("MINE")
+		for i in ns.size():
+			(ns[i] as Node3D).reparent(mine, true)
+			glide(ns[i], rest_at(it, i, got[0]), 0.38)
+		await wait(0.36)
+		sfx.play(it[5], -8.0, PUTS[got[0]][0])
+		hold.queue_free()
+		if it[4] != "":
+			say(it[4])
+		await wait(0.3)
+	g.save["put"] = put
+
+const HOLD := {
+	"cups": Transform3D(Basis(), Vector3(0.06, -0.24, -0.46)),
+	"plant": Transform3D(Basis(), Vector3(0.10, -0.42, -0.58)),
+	"clock": Transform3D(Basis(), Vector3(0.13, -0.25, -0.46)),
+	"blanket": Transform3D(Basis(), Vector3(0.06, -0.42, -0.62)),
+	"books": Transform3D(Basis(Vector3(1, 0, 0), 0.7), Vector3(0.10, -0.22, -0.48)),
+	"photo": Transform3D(Basis(Vector3(1, 0, 0), -0.25), Vector3(0.05, -0.24, -0.50)),
+}
+
+# ================= 냉장고와 태오 (놀람 1) =================
+func water(first: bool) -> void:
+	if first:
+		await in_room(true)
+		bottle = g.prop("WaterBottle")
+		g.add_child(bottle)
+		g.layers(bottle, 4)
+		bottle.global_position = Vector3(5.47, 8.222, -3.47)
+		await fade(0.0, 1.0)
+	g.free = true
+	g.spot("bottle", bottle.global_position + Vector3(0, 0.2, 0), "물 들기", 1.8, 0.15)
+	task("물을 냉장고에 넣기", ["bottle"])
+	await press("bottle")
+	g.unspot("bottle")
+	sfx.play("bottle", -6.0)
+	g.take(bottle, Transform3D(Basis.from_euler(Vector3(0.15, 0.5, -0.12)), Vector3(0.20, -0.33, -0.48)))
+	g.spot("fridge", Vector3(6.14, 8.85, -1.45), "냉장고 열기", 1.6, 0.25)
+	g.goals = ["fridge"]
+	await press("fridge")
+	g.unspot("fridge")
+	done()
+	g.free = false
+	var fd: Node3D = g.place.find("FRIDGE_DOOR")
+	var r0 := fd.transform
+	# 냉장고 앞에 쪼그려 앉는다. 문이 현관 쪽을 가린다
+	var to: Vector3 = g.place.ground(Vector3(5.42, 8.22, -1.62))
+	var from: Vector3 = g.feet
+	g.lead(Vector3(6.45, 8.72, -1.32), 0.5)
+	slide(0.0, 1.0, 0.8, func(k):
+		g.feet = from.lerp(to, k)
+		g.eye_y = g.feet.y
+		g.crouch = 0.62 * k)
+	await wait(0.45)
+	sfx.play("fridge_open", -4.0, Vector3(6.2, 8.8, -1.3))
+	fridge_glow(true)
+	await slide(0.0, 1.0, 0.75, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
+	taeo = await g.bring("taeo", Vector3(5.62, 8.10, -0.42), 0.35)
+	taeo.set_layer(LIT)
+	taeo.solid = false
+	taeo.eyes_on = null
+	taeo.visible = false
+	await wait(0.35)
+	var b: Node3D = g.drop()
+	await glide(b, Transform3D(Basis(Vector3.UP, 0.3), Vector3(6.44, 8.79, -1.22)), 0.5)
+	sfx.play("bottle", -7.0, b.global_position)
+	await wait(0.9)
+	taeo.visible = true
+	taeo.eyes_on = me
+	var beer: Node3D = g.prop("Beer")
+	g.add_child(beer)
+	g.layers(beer, 4)
+	taeo.reach("R", 1.0, Vector3(-0.17, 1.12, 0.33))
+	taeo.arm["R"][0] = 1.0
+	taeo.hold(beer, "R", Person.GRIP)
+	taeo.feel({"wide": 0.7, "brow_up": 0.8, "mouth_o": 0.25})
+	g.spot("shut", Vector3(5.98, 8.85, -1.06), "냉장고 닫기", 2.2, 0.3)
+	g.free = true
+	g.still = true
+	g.lead(Vector3(6.35, 8.80, -1.30), 0.5)
+	g.hover = "shut"
+	ask(["E"], "냉장고 닫기")
+	g.keys_led = true
+	await press("shut")
+	g.keys_led = false
+	unask()
+	g.unspot("shut")
+	g.free = false
+	g.still = false
+	# 문이 닫히면서 옆에 선 사람이 드러난다
+	var soft: bool = hud.soft
+	var t := 0.95 if soft else 0.42
+	sfx.play("fridge_shut", -5.0, Vector3(6.2, 8.8, -1.3))
+	slide(0.62, 0.05, t + 0.35, func(k): g.crouch = k)
+	g.lead(func(): return taeo.eye_pos(), 0.62 if soft else 0.26)
+	await slide(1.0, 0.0, t, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
+	fridge_glow(false)
+	sfx.play("gasp", -14.0 if soft else -5.0)
+	sfx.play("can_fumble", -14.0 if soft else -6.0, taeo.hand_pos("R"))
+	g.shake = 0.3 if soft else 1.0
+	g.lit(taeo, 0.30, Color(1.0, 0.86, 0.66))
+	startled()
+	await wait(0.75)
+	line("태오", "아, 죄송해요! 문이 열려 있어서.", taeo)
+	await wait(0.6)
+	g.lead(func(): return taeo.eye_pos(), 0.6)
+	await wait(2.2)
+	taeo.feel({"smile": 0.45, "brow_sad": 0.35})
+	await line("나", "아, 놀라라.")
+	taeo.feel({"smile": 0.6, "eye_joy": 0.25})
+	await line("태오", "저도 놀랐어요. 맥주 떨어뜨릴 뻔했네.", taeo)
+	await line("태오", "403호 강태오예요. 저도 그제 왔어요.", taeo)
+	g.crouch = 0.0
+	taeo.reach("R", 1.0, Vector3(-0.10, 1.16, 0.50))
+	line("태오", "이거 이사 선물이요.", taeo)
+	await wait(1.0)
+	g.free = true
+	g.still = true
+	g.keys_led = true
+	g.spot("gift", func(): return taeo.hand_pos("R"), "맥주 받기", 2.4, 0.2)
+	ask(["E"], "맥주 받기")
+	await press("gift")
+	unask()
+	g.unspot("gift")
+	g.keys_led = false
+	g.free = false
+	g.still = false
+	taeo.held = null
+	g.take(beer, Transform3D(Basis.from_euler(Vector3(0.1, 0.3, -0.08)), Vector3(0.17, -0.24, -0.42)))
+	sfx.play("can_put", -14.0)
+	taeo.reach("R", 0.0)
+	await line("나", "잘 마실게요.")
+	await line("태오", "새벽에 나와 있으라는 거 보셨죠?", taeo)
+	taeo.feel({"smile": 0.7, "eye_joy": 0.3})
+	await line("태오", "어제 해 봤는데 진짜 다들 나와요. 되게 웃겨요.", taeo, 0.4)
+	taeo.feel({"smile": 0.4})
+	line("태오", "이따 봬요.", taeo)
+	await wait(0.7)
+	go_home()
+	await wait(1.3)
+	g.unlead()
+	g.free = true
+	self.beer_can = beer
+
+const FRIDGE_A := 1.75
+var beer_can: Node3D
+
+func startled() -> void:
+	# 뒤로 반걸음 물러나며 캔을 고쳐 쥔다
+	var a: Vector3 = taeo.at
+	taeo.reach("R", 1.0, Vector3(-0.10, 1.30, 0.30))
+	taeo.reach("L", 1.0, Vector3(0.12, 1.24, 0.32))
+	await slide(0.0, 1.0, 0.38, func(k): taeo.at = a + Vector3(0.0, 0.0, 0.20) * k)
+	await wait(0.5)
+	taeo.reach("L", 0.0)
+	taeo.reach("R", 1.0, Vector3(-0.17, 1.10, 0.33))
+
+func fridge_glow(on: bool) -> void:
+	for m in g.place.mats("GLOW_FRIDGE"):
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+	if on and fridge_lamp == null:
+		fridge_lamp = Lamps.make({"type": "omni", "color": "#f4f0d8", "energy": 1.6, "pos": [6.36, 8.98, -1.30], "shadow": false, "range": 1.6, "decay": 1.4})
+		fridge_lamp.light_cull_mask = 4 | LIT
+		g.place.add_child(fridge_lamp)
+	if fridge_lamp:
+		fridge_lamp.visible = on
+
+var fridge_lamp: Light3D
+
+func go_home() -> void:
+	taeo.eyes_on = null
+	taeo.step_snd = "step_squeak"
+	taeo.step_db = -7.0
+	hear("새 운동화가 찍찍거리는 소리", 2.2)
+	await taeo.go(g.place.ground(Vector3(5.8, 8.1, 0.35)), 1.05)
+	taeo.set_layer(8)
+	door402.shut()
+	await taeo.go(g.place.ground(Vector3(9.25, 8.1, 0.55)), 1.15)
+	sfx.play("steel_open", -14.0, Vector3(9.25, 9.0, 0.0), "Hall")
+	await wait(1.4)
+	sfx.play("steel_shut", -12.0, Vector3(9.25, 9.0, 0.0), "Hall")
+	if taeo in g.cast:
+		g.send_off(taeo)
+
+# ================= 불을 끈다 =================
+func beer(first: bool) -> void:
+	if first:
+		await in_room(true)
+		door402.shut(true)
+		beer_can = g.prop("Beer")
+		g.add_child(beer_can)
+		g.layers(beer_can, 4)
+		g.take(beer_can, Transform3D(Basis.from_euler(Vector3(0.1, 0.3, -0.08)), Vector3(0.17, -0.24, -0.42)))
+		await fade(0.0, 1.0)
+	g.free = true
+	var at := Vector3(5.86, 8.942, -5.42)
+	g.spot("desk", at + Vector3(0, 0.06, 0), "맥주 놓기", 1.8, 0.14, 7.0)
+	task("맥주를 탁자에 놓기", ["desk"])
+	await press("desk")
+	g.unspot("desk")
+	done()
+	var b: Node3D = g.drop()
+	await glide(b, Transform3D(Basis(Vector3.UP, 0.7), at), 0.35)
+	sfx.play("can_put", -8.0, at)
+	await wait(0.5)
+	await said("좋은 사람 같네. 이제 좀 자자.", 0.2)
+	g.spot("light", SWITCH, "불 끄기", 1.5, 0.1, 9.0)
+	task("불 끄고 자기", ["light"])
+	await press("light")
+	done()
+	g.free = false
+	sfx.play("switch", -5.0, SWITCH)
+	sensor_auto = false
+	sensor(true)
+	room_light(false)
+	sfx.bed({"indoor": -10.0}, 3.0)
+	# 센서등만 남았다가 저절로 꺼진다
+	await wait(0.6)
+	g.lead(Vector3(5.8, 9.45, 0.0), 1.1)
+	await wait(2.6)
+	sfx.play("switch", -17.0, Vector3(5.75, 10.4, -0.8))
+	sensor(false)
+	sfx.bed({}, 2.0)
+	sfx.hush_near()
+	await wait(0.5)
+
+func ending() -> void:
+	await fade(1.0, 0.25)
+	g.store("night1")
+	g.leave()
+	sfx.bed({}, 2.0)
+	await wait(1.6)
+	await card("title", "세", 5.5)
+	await wait(0.8)
+	await card("line", "첫째 밤은 아직 만들고 있습니다", 3.6)
+	await wait(0.4)
+	g.finish()

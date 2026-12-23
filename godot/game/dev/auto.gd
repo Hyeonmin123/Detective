@@ -1,0 +1,219 @@
+# 자동 놀이: 사람처럼 할 일을 찾아 걷고, 보고, 누른다. 막히면 어디서 막혔는지 적고 끝낸다.
+#   godot --path . --headless --fixed-fps 12 res://game/game.tscn -- --auto [--at=office] [--to=stairs] [--snap=폴더,초]
+extends Node
+
+const PICK := {"파란 컵 두 개": "table1", "화분": "sill", "탁상시계": "drawer1", "담요": "bed", "책 세 권": "shelf1", "가족사진": "drawer2"}
+const NAME := "한지우"
+
+var g
+var args := {}
+var aim := Vector2.ZERO               # 고개 도는 빠르기
+var on_for := 0.0
+var idle := 0.0
+var way := PackedVector3Array()
+var re := 0.0
+var paper_t := 0.0
+var typed := 0
+var snap := ""
+var snap_every := 2.0
+var snap_t := 0.0
+var snaps := 0
+var last := ""
+var stuck := 0.0
+var fps := 0
+var fps_t := 0
+var steps := {}
+
+func setup(game, a: Dictionary) -> void:
+	g = game
+	args = a
+	if a.has("snap"):
+		snap = String(a["snap"]).get_slice(",", 0)
+		snap_every = float(String(a["snap"]).get_slice(",", 1))
+	g.ticked.connect(_tick)
+
+func _process(_dt: float) -> void:
+	if g.hud.title:
+		idle += _dt
+		if idle > float(args.get("title", "2.0")):
+			idle = 0.0
+			g.start("")
+
+func _look(p: Vector3, dt: float, sec := 0.55) -> void:
+	var d: Vector3 = p - g.eye()
+	var wy := atan2(-d.x, -d.z)
+	var wp := atan2(d.y, Vector2(d.x, d.z).length())
+	var o := 2.0 / sec
+	for i in 4:
+		var h := dt / 4.0
+		aim.x = clampf(aim.x + (o * o * wrapf(wy - g.yaw, -PI, PI) - 1.9 * o * aim.x) * h, -2.4, 2.4)
+		aim.y = clampf(aim.y + (o * o * (wp - g.pitch) - 1.9 * o * aim.y) * h, -1.6, 1.6)
+		g.turn(Vector2(-aim.x, -aim.y) * h)
+
+func _tick() -> void:
+	var dt: float = g.dt
+	if g.hud.title or g._todo.size():          # 읽는 동안은 시간을 재지 않는다
+		return
+	_snap(dt)
+	g.auto_in = Vector2.ZERO
+	if args.has("to") and g.save.get("at", "") == args["to"]:
+		_end("여기까지")
+		return
+	# 오래 막히면 끝낸다
+	var now := "%s|%s|%s" % [g.logs.size(), g.feet.snapped(Vector3.ONE * 0.5), g.hud.paper.size()]
+	stuck = stuck + dt if now == last else 0.0
+	last = now
+	if stuck > 25.0:
+		_end("막힘: 할 일 %s, 자리 %s, 볼 것 %s, 누를 것 %s" % [g.hud.task.get("t", ""), g.feet, g.goals, g.hover])
+		return
+	var h: Hud = g.hud
+	if not h.paper.is_empty():
+		_paper(dt)
+		return
+	if h.black > 0.5:
+		return
+	if g.led:
+		aim = Vector2.ZERO
+		on_for = on_for + dt if g.keys_led and g.hover != "" else 0.0
+		if on_for > 0.9:
+			on_for = 0.0
+			g.press()
+		return
+	if g.goals.is_empty() or (g.still and not g.bus_mode and g.seat == null):
+		_idle(dt)
+		return
+	var id := _goal()
+	if id == "" and g.goals.has("up"):
+		_walk(Vector3(5.8, 9.1, 0.8), dt)
+		return
+	if id == "":
+		_idle(dt)
+		return
+	var p: Vector3 = g.spot_at(id)
+	var d: float = g.eye().distance_to(p)
+	if g.bus_mode or g.seat != null:
+		_look(p, dt, 0.7)
+		_try(id, dt)
+		return
+	var hop := _door(id)
+	if hop != "":
+		id = hop
+		p = g.spot_at(id)
+		d = g.eye().distance_to(p)
+	var reach: float = g.spots[id]["reach"]
+	if (d < reach * 0.82 or (d < reach and way.size() <= 1)) and g.spots[id].get("in", g.zone_at(g.feet)) == g.zone_at(g.feet):
+		way = PackedVector3Array()
+		_look(p, dt)
+		_try(id, dt)
+		return
+	on_for = 0.0
+	_walk(p, dt)
+
+func _goal() -> String:
+	for q in g.goals:
+		if String(q).begins_with("put:"):
+			for k in PICK:
+				if String(g.hud.task.get("t", "")).begins_with(k) and g.spots.has("put:" + PICK[k]):
+					return "put:" + PICK[k]
+	for q in g.goals:
+		if g.spots.has(q) and g.spots[q]["on"] and float(g.spots[q]["reach"]) > 0.0:
+			return q
+	return ""
+
+# 가는 길을 막은 닫힌 문
+func _door(goal: String) -> String:
+	for id in g.doors:
+		var d: Door = g.doors[id]
+		if d.want > 0.0 or id == goal or not g.spots.has(id) or g.eye().distance_to(d.mid() + Vector3.UP) > 1.5:
+			continue
+		way = g.place.path(g.feet, g.place.ground(g.spot_at(goal) - Vector3(0, 1.0, 0)))
+		var a := Vector2(d.a0.x, d.a0.z)
+		var b := Vector2(d.b0.x, d.b0.z)
+		var from: Vector3 = g.feet
+		for q in way:
+			var x: Variant = Geometry2D.segment_intersects_segment(a, b, Vector2(from.x, from.z), Vector2(q.x, q.z))
+			if x != null:
+				return id
+			from = q
+	return ""
+
+func _walk(p: Vector3, dt: float) -> void:
+	re -= dt
+	if re <= 0.0 or way.is_empty():
+		re = 0.4
+		way = g.place.path(g.feet, g.place.ground(p - Vector3(0, 1.0, 0)))
+	while way.size() > 1 and Vector2(way[0].x - g.feet.x, way[0].z - g.feet.z).length() < 0.22:
+		way.remove_at(0)
+	if way.is_empty():
+		return
+	# 한 걸음 앞을 보며 걷는다
+	var a: Vector3 = way[0]
+	var far: Vector3 = a
+	var l: float = g.feet.distance_to(a)
+	for i in range(1, way.size()):
+		if l > 1.7:
+			break
+		l += way[i - 1].distance_to(way[i])
+		far = way[i]
+	var see := far if g.feet.distance_to(far) > 0.5 else p
+	var up := clampf(see.y - g.feet.y, -0.8, 0.8)
+	_look(Vector3(see.x, g.eye().y - 0.14 + up * 0.22, see.z), dt, 0.75)
+	var w := Vector2(a.x - g.feet.x, a.z - g.feet.z).normalized()
+	g.auto_in = w.rotated(g.yaw)
+
+func _try(id: String, dt: float) -> void:
+	on_for = on_for + dt if g.hover == id else 0.0
+	if on_for > 0.55:
+		on_for = 0.0
+		g.press()
+
+var _who := Vector3.INF
+func _idle(dt: float) -> void:
+	on_for = 0.0
+	if g.free and not g.still:
+		# 가까운 사람을 본다
+		for p in g.cast:
+			if p.visible and p.at.distance_to(g.feet) < 6.0 and p.walking():
+				if p.at.distance_to(g.feet) > 1.7:
+					_walk(p.at + Vector3(0, 1.0, 0), dt)
+				else:
+					_look(p.eye_pos(), dt, 0.9)
+				return
+
+func _paper(dt: float) -> void:
+	var h: Hud = g.hud
+	paper_t += dt
+	if h.paper.get("write", false):
+		if typed == 0 and paper_t < 1.2:
+			return
+		if typed < NAME.length():
+			if paper_t > 1.2 + typed * 0.5:
+				typed += 1
+				h.edit.text = NAME.substr(0, typed)
+				h.edit.text_changed.emit(h.edit.text)
+		elif paper_t > 1.2 + typed * 0.5 + 0.9:
+			paper_t = 0.0
+			typed = 0
+			h.sign_it()
+	elif not h.prompt.is_empty() and paper_t > float(args.get("read", "7")):
+		paper_t = 0.0
+		g.act.act("paper")
+
+func _snap(dt: float) -> void:
+	if snap == "":
+		return
+	snap_t += dt
+	if snap_t < snap_every:
+		return
+	snap_t = 0.0
+	snaps += 1
+	RenderingServer.render_loop_enabled = true          # 사진 찍는 순간만 그린다
+	await RenderingServer.frame_post_draw
+	await RenderingServer.frame_post_draw
+	get_viewport().get_texture().get_image().save_png("%s/%s%03d.png" % [snap, args.get("tag", ""), snaps])
+	RenderingServer.render_loop_enabled = false
+	print("[사진] %03d %.1f" % [snaps, g.hud.clock])
+
+func _end(t: String) -> void:
+	print("== " + t)
+	get_tree().quit(0 if t == "여기까지" else 1)

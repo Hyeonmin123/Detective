@@ -1,0 +1,130 @@
+# 진짜 키와 마우스 신호를 넣어 처음 화면, 멈춤, 걷기, 이름 쓰기를 확인한다
+#   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
+extends Node
+
+var g
+var bad := 0
+
+func setup(game, _a: Dictionary) -> void:
+	g = game
+	run()
+
+func ok(c: bool, t: String) -> void:
+	print(("  됨  " if c else "  안됨 ") + t)
+	if not c:
+		bad += 1
+
+func frames(n: int) -> void:
+	for i in n:
+		await get_tree().process_frame
+
+func key(k: Key, down: bool, u := 0) -> void:
+	var e := InputEventKey.new()
+	e.keycode = k
+	e.physical_keycode = k
+	e.unicode = u
+	e.pressed = down
+	Input.parse_input_event(e)
+
+func tap(k: Key, u := 0) -> void:
+	key(k, true, u)
+	await frames(2)
+	key(k, false, u)
+	await frames(2)
+
+func click(p: Vector2) -> void:
+	var xf: Transform2D = get_viewport().get_final_transform()
+	for d in [true, false]:
+		var m := InputEventMouseMotion.new()
+		m.position = xf * p
+		m.global_position = m.position
+		Input.parse_input_event(m)
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.position = xf * p
+		e.global_position = e.position
+		e.pressed = d
+		Input.parse_input_event(e)
+		await frames(2)
+
+func move(d: Vector2) -> void:
+	var m := InputEventMouseMotion.new()
+	m.relative = d
+	m.screen_relative = d
+	Input.parse_input_event(m)
+	await frames(1)
+
+func button(t: String) -> Vector2:
+	for r in g.hud.rec:
+		if String(r[1]) == t:
+			return (r[0] as Rect2).get_center()
+	return Vector2(-1, -1)
+
+func until(f: Callable, sec := 60.0) -> bool:
+	var n := int(sec * 30)
+	while n > 0 and not f.call():
+		await frames(1)
+		n -= 1
+	return f.call()
+
+func run() -> void:
+	g.hud.rec_on = true
+	await until(func(): return g.hud.title, 900.0)
+	await frames(80)
+	ok(g.hud.title, "처음 화면이 뜬다")
+	await click(button("설정"))
+	ok(g.hud.page == 2, "설정이 열린다")
+	var s0: bool = g.hud.soft
+	await click(button("꺼짐") if not s0 else button("켜짐"))
+	ok(g.hud.soft != s0 or g.hud.captions == false, "설정을 바꿀 수 있다")
+	g.hud.soft = s0
+	g.hud.captions = true
+	await tap(KEY_ESCAPE)
+	await click(button("시작"))
+	ok(g.hud.page == 1, "시작하기 전에")
+	await click(button("시작하기"))
+	await until(func(): return g.bus_mode and g.hud.black < 0.1)
+	ok(g.bus_mode, "막차가 시작된다")
+	var y0: float = g.yaw
+	for i in 10:
+		await move(Vector2(12, 3))
+	ok(absf(g.yaw - y0) > 0.1, "마우스로 둘러본다")
+	await tap(KEY_ESCAPE)
+	ok(g.hud.pause and get_tree().paused, "Esc로 멈춘다")
+	var c0: float = g.hud.clock
+	await frames(30)
+	ok(g.hud.clock == c0, "멈추면 시간이 멎는다")
+	await click(button("계속하기"))
+	ok(not g.hud.pause, "계속하기")
+	await until(func(): return g.spots.has("bell"))
+	for i in 200:
+		if g.hover == "bell":
+			break
+		var p: Vector3 = g.cam.global_transform.affine_inverse() * g.spot_at("bell")
+		await move(Vector2(atan2(p.x, -p.z), -atan2(p.y, -p.z)) / 0.0022 * 0.3)
+	ok(g.hover == "bell", "벨을 볼 수 있다")
+	await tap(KEY_E)
+	await until(func(): return g.place != null and g.place.key == "alley" and g.free and g.hud.black < 0.1)
+	var f0: Vector3 = g.feet
+	key(KEY_W, true)
+	await frames(45)
+	key(KEY_W, false)
+	await frames(10)
+	ok(f0.distance_to(g.feet) > 1.2, "W로 걷는다 %.2f m" % f0.distance_to(g.feet))
+	f0 = g.feet
+	key(KEY_D, true)
+	await frames(30)
+	key(KEY_D, false)
+	ok(g.feet.x > f0.x + 0.5, "D로 옆걸음")
+	# 벽 밖으로 나가지 않는다
+	seed(7)
+	for i in 40:
+		g.yaw = randf() * TAU
+		key(KEY_W, true)
+		await frames(20)
+	key(KEY_W, false)
+	var gr: Vector3 = g.place.ground(g.feet)
+	ok(gr.distance_to(g.feet) < 0.05, "마구 걸어도 바닥 위에 있다 %s" % g.feet)
+	ok(g.save.get("at", "") == "alley", "골목에서 저장되었다")
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)

@@ -1,0 +1,758 @@
+# 「세」 본체: 장소를 불러오고, 걷고 둘러보고, 가까이 간 것을 누른다. 이야기는 day0.gd 같은 장면 코드가 이끈다.
+class_name Game
+extends Node3D
+
+const EYE := 1.5
+const SIT_EYE := 1.13
+const WALK_SPEED := 1.45
+const FOV := 62.0
+const REACH := 1.75
+
+signal ticked
+var dt := 0.0
+
+var cam: Camera3D
+var post: ColorRect
+var hud: Hud
+var sfx: Snd
+var place: Place
+var places := {}                      # 읽어 둔 장소
+var folk := {}                        # 이름 → Person
+var cast: Array[Person] = []          # 지금 장소에 있는 사람
+var props: Node3D
+var eye_light: OmniLight3D
+var key_light: OmniLight3D            # 말하는 사람의 얼굴에만 닿는 약한 빛
+var key_on: Person
+var key_e := 0.0
+var act: Act
+var bus_mode := false
+
+# 나
+var feet := Vector3.ZERO
+var eye_y := 0.0
+var yaw := 0.0
+var pitch := 0.0
+var vel := Vector2.ZERO
+var bob := 0.0
+var walked := 0.0
+var sway := 0.0
+var free := false                     # 걷고 누를 수 있다
+var still := false                    # 고개만 돌린다
+var seat: Variant = null              # 앉은 자리: {at, yaw, lim}
+var led := false                      # 장면이 고개를 돌린다
+var led_look: Variant = null
+var led_sec := 0.5
+var _lv := Vector2.ZERO
+var fov_to := FOV
+var fov := FOV
+var shake := 0.0
+var crouch := 0.0
+var doors := {}                       # 이름 → Door
+var bus: BusRide
+
+var spots := {}                       # 이름 → {at, r, label, reach, far, on}
+var goals: Array = []
+var goal_at := 0.0
+var hover := ""
+var carry: Node3D                     # 손에 든 것
+var carry_xf := Transform3D()
+var carry_k := 0.0
+var box: Node3D                       # 두 팔로 안은 상자
+var box_k := 0.0
+
+var mood_now := {}
+var _zone_k := -1.0
+var _zone := ""
+var log_on := false
+var logs: Array = []
+var steps_on := true
+var player_name := ""
+var save := {}
+
+static var boot := ""                 # 처음 화면을 거치지 않고 시작할 자리
+
+# ---------- 켜기 ----------
+var _args := {}
+var _th: Thread
+var _todo: Array = []
+var _done := {}                       # 경로 → Node3D
+var _mx := Mutex.new()
+
+func _ready() -> void:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--"):
+			var kv := a.substr(2).split("=", true, 1)
+			_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	log_on = _args.has("auto") or _args.has("log")
+	var env := WorldEnvironment.new()
+	env.environment = Environment.new()
+	env.environment.background_mode = Environment.BG_COLOR
+	env.environment.background_color = Color.BLACK
+	env.environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.environment.ambient_light_color = Color.BLACK
+	env.environment.tonemap_mode = Environment.TONE_MAPPER_LINEAR
+	add_child(env)
+	cam = Camera3D.new()
+	cam.near = 0.03
+	cam.far = 160.0
+	cam.fov = FOV
+	add_child(cam)
+	eye_light = OmniLight3D.new()
+	eye_light.light_color = Color(0.86, 0.95, 1.0)
+	eye_light.omni_range = 4.0
+	eye_light.omni_attenuation = 1.0
+	eye_light.light_specular = 0.0
+	add_child(eye_light)
+	key_light = OmniLight3D.new()
+	key_light.omni_range = 2.6
+	key_light.omni_attenuation = 1.0
+	key_light.light_specular = 0.0
+	key_light.light_energy = 0.0
+	key_light.visible = false
+	key_light.light_cull_mask = 8 | 16
+	add_child(key_light)
+	sfx = Snd.new()
+	sfx.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(sfx)
+	var cl := CanvasLayer.new()
+	add_child(cl)
+	post = ColorRect.new()
+	post.set_anchors_preset(Control.PRESET_FULL_RECT)
+	post.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var pm := ShaderMaterial.new()
+	pm.shader = load("res://shaders/post.gdshader")
+	post.material = pm
+	cl.add_child(post)
+	hud = Hud.new()
+	hud.setup(_font("Regular"), _font("Medium"), _font("SemiBold"))
+	hud.load_settings()
+	hud.black = 1.0
+	cl.add_child(hud)
+	hud.started.connect(start)
+	hud.to_title.connect(func(): boot = ""; get_tree().paused = false; get_tree().reload_current_scene())
+	get_viewport().size_changed.connect(_fit)
+	_fit()
+	if _args.has("savedir") or _args.has("auto") or _args.has("shots") or _args.has("keys"):
+		Keep.dir = _args.get("savedir", "")
+	else:
+		_fit_window()
+	hud.busy_t = "불러오는 중"
+	await get_tree().process_frame
+	await get_tree().process_frame
+	# 셰이더는 여기서 먼저 만들어 둔다 (읽는 일꾼과 겹치지 않게)
+	PS1.convert(StandardMaterial3D.new())
+	PS1.convert(StandardMaterial3D.new(), true)
+	_want(["res://se/place/props.glb"] + Place.files("alley"))
+	for p in ["clerk", "bae", "isul", "taeo"]:
+		_want(["res://se/people/%s.glb" % p])
+	_want(Place.files("villa"))
+	act = load("res://game/day0.gd").new()
+	act.process_mode = Node.PROCESS_MODE_PAUSABLE
+	add_child(act)
+	act.setup(self)
+	props = await fetch("res://se/place/props.glb")
+	if _args.has("auto"):
+		var au: Node = load("res://game/dev/auto.gd").new()
+		add_child(au)
+		au.setup(self, _args)
+	if _args.has("keys"):
+		var ky: Node = load("res://game/dev/keys.gd").new()
+		ky.process_mode = Node.PROCESS_MODE_ALWAYS
+		add_child(ky)
+		ky.setup(self, _args)
+	if _args.has("shots"):
+		var sh: Node = load("res://game/dev/shots.gd").new()
+		add_child(sh)
+		sh.setup(self, _args)
+		return
+	if boot != "" or _args.has("at"):
+		var b: String = boot if boot != "" else _args["at"]
+		boot = ""
+		hud.busy_t = ""
+		start("at:" + b)
+		return
+	await enter("alley")
+	title_on()
+
+static func _font(w: String) -> FontFile:
+	var f := load("res://fonts/IBMPlexSansKR-%s.ttf" % w) as FontFile
+	f.generate_mipmaps = false
+	f.antialiasing = TextServer.FONT_ANTIALIASING_GRAY
+	f.hinting = TextServer.HINTING_NONE
+	f.subpixel_positioning = TextServer.SUBPIXEL_POSITIONING_ONE_QUARTER
+	return f
+
+# 처음 화면: 골목 끝 무상빌라를 올려다본다
+func title_on() -> void:
+	hud.busy_t = ""
+	hud.slots = {"auto": true} if not Keep.read("auto").is_empty() else {}
+	hud.title = true
+	hud.page = 0
+	feet = Vector3(0.2, 0.0, 5.5)
+	feet = place.ground(feet)
+	eye_y = feet.y
+	yaw = 0.035
+	pitch = 0.157
+	still = true
+	fov_to = 44.0
+	fov = 44.0
+	sfx.bed({"night": -8.0, "wind": -10.0}, 3.0)
+	var tw := create_tween()
+	tw.tween_property(hud, "black", 0.0, 1.6)
+
+func start(slot: String) -> void:
+	hud.title = false
+	fov_to = FOV
+	fov = FOV
+	still = false
+	hud.black = 1.0
+	var from := ""
+	if slot == "auto":
+		save = Keep.read("auto")
+		from = save.get("at", "")
+		player_name = save.get("name", "")
+	elif slot.begins_with("at:"):
+		from = slot.substr(3)
+	else:
+		save = {}
+	act.run(from)
+
+# 만들어 둔 데까지 끝났다
+func finish() -> void:
+	note("== 끝")
+	if _args.has("auto"):
+		get_tree().quit()
+		return
+	boot = ""
+	get_tree().reload_current_scene()
+
+func store(at: String) -> void:
+	save["at"] = at
+	save["name"] = player_name
+	Keep.write("auto", save)
+
+func note(t: String) -> void:
+	if log_on:
+		print("[%6.1f] %s" % [hud.clock, t])
+	logs.append(t)
+
+# ---------- 창 ----------
+func _fit_window() -> void:
+	var w := get_window()
+	if w.mode != Window.MODE_WINDOWED or DisplayServer.get_name() == "headless":
+		return
+	var r := DisplayServer.screen_get_usable_rect(w.current_screen)
+	var k := maxi(1, mini(r.size.x / 320, (r.size.y - 40) / 240))
+	w.min_size = Vector2i(640, 480)
+	w.size = Vector2i(320, 240) * k
+	w.position = r.position + Vector2i((r.size.x - w.size.x) / 2, maxi(32, (r.size.y - w.size.y) / 2))
+
+# 3D는 세로 480줄로 그려서 창에 맞춰 늘린다
+func _fit() -> void:
+	var k := maxi(1, mini(get_window().size.x / 320, get_window().size.y / 240))
+	get_viewport().scaling_3d_scale = clampf(float(_args.get("rl", "480")) / (240.0 * k), 0.25, 2.0)
+
+func _toggle_full() -> void:
+	var w := get_window()
+	if w.mode == Window.MODE_FULLSCREEN:
+		w.mode = Window.MODE_WINDOWED
+		_fit_window()
+	else:
+		w.mode = Window.MODE_FULLSCREEN
+
+# ---------- 읽기: 일꾼 하나가 차례대로 읽는다 ----------
+func _want(paths: Array) -> void:
+	_mx.lock()
+	for p in paths:
+		if not p in _todo and not _done.has(p):
+			_todo.append(p)
+	_mx.unlock()
+	if _th == null or not _th.is_alive():
+		if _th:
+			_th.wait_to_finish()
+		_th = Thread.new()
+		_th.start(_work)
+
+func _work() -> void:
+	while true:
+		_mx.lock()
+		var p: String = _todo[0] if _todo.size() else ""
+		_mx.unlock()
+		if p == "":
+			return
+		var t0 := Time.get_ticks_msec()
+		var n := Place.read(p, p.contains("/people/"))
+		_mx.lock()
+		_todo.erase(p)
+		_done[p] = n
+		_mx.unlock()
+		if log_on:
+			print("[읽기] %s %d ms" % [p.get_file(), Time.get_ticks_msec() - t0])
+
+func fetch(p: String) -> Node3D:
+	if not _done.has(p):
+		_want([p])
+	while true:
+		_mx.lock()
+		var ok := _done.has(p)
+		_mx.unlock()
+		if ok:
+			return _done[p]
+		await get_tree().process_frame
+	return null
+
+func _exit_tree() -> void:
+	_mx.lock()
+	_todo.clear()
+	_mx.unlock()
+	if _th:
+		_th.wait_to_finish()
+	for n in _done.values() + places.values() + folk.values():
+		if is_instance_valid(n) and not (n as Node).is_inside_tree() and (n as Node).get_parent() == null:
+			(n as Node).free()
+
+# ---------- 장소 ----------
+func enter(k: String) -> void:
+	if place and place.key == k:
+		return
+	leave()
+	if not places.has(k):
+		var ms := []
+		for f in Place.files(k):
+			ms.append(await fetch(f))
+		var pl := Place.new()
+		pl.build(k, ms)
+		places[k] = pl
+	place = places[k]
+	add_child(place)
+	_zone = ""
+	_mood(true)
+
+func leave() -> void:
+	for p in cast:
+		remove_child(p)
+	cast.clear()
+	spots.clear()
+	doors.clear()
+	goals = []
+	crouch = 0.0
+	sfx.hush_near()
+	if bus_mode:
+		bus_mode = false
+		seat = null
+		bus.queue_free()
+		bus = null
+	if place:
+		remove_child(place)
+		place = null
+
+# 막차에 탄다
+func ride() -> void:
+	leave()
+	bus = BusRide.new()
+	add_child(bus)
+	bus.setup(self)
+	bus_mode = true
+	seat = {"at": BusRide.SEAT, "yaw": -0.05, "lim": 1.75}
+	yaw = -0.42
+	pitch = -0.08
+	var m := Mood.of("bus")
+	m["_hemi"] = [Vector3(0.30, 0.36, 0.52), Vector3(0.18, 0.18, 0.22)]
+	mood_from = m
+	mood_to = m
+	mood_k = 1.0
+	_zone = "bus"
+	_apply_mood()
+
+func door(id: String, nodes: Array, hinge: Vector3, width: Vector3, ang: float) -> Door:
+	doors[id] = Door.new().setup(self, id, nodes, hinge, width, ang)
+	return doors[id]
+
+# 얼굴이 어둠에 묻히지 않게 약한 빛을 비춘다 (벽에는 닿지 않는다)
+func lit(p: Person, e := 0.35, c := Color(0.86, 0.92, 0.80)) -> void:
+	key_on = p
+	key_e = e
+	key_light.light_color = c
+
+# 사람을 세운다
+func bring(k: String, at: Vector3, y: float) -> Person:
+	if not folk.has(k):
+		var n := await fetch("res://se/people/%s.glb" % k)
+		var p := Person.new()
+		p.setup(self, k, n, 8)
+		folk[k] = p
+	var q: Person = folk[k]
+	if not q in cast:
+		cast.append(q)
+		add_child(q)
+	q.pose = "idle"
+	q.lift = 0.0
+	q.eyes_on = null
+	q.solid = true
+	q.visible = true
+	q.put(at, y)
+	return q
+
+func send_off(p: Person) -> void:
+	if p in cast:
+		cast.erase(p)
+		remove_child(p)
+
+func prop(n: String) -> Node3D:
+	var o: Node3D = (props.find_child(n, true, false) as Node3D).duplicate()
+	o.transform = Transform3D()
+	return o
+
+static func layers(n: Node, l: int) -> void:
+	if n is MeshInstance3D:
+		(n as MeshInstance3D).layers = l
+	for x in n.find_children("*", "MeshInstance3D", true, false):
+		(x as MeshInstance3D).layers = l
+
+# 여기가 어디인가: 분위기와 발소리가 달라진다
+func zone_at(p: Vector3) -> String:
+	if bus_mode:
+		return "bus"
+	if place == null:
+		return ""
+	if place.key == "alley":
+		if p.x < -2.95 and p.z > 8.6 and p.z < 15.6:
+			return "store"
+		return "alley_night"
+	if p.y > 7.9 and p.z < -0.02 and p.x > 3.4 and p.x < 6.8:
+		return "room402"
+	if p.y < 1.0 and p.x > 6.8 and p.z < -0.05:
+		return "office"
+	return "villa"
+
+const MOOD_OF := {"office": "villa"}
+
+func _mood(now := false) -> void:
+	var z := zone_at(feet)
+	if z == "" or bus_mode:
+		return
+	if z != _zone or now:
+		var m := Mood.of(MOOD_OF.get(z, z))
+		var part: String = {"store": "alley_night", "office": "villa"}.get(z, z)
+		m["_hemi"] = place.hemis[part]
+		if z == "room402" and room_dark:
+			m["_hemi"] = [m["_hemi"][0] * 0.16, m["_hemi"][1] * 0.12]
+			m["eye"] = 0.10
+		if z == "office":
+			m["_hemi"] = [m["_hemi"][0] * Vector3(1.5, 1.25, 0.95), m["_hemi"][1] * Vector3(1.5, 1.25, 0.95)]
+		mood_from = mood_now if not mood_now.is_empty() and not now else m
+		mood_to = m
+		mood_k = 1.0 if now else 0.0
+		_zone = z
+		_apply_mood()
+
+var mood_from := {}
+var mood_to := {}
+var mood_k := 1.0
+
+func _apply_mood() -> void:
+	var o := {}
+	for k in mood_to:
+		var a: Variant = mood_from.get(k, mood_to[k])
+		var b: Variant = mood_to[k]
+		if k == "_hemi":
+			o[k] = [(a[0] as Vector3).lerp(b[0], mood_k), (a[1] as Vector3).lerp(b[1], mood_k)]
+		elif b is float and a is float:
+			o[k] = lerpf(a, b, mood_k)
+		elif k in ["fog", "lo", "hi"]:
+			var r := []
+			for i in (b as Array).size():
+				r.append(lerpf(a[i], b[i], mood_k))
+			o[k] = r
+		else:
+			o[k] = b
+	mood_now = o
+	Mood.apply(o, post.material)
+	RenderingServer.global_shader_parameter_set("hemi_sky", o["_hemi"][0])
+	RenderingServer.global_shader_parameter_set("hemi_ground", o["_hemi"][1])
+	eye_light.light_energy = float(o["eye"])
+	eye_light.visible = eye_light.light_energy > 0.0
+
+# ---------- 프레임 ----------
+func _process(delta: float) -> void:
+	if get_tree().paused != hud.pause:
+		get_tree().paused = hud.pause
+	_mouse()
+	if hud.pause:
+		return
+	dt = minf(delta, 0.1)
+	sway += dt
+	if place or bus_mode:
+		_move(dt)
+	if place:
+		_mood()
+		if mood_k < 1.0:
+			mood_k = minf(1.0, mood_k + dt / 0.7)
+			_apply_mood()
+		place.near(feet + Vector3(0, EYE, 0))
+		for d in doors.values():
+			d.tick(dt)
+		for p in cast:
+			if p.visible:
+				p.tick(dt)
+	elif bus_mode:
+		bus.tick(dt)
+	_camera(dt)
+	_find()
+	ticked.emit()
+
+func _held(a: Key, b: Key) -> bool:
+	return Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b)
+
+var auto_in := Vector2.ZERO            # 자동 놀이가 대신 누르는 방향키
+var speed_k := 1.0
+var keys_led := false                 # 고개는 장면이 돌리지만 누를 수는 있다
+var room_dark := false
+
+func can_walk() -> bool:
+	return free and not still and seat == null and not hud.blocking() and not led and not bus_mode
+
+func _move(delta: float) -> void:
+	var inp := Vector2.ZERO
+	if can_walk():
+		inp.x = float(_held(KEY_D, KEY_RIGHT)) - float(_held(KEY_A, KEY_LEFT))
+		inp.y = float(_held(KEY_S, KEY_DOWN)) - float(_held(KEY_W, KEY_UP))
+		inp += auto_in
+	vel = vel.lerp(inp.limit_length(1.0).rotated(-yaw) * WALK_SPEED * speed_k, 1.0 - exp(-delta * 8.0))
+	if led:
+		_steer(delta)
+	if seat != null or bus_mode or place == null:
+		vel = Vector2.ZERO
+		return
+	if vel.length() > 0.01:
+		var from := feet
+		feet = place.step(feet, Vector3(vel.x, 0, vel.y) * delta)
+		_apart()
+		var d := Vector2(feet.x - from.x, feet.z - from.z).length()
+		walked += d
+		bob += d / 0.62
+		if int(walked / 0.62) != int((walked - d) / 0.62) and steps_on:
+			_footstep()
+	eye_y = lerpf(eye_y, feet.y, 1.0 - exp(-delta * 11.0))
+
+# 사람과 겹치지 않는다
+func _apart() -> void:
+	for p in cast:
+		if p.solid and p.visible and absf(p.at.y - feet.y) < 1.0:
+			var d := Vector3(feet.x - p.at.x, 0, feet.z - p.at.z)
+			if d.length() < 0.42 and d.length() > 0.001:
+				feet = place.step(feet, d.normalized() * (0.42 - d.length()))
+
+func _footstep() -> void:
+	match zone_at(feet):
+		"alley_night": sfx.play("step_road", -19.0, null, "Out")
+		"store": sfx.play("step_floor", -17.0)
+		"room402": sfx.play("step_floor", -22.0, null, "", 0.9)
+		"office": sfx.play("step_floor", -17.0)
+		_:
+			sfx.play("step_stair" if feet.x < -0.1 else "step_shoe", -20.0 if feet.x < -0.1 else -21.0, null, "Hall")
+
+func _basis() -> Basis:
+	return Basis.from_euler(Vector3(pitch, yaw, 0))
+
+func eye() -> Vector3:
+	if seat != null:
+		return seat["at"]
+	return Vector3(feet.x, eye_y + EYE - crouch, feet.z)
+
+func _camera(delta: float) -> void:
+	var b := _basis()
+	var k := clampf(vel.length() / 1.0, 0.0, 1.0)
+	var p := eye() + b * Vector3(sin(sway * 0.9) * 0.003, sin(sway * 1.6) * 0.003 + sin(bob * TAU) * 0.011 * k, 0)
+	if bus_mode:
+		p += Vector3(0, 0.0026 * sin(sway * 11.0) * sin(sway * 1.7), 0) * bus_run
+	b = b * Basis(Vector3.BACK, sin(bob * PI) * 0.004 * k)
+	if shake > 0.0:
+		shake = maxf(0.0, shake - delta * 1.6)
+		b = b * Basis(Vector3.RIGHT, sin(sway * 41.0) * 0.012 * shake * shake)
+	cam.transform = Transform3D(b, p)
+	fov = lerpf(fov, fov_to, 1.0 - exp(-delta * 4.0))
+	cam.fov = fov
+	eye_light.position = p + Vector3(0, -0.15, 0)
+	var ke := key_e if key_on and key_on in cast else 0.0
+	key_light.light_energy = lerpf(key_light.light_energy, ke, 1.0 - exp(-delta * 3.0))
+	key_light.visible = key_light.light_energy > 0.004
+	if ke > 0.0:
+		var ky := key_on.eye_pos()
+		var kd := (p - ky).normalized()
+		key_light.position = ky + kd * 0.75 + kd.cross(Vector3.UP).normalized() * 0.45 + Vector3(0, 0.35, 0)
+	sfx.ear.global_transform = Transform3D(b.orthonormalized(), p)
+	if carry:
+		carry_k = move_toward(carry_k, 1.0, delta / 0.35)
+		var e := 1.0 - pow(1.0 - carry_k, 3.0)
+		var sw := Vector3(sin(bob * PI) * 0.006, absf(sin(bob * PI)) * 0.007, 0) * k + Vector3(0, sin(sway * 1.3) * 0.002, 0)
+		carry.global_transform = cam.transform * Transform3D(Basis(), Vector3(0, -0.22 * (1.0 - e), 0) + sw) * carry_xf
+	if box:
+		var yb := Basis(Vector3.UP, yaw)
+		box.global_transform = Transform3D(yb, p + yb * Vector3(0, -0.60 + absf(sin(bob * PI)) * 0.006 * k, -0.40) + Vector3(0, 0.12 * box_k, 0))
+
+var bus_run := 1.0
+
+# 고개를 볼 곳으로 부드럽게
+func _steer(delta: float) -> void:
+	if led_look == null:
+		return
+	var t: Vector3 = led_look.call() if led_look is Callable else led_look
+	var d := t - eye()
+	var wy := atan2(-d.x, -d.z)
+	var wp := atan2(d.y, Vector2(d.x, d.z).length())
+	var o := 2.0 / led_sec
+	for i in 4:
+		var h := delta / 4.0
+		_lv.x = clampf(_lv.x + (o * o * wrapf(wy - yaw, -PI, PI) - 1.8 * o * _lv.x) * h, -3.2, 3.2)
+		yaw += _lv.x * h
+		_lv.y += (o * o * (wp - pitch) - 1.9 * o * _lv.y) * h
+		pitch += _lv.y * h
+	yaw = wrapf(yaw, -PI, PI)
+
+func lead(look: Variant, sec := 0.6) -> void:
+	if not led:
+		_lv = Vector2.ZERO
+	led = true
+	led_look = look
+	led_sec = sec
+
+func unlead() -> void:
+	led = false
+
+func turn(d: Vector2) -> void:
+	yaw = wrapf(yaw - d.x, -PI, PI)
+	pitch = clampf(pitch - d.y, -1.35, 1.25)
+	if seat != null and seat.has("lim"):
+		var c: float = seat["yaw"]
+		yaw = wrapf(c + clampf(wrapf(yaw - c, -PI, PI), -float(seat["lim"]), float(seat["lim"])), -PI, PI)
+		pitch = clampf(pitch, -1.0, 0.7)
+
+# ---------- 누를 것 ----------
+# at: 자리(Vector3), Node3D, 또는 Callable. far: 할 일일 때 보이는 거리
+func spot(id: String, at: Variant, label: String, reach := REACH, r := 0.12, far := 8.0) -> void:
+	spots[id] = {"at": at, "label": label, "reach": reach, "r": r, "far": far, "on": true}
+
+func unspot(id: String) -> void:
+	spots.erase(id)
+
+func spot_at(id: String) -> Vector3:
+	var a: Variant = spots[id]["at"]
+	if a is Callable:
+		return a.call()
+	if a is Node3D:
+		return (a as Node3D).global_position
+	return a
+
+func _find() -> void:
+	hover = ""
+	hud.marks = []
+	hud.arrow = 0.0
+	hud.label["visible"] = false
+	var ok: bool = (free or bus_mode) and not hud.blocking() and (not led or keys_led)
+	hud.dot = ok and not led
+	if not ok:
+		return
+	var e := cam.global_position
+	var best := 1e9
+	var mid := Vector2(160, 120)
+	var seen := {}
+	for id in spots:
+		var s: Dictionary = spots[id]
+		if not s["on"]:
+			continue
+		if s.has("in") and zone_at(feet) != s["in"]:
+			continue
+		var p := spot_at(id)
+		var d := e.distance_to(p)
+		var goal: bool = id in goals
+		var behind := cam.is_position_behind(p)
+		var level := absf(p.y - e.y) < 2.4 or goal and d < 4.0
+		if behind or not level:
+			continue
+		var sp := cam.unproject_position(p)
+		var inside := Rect2(8, 8, 304, 224).has_point(sp)
+		if d < float(s["reach"]):
+			var rr := maxf(sp.distance_to(cam.unproject_position(p + cam.global_basis.x * float(s["r"]))), 15.0)
+			var dd := sp.distance_to(mid)
+			if dd < rr and dd < best:
+				best = dd
+				hover = id
+		if inside and (d < float(s["reach"]) + 0.3 or (goal and d < float(s["far"]))):
+			seen[id] = {"at": sp, "far": d >= float(s["reach"]), "goal": goal}
+	for id in seen:
+		seen[id]["on"] = id == hover
+		hud.marks.append(seen[id])
+	if led and spots.size():
+		hover = spots.keys()[0]
+		hud.marks = []
+	elif hover != "":
+		hud.label["visible"] = true
+		hud.label["text"] = spots[hover]["label"]
+	# 할 일이 등 뒤에 있으면 고개를 돌릴 쪽을 알려 준다 (한참 못 찾을 때만)
+	if goals.size() and hud.clock - goal_at > 16.0 and not goals.any(func(q): return seen.has(q)):
+		for q in goals:
+			if spots.has(q) and spots[q]["on"]:
+				var l := cam.global_transform.affine_inverse() * spot_at(q)
+				if absf(l.x) > absf(l.z) * 0.5 or l.z > 0.0:
+					hud.arrow = 1.0 if l.x > 0.0 else -1.0
+				break
+
+func press() -> void:
+	if hover != "":
+		var id := hover
+		note("[누름] " + id + " (" + String(spots[id]["label"]) + ")")
+		act.act(id)
+
+# ---------- 손 ----------
+func take(n: Node3D, xf: Transform3D) -> void:
+	carry = n
+	carry_xf = xf
+	carry_k = 0.0
+
+func drop() -> Node3D:
+	var n := carry
+	carry = null
+	return n
+
+# ---------- 입력 ----------
+func _mouse() -> void:
+	if _args.has("auto") or _args.has("shots"):
+		return
+	var want := Input.MOUSE_MODE_VISIBLE if hud.title or hud.pause or (not hud.paper.is_empty() and hud.paper.get("write", false)) else Input.MOUSE_MODE_CAPTURED
+	if Input.mouse_mode != want:
+		Input.mouse_mode = want
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_OUT and hud and not hud.title and hud.busy_t == "" and not _args.has("auto") and not _args.has("shots"):
+		hud.pause = true
+
+func _unhandled_input(ev: InputEvent) -> void:
+	var key: bool = ev is InputEventKey and ev.pressed and not ev.echo
+	if key and (ev.keycode == KEY_F11 or (ev.keycode == KEY_ENTER and ev.alt_pressed)):
+		_toggle_full()
+		return
+	var esc: bool = key and ev.keycode == KEY_ESCAPE
+	var lmb: bool = ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT
+	if hud.title or hud.pause:
+		if lmb:
+			hud.click(get_viewport().get_mouse_position())
+		elif esc:
+			hud.back()
+		return
+	if esc:
+		hud.pause = true
+		return
+	if not hud.paper.is_empty() and hud.paper.get("write", false):
+		if lmb:
+			hud.click(get_viewport().get_mouse_position())
+		return
+	if ev is InputEventMouseMotion and not led and hud.black < 0.9 and hud.paper.is_empty() and (free or still or bus_mode or seat != null):
+		turn(ev.screen_relative * 0.0022 * hud.sens)
+		return
+	if lmb or (key and (ev.physical_keycode == KEY_E or ev.keycode == KEY_E)):
+		if not hud.paper.is_empty():
+			act.act("paper")
+		else:
+			press()

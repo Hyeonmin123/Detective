@@ -1,0 +1,228 @@
+# 장소 하나: 모델을 읽고, 빛을 달고, 걸을 수 있는 바닥을 깐다.
+# 모델은 se/place/*.glb를 게임이 켜진 뒤 뒤쪽 일꾼(스레드)이 읽는다. 걷는 바닥은 data/walk/*.res (game/dev/walk.gd가 뽑는다)
+class_name Place
+extends Node3D
+
+const DEF := {
+	"alley": {"parts": [["alley_night", Vector3.ZERO, 1]]},
+	"villa": {"parts": [["villa", Vector3.ZERO, 1], ["room402", Vector3(3.45, 8.22, -7.1), 4]]},
+}
+# 겹(layer): 1 바깥과 복도, 4 402호 안. 벽 너머로 빛이 새지 않게 나눈다. 사람은 8(복도) 또는 16(방)
+const PEOPLE := {1: 8, 4: 16}
+
+var key := ""
+var parts := {}                  # 이름 → Node3D
+var lamps: Array = []            # {l, tag, part, base, sh}
+var hemis := {}                  # 이름 → [하늘, 땅]
+var info := {}
+var map := RID()
+var region := RID()
+var gates := {}                  # 닫힌 문: 이름 → [Vector2, Vector2, 아래 높이]
+var _mats := {}                  # 재질 이름 → [ShaderMaterial]
+var _names := {}
+
+# ---------- 읽기 (다른 스레드에서 불러도 된다) ----------
+static func read(path: String, person := false) -> Node3D:
+	var st := GLTFState.new()
+	var d := GLTFDocument.new()
+	if d.append_from_file(path, st) != OK:
+		push_error("모델을 읽지 못했다: " + path)
+		return Node3D.new()
+	var tex := _pictures(path)
+	var had := st.get_images()
+	var n: Node3D = d.generate_scene(st)
+	var seen := {}
+	for x in n.find_children("*", "", true, false):
+		if String(x.name).ends_with("__hide"):
+			x.visible = false
+		if not x is MeshInstance3D:
+			continue
+		var mi := x as MeshInstance3D
+		for i in mi.mesh.get_surface_count():
+			var src := mi.mesh.surface_get_material(i) as BaseMaterial3D
+			if src == null:
+				continue
+			if not seen.has(src):
+				if src.albedo_texture:
+					src.albedo_texture = tex[had.find(src.albedo_texture)]
+				if src.emission_texture:
+					src.emission_texture = tex[had.find(src.emission_texture)]
+				seen[src] = PS1.convert(src, person)
+			mi.set_surface_override_material(i, seen[src])
+			if src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or src.emission_enabled or src.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if person:
+			mi.extra_cull_margin = 2.0
+	return n
+
+# glb 안의 그림에 밉맵을 붙여 다시 만든다. 이미 올라간 그림을 그래픽 장치에서 되읽으면 일꾼이 프레임마다 멈춘다
+static func _pictures(path: String) -> Array:
+	var b := FileAccess.get_file_as_bytes(path)
+	var jn := b.decode_u32(12)
+	var j: Dictionary = JSON.parse_string(b.slice(20, 20 + jn).get_string_from_utf8())
+	var at := 20 + jn + 8
+	var out := []
+	for im in j.get("images", []):
+		var v: Dictionary = j["bufferViews"][int(im["bufferView"])]
+		var o := at + int(v.get("byteOffset", 0))
+		var raw := b.slice(o, o + int(v["byteLength"]))
+		var g := Image.new()
+		if String(im.get("mimeType", "")) == "image/jpeg":
+			g.load_jpg_from_buffer(raw)
+		else:
+			g.load_png_from_buffer(raw)
+		g.generate_mipmaps()
+		out.append(ImageTexture.create_from_image(g))
+	return out
+
+static func files(k: String) -> Array:
+	return DEF[k]["parts"].map(func(p): return "res://se/place/%s.glb" % p[0])
+
+func build(k: String, models: Array) -> void:
+	key = k
+	name = k
+	var ps: Array = DEF[k]["parts"]
+	for i in ps.size():
+		var nm: String = ps[i][0]
+		var n: Node3D = models[i]
+		n.position = ps[i][1]
+		n.name = nm
+		add_child(n)
+		parts[nm] = n
+		for x in n.find_children("*", "", true, false):
+			_names[String(x.name)] = x
+			if x is MeshInstance3D:
+				(x as MeshInstance3D).layers = ps[i][2]
+				for s in (x as MeshInstance3D).mesh.get_surface_count():
+					var m := (x as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
+					if m and m.resource_name != "":
+						if not _mats.has(m.resource_name):
+							_mats[m.resource_name] = []
+						if not m in _mats[m.resource_name]:
+							_mats[m.resource_name].append(m)
+		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://se/place/%s.json" % nm))
+		info[nm] = j
+		var mood := Mood.of(nm)
+		var hs := []
+		for d0 in j["lights"]:
+			var d := Mood.light(mood, d0)
+			if d["type"] == "hemi":
+				d = d.duplicate()
+				d["energy"] = float(d["energy"]) * float(mood["hemi"])
+				if mood.has("sky"):
+					d["color"] = mood["sky"]
+					d["ground"] = mood["ground"]
+				hs.append(d)
+				continue
+			var l := Lamps.make(d)
+			l.position += ps[i][1]
+			l.light_cull_mask = int(ps[i][2]) | int(PEOPLE[ps[i][2]])
+			add_child(l)
+			lamps.append({"l": l, "tag": d["tag"], "part": nm, "base": l.light_energy, "sh": l.shadow_enabled, "k": 1.0})
+		hemis[nm] = Lamps.hemi(hs)
+	_floor()
+
+func _floor() -> void:
+	map = NavigationServer3D.map_create()
+	NavigationServer3D.map_set_cell_size(map, 0.05)
+	NavigationServer3D.map_set_cell_height(map, 0.025)
+	NavigationServer3D.map_set_merge_rasterizer_cell_scale(map, 0.02)      # 가까운 꼭짓점이 하나로 뭉쳐 길이 끊기지 않게
+	NavigationServer3D.map_set_active(map, true)
+	region = NavigationServer3D.region_create()
+	NavigationServer3D.region_set_map(region, map)
+	NavigationServer3D.region_set_navigation_mesh(region, load("res://data/walk/%s.res" % key))
+	NavigationServer3D.map_force_update(map)
+
+# 떠났다가 다시 오면 바닥을 새로 깐다
+func _enter_tree() -> void:
+	if key != "" and not region.is_valid():
+		_floor()
+
+func _exit_tree() -> void:
+	if region.is_valid():
+		NavigationServer3D.free_rid(region)
+		NavigationServer3D.free_rid(map)
+		region = RID()
+
+# ---------- 찾기 ----------
+func find(n: String) -> Node3D:
+	return _names.get(n)
+
+func has(n: String) -> bool:
+	return _names.has(n)
+
+func mats(prefix: String) -> Array:
+	var out := []
+	for k in _mats:
+		if String(k).begins_with(prefix):
+			out.append_array(_mats[k])
+	return out
+
+# 꼬리표가 같은 빛의 세기 (1 = 원래대로)
+func dim(tag: String, k: float, part := "") -> void:
+	for q in lamps:
+		if q["tag"] == tag and (part == "" or q["part"] == part):
+			q["k"] = k
+			(q["l"] as Light3D).light_energy = q["base"] * k
+			(q["l"] as Light3D).visible = k > 0.001
+
+# 먼 등은 끄고, 그림자는 가까운 등만 드리운다
+func near(p: Vector3) -> void:
+	for q in lamps:
+		var l: Light3D = q["l"]
+		var d := l.global_position.distance_to(p)
+		var r := (l as SpotLight3D).spot_range if l is SpotLight3D else (l as OmniLight3D).omni_range
+		l.visible = q["k"] > 0.001 and (key == "alley" or (d < 9.0 + minf(r, 5.0) and absf(l.global_position.y - p.y - 1.0) < 5.6))
+		l.shadow_enabled = q["sh"] and d < 12.0
+
+# ---------- 걷기 ----------
+const UP := Vector3.UP
+
+# p에서 d만큼 (수평으로) 옮긴 자리. 벽에 닿으면 벽을 따라 미끄러진다
+func step(p: Vector3, d: Vector3) -> Vector3:
+	var n := maxi(1, ceili(d.length() / 0.045))
+	for i in n:
+		var q := p + d / n
+		q = _gate(p, q)
+		var h := NavigationServer3D.map_get_closest_point_to_segment(map, q + UP * 0.45, q - UP * 0.45, true)
+		if Vector2(h.x - q.x, h.z - q.z).length() < 0.012 and absf(h.y - p.y) < 0.4:
+			p = h
+			continue
+		var c := NavigationServer3D.map_get_closest_point(map, q)
+		if c.distance_to(p) < 0.35:
+			p = c
+	return p
+
+func ground(p: Vector3) -> Vector3:
+	return NavigationServer3D.map_get_closest_point(map, p)
+
+# 뽑은 바닥은 진짜 바닥보다 조금 높다. 사람의 발은 이만큼 내려 딛는다
+const SINK := 0.04
+func sole(p: Vector3) -> Vector3:
+	return ground(p) - UP * SINK
+
+func path(a: Vector3, b: Vector3) -> PackedVector3Array:
+	return NavigationServer3D.map_get_path(map, a, b, true)
+
+# 닫힌 문은 지나갈 수 없다
+func gate(n: String, on: bool, a := Vector3.ZERO, b := Vector3.ZERO) -> void:
+	if on:
+		gates[n] = [Vector2(a.x, a.z), Vector2(b.x, b.z), a.y]
+	else:
+		gates.erase(n)
+
+func _gate(p: Vector3, q: Vector3) -> Vector3:
+	for k in gates:
+		var g: Array = gates[k]
+		if absf(q.y - float(g[2])) > 1.2:
+			continue
+		var w := Vector2(q.x, q.z)
+		var c := Geometry2D.get_closest_point_to_segment(w, g[0], g[1])
+		var was := Geometry2D.get_closest_point_to_segment(Vector2(p.x, p.z), g[0], g[1])
+		var off := Vector2(p.x, p.z) - was
+		if w.distance_to(c) < 0.26 and off.length() > 0.01 and w.distance_to(c) < off.length():
+			var nrm := off.normalized()
+			var o := c + nrm * maxf(0.26, 0.0)
+			q.x = o.x
+			q.z = o.y
+	return q

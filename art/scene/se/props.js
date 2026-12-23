@@ -118,7 +118,22 @@ export function jar() {       // 색이 든 유리병: 흑백 화면에서 이 �
 export function serviceBell() { const g = grp(null); cyl(g, 0.04, 0.044, 0.01, 16, M({ color: 0x1e1c1a }), [0, 0.005, 0]); lathe(g, [[0.036, 0.012], [0.034, 0.024], [0.020, 0.036], [0, 0.039]], 16, chrome()); cyl(g, 0.004, 0.004, 0.01, 8, chrome(), [0, 0.043, 0]); return g; }
 export function toiletRolls() { const g = grp(null, [0, 0, 0], 0, 'Rolls'), m = M({ map: speck([238, 236, 230], 8, 14) }), core = M({ color: 0xa88860 }); for (let y = 0; y < 2; y++) for (let x = 0; x < 3; x++) for (let z = 0; z < 2; z++) { cyl(g, 0.054, 0.054, 0.098, 16, m, [(x - 1) * 0.110, 0.05 + y * 0.100, (z - 0.5) * 0.110]); cyl(g, 0.019, 0.019, 0.099, 10, core, [(x - 1) * 0.110, 0.0505 + y * 0.100, (z - 0.5) * 0.110]); } rb(g, [-0.168, 0, -0.114], [0.168, 0.204, 0.114], MP({ color: 0xe0e8f0, transparent: true, opacity: 0.22, shininess: 90, specular: 0x999999, depthWrite: false }), 0.02, 2); label(g, words(192, 96, '#7ab0d8', [['포근한 집', 96, 40, 38, F.sign, '#ffffff'], ['12롤', 96, 76, 22, F.sign, '#f8f0c0']], 181), 0.2, 0.1, [0, 0.1, 0.1146]); return g; }
 // 내보내기용: 이름 → 만드는 함수
+// 큰 물병 (2리터): 이삿날 편의점에서 산다
+export function waterBottle() {
+  const g = grp(null, [0, 0, 0], 0, 'WaterBottle'), pl = MP({ color: 0x9cc4d8, transparent: true, opacity: 0.42, shininess: 90, specular: 0x999999, side: THREE.DoubleSide });
+  lathe(g, [[0, 0.004], [0.036, 0], [0.045, 0.012], [0.045, 0.060], [0.042, 0.066], [0.045, 0.072], [0.045, 0.205], [0.040, 0.228], [0.018, 0.268], [0.015, 0.272], [0.015, 0.284]], 20, pl); lathe(g, [[0, 0.008], [0.040, 0.010], [0.041, 0.200], [0.036, 0.224], [0.026, 0.244], [0, 0.246]], 18, MP({ color: 0x7ca6bc, transparent: true, opacity: 0.30, shininess: 60, depthWrite: false }));
+  cyl(g, 0.0175, 0.0175, 0.018, 16, MP({ color: 0x3a6ab0, shininess: 40 }), [0, 0.289, 0]);
+  add(g, new THREE.CylinderGeometry(0.0457, 0.0457, 0.072, 24, 1, true), MP({ map: board(256, 64, (q, n, h) => { q.fillStyle = '#2c5c9c'; q.fillRect(0, 0, n, h); q.fillStyle = '#e8f0f4'; q.fillRect(0, 44, n, 6); q.font = `34px ${F.sign}`; q.textAlign = 'center'; q.textBaseline = 'middle'; for (const x of [64, 192]) q.fillText('맑은물', x, 24); }, 1071), shininess: 40 }), [0, 0.135, 0]);
+  return g;
+}
+// 버스의 내리는 벨
+export function busBell() {
+  const g = grp(null, [0, 0, 0], 0, 'BusBell'); rb(g, [-0.030, -0.042, 0], [0.030, 0.042, 0.022], MP({ color: 0xd8b830, shininess: 40 }), 0.008, 3); cyl(g, 0.019, 0.019, 0.012, 18, MP({ color: 0xc03028, shininess: 60 }), [0, -0.008, 0.026], [PI / 2, 0, 0]);
+  add(g, new THREE.PlaneGeometry(0.048, 0.017), M({ map: board(96, 34, (q, n, h) => { q.fillStyle = '#d8b830'; q.fillRect(0, 0, n, h); q.fillStyle = '#2a2010'; q.font = `28px ${F.sign}`; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillText('내릴 때', n / 2, h / 2 + 2); }, 1072) }), [0, 0.027, 0.0224], [0, 0, 0], { cast: false }); return g;
+}
+
 export const ALL = {
+  WaterBottle: () => waterBottle(), BusBell: () => busBell(),
   Cup: () => cup(), CupDown: () => cup({ down: true }), CupWater: () => cup({ water: true }), Plant: () => plant(), TableClock: () => tableClock(2, 50), Blanket: () => blanket(), Book0: () => book(0), Book1: () => book(1), Book2: () => book(2), PhotoFrame: () => photoFrame(3),
   Banchan0: () => banchan(0), Banchan1: () => banchan(1), Banchan2: () => banchan(2), MomNote0: () => momNote(0), MomNote1: () => momNote(1), MomNote2: () => momNote(2), Ledger: () => ledger(), LedgerOpen: () => ledger({ open: true, rows: [['첫날', '컵'], ['둘째 날', '아빠']], stamp: '영수함' }), Contract: () => contract(), ContractPressed: () => contract({ press: 1 }), Pen: () => pen(), Beer: () => beer(), Bat: () => bat(), Keyring: () => keyring(),
   Chair: () => chair(), NameTag: () => nameTag(), NameTagBlank: () => nameTag(''), BoxClosed: () => movingBox({ text: '이삿짐' }), BoxOpen: () => movingBox({ open: true }), BoxSeven: () => movingBox({ w: 0.36, h: 0.26, d: 0.28, text: '402호|일곱 밤' }), BoxSevenTaped: () => movingBox({ w: 0.36, h: 0.26, d: 0.28, text: '203호|일곱 밤', wrapped: true }), SlipperL: () => slipper(1), SlipperR: () => slipper(-1), Tag: () => tag(['첫날', '402호', '컵']),
