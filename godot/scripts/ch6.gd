@@ -30,6 +30,9 @@ const READ := {
 }
 const LATER := ["이따 볼래.", "지금 말고.", "나중에 볼게.", "이따 볼래."]
 
+const LEVER := Vector3(2.66, 0.98, 6.94)     # 안쪽 문고리
+const GAP := Vector3(2.36, 0.02, 7.0)        # 문 밑 틈
+
 var lying := false              # 침대에 누워 있다: 이야기가 멈춰 기다린다
 var nap_ok := false             # 누울 수 있는 때
 var closet_ajar := false        # 닫은 옷장이 다시 열려 있다
@@ -49,10 +52,10 @@ func pretend(b: String) -> void:
 			ui.have_unni = true
 			m.state["phone"] = "hand"
 			for x in ["초아야 미안ㅠ 나 회사 일 터져서 오늘 못 들어갈 듯 먼저 자"]:
-				S.between("unni", x, 0)
+				S.between("unni", x, 0, "01:06")
 			S.picks["r1"] = {"i": 0, "t": "언니 폰 여기 있는데?"}
-			S.between("choa", "언니 폰 여기 있는데?", 0)
-			S.between("unni", "먼저 자", 0)
+			S.between("choa", "언니 폰 여기 있는데?", 0, "01:06")
+			S.between("unni", "먼저 자", 0, "01:06")
 			S.add("unni", "chats", "mom", {"f": "them", "t": "초아 잘 도착했니", "w": "01:11"})
 			S.add("unni", "chats", "mom", {"f": "me", "t": "응 초아 지금 옆에 있어 ㅎㅎ", "w": "01:12"})
 			S.flags["sleepy"] = true
@@ -104,7 +107,7 @@ func act(k: String) -> void:
 				if closet.goal > closet.AJAR + 0.05:
 					closet_ajar = false
 					closet.swing(closet.AJAR, 1.2)
-					say("아까 닫았는데.")
+					say("바람 들어올 데도 없는데." if did.has("saw_closet") else "아까 닫았는데.")
 				else:
 					say("아무도 없는 거 봤잖아.")
 		"bed":
@@ -353,15 +356,30 @@ func unni() -> void:
 	ask(["오른쪽 클릭"], "휴대폰 내리기")
 	await until(func(): return ui.up == "")
 	ui.prompt = {}
-	var q := 34.0
+	await wait(3.0)
+	if not did.has("closet"):
+		_hanger(-13.0, 0.16)
+	var q := 31.0
+	var on := 0.0
 	while q > 0.0 and not did.has("closet"):
-		q -= await tick()
+		var d := await tick()
+		q -= d
+		on = on + d if m.facing(Closet.SLIT, 16.0) else 0.0
+		if on > 0.8 and not did.has("saw_closet"):
+			did["saw_closet"] = 1
+			say("저거 아까 닫았는데.")
 	await wait(5.0)
 	dread.fear_to = 0.0
 	nap_ok = true
 	await wait(9.0)
 	nap_ok = false
 	await until(func(): return ui.up == "" and m.view == "W" and not m.moving)
+
+# 옷장 안에서 옷걸이가 혼자 흔들린다
+func _hanger(db: float, k: float) -> void:
+	sfx.play("n_hanger_swing", db, 1.0, Vector3(0.35, 1.7, 2.8))
+	closet.brush(2.8, k)
+	hear("옷걸이가 흔들리는 소리")
 
 func _take_phone() -> void:
 	m.glance(m._hs_pos(m.hotspots["W"][0]), 0.6)
@@ -419,8 +437,7 @@ func police() -> void:
 	ui.down()
 	await wait(2.2)
 	# 옷이 흔들리던 소리가 막 멎는다
-	sfx.play("n_hanger_swing", -17.0, 1.0, Vector3(0.35, 1.7, 2.8))
-	closet.brush(2.8, 0.10)
+	_hanger(-16.0, 0.10)
 	await wait(4.0)
 	say("금방 온다고 했으니까.")
 	await wait(4.0)
@@ -485,11 +502,14 @@ func door() -> void:
 	done()
 	await wait(2.4)
 	# 걸쇠를 건 바로 앞에서 문고리가 천천히 내려간다
+	m.drift(LEVER, 5.0)
+	await wait(0.9)
 	dread.lever(0.30, -9.0)
 	dread.fear_to = 0.6
 	await wait(5.2)
 	dread.out.near_to = 1.0
 	await wait(5.0)
+	m.drift(LEVER, 3.4)
 	dread.lever(0.42, -12.0)
 	await wait(6.0)
 	# 센서등이 꺼졌다가 다시 켜지는데 그림자가 없다. 내려가는 소리는 나지 않았다
@@ -497,7 +517,9 @@ func door() -> void:
 	dread.lamp = 0.0
 	await wait(1.4)
 	dread.out.put(false)
-	await wait(5.0)
+	await wait(4.0)
+	m.drift(GAP, 3.6)
+	await wait(1.0)
 	dread.stir(8.0)
 	await wait(2.6)
 	say("간 건가.")

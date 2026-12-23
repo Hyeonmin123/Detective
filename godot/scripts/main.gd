@@ -134,6 +134,7 @@ var sway_t := 0.0
 var fov_k := 0.0             # 물건을 볼 때 눈을 좁힌다
 var glance_at := Vector3.INF
 var glance_t := 0.0
+var glance_k := 5.0           # 시선이 끌리는 세기
 var moving := false
 var led := false             # 장면이 초아를 움직인다 (steer)
 var frozen := false          # 걷지 못하고 고개만 돌린다
@@ -160,8 +161,6 @@ func _ready() -> void:
 		views[k] = {"pos": _v3(v["pos"]), "look": _v3(v["look"]), "fov": float(v["fov"])}
 	for k in ["empty", "suit", "dark"]:
 		tex["intercom_" + k] = load("res://assets/tex/intercom_%s.png" % k)
-	for k in ["2302", "2317", "2329", "2338"]:
-		tex["bus_clock_" + k] = load("res://assets/tex/bus_clock_%s.png" % k)
 	tex["dog_front"] = load("res://assets/tex/dog_front.png")
 	tex["dog_back"] = load("res://assets/tex/dog_back.png")
 
@@ -181,6 +180,8 @@ func _ready() -> void:
 	bus = _load_glb("res://assets/bus.glb")
 	bus.position = BUS_OFS
 	add_child(bus)
+	for mt in mats["BUS_CLOCK"]:
+		mt.set_shader_parameter("emission_color", Color.WHITE)      # 불러올 때 검정이 된다
 	man = Doorman.new()
 	add_child(man)
 	man.setup(self)
@@ -761,16 +762,27 @@ func lead(on: bool) -> void:
 			_jump("W")
 
 # 물건을 잠깐 눈여겨본다: 고개가 그쪽으로 가고 시야가 조금 좁아진다
-func glance(p: Vector3, sec := 1.7) -> void:
+func glance(p: Vector3, sec := 1.7, pull := 5.0) -> void:
 	glance_at = p
 	glance_t = sec
+	glance_k = pull
+
+# 이미 그 언저리를 보고 있을 때만 시선이 천천히 끌린다. 마우스를 움직이면 이길 수 있다
+func drift(p: Vector3, sec: float) -> void:
+	if (p - pp).length() < 2.4 and facing(p, 75.0):
+		glance(p, sec, 2.0)
+
+# 폰을 내리고 그쪽을 보고 있나 (좌우로 deg도 안)
+func facing(p: Vector3, deg: float) -> bool:
+	var d := p - pp
+	return ui.up == "" and walking() and absf(angle_difference(yaw, atan2(-d.x, -d.z))) < deg_to_rad(deg)
 
 func _glance(delta: float) -> void:
 	glance_t = maxf(0.0, glance_t - delta)
 	fov_k = move_toward(fov_k, 1.0 if glance_t > 0.0 else 0.0, delta / 0.55)
 	if glance_t > 0.0 and glance_at != Vector3.INF and walking() and not frozen:
 		var d := glance_at - pp
-		var k := 1.0 - exp(-delta * 5.0)
+		var k := 1.0 - exp(-delta * glance_k)
 		yaw = lerp_angle(yaw, atan2(-d.x, -d.z), k)
 		pitch = lerpf(pitch, atan2(d.y, Vector2(d.x, d.z).length()), k)
 
@@ -1226,7 +1238,7 @@ func enter(p: String) -> void:
 	frozen = false
 	match p:
 		"bus":
-			pp = BUS_OFS + Vector3(0.84, 1.27, 0.02)
+			pp = BUS_OFS + Vector3(0.84, 1.38, 0.04)       # 앞자리 머리받이 너머로 승객이 보이는 높이
 			yaw = -0.12
 			pitch = -0.06
 		"hall":
@@ -1245,6 +1257,26 @@ func enter(p: String) -> void:
 				mt.set_shader_parameter("hemi_k", 1.0 if p == "hall" else 0.16)
 	apply_state()
 	_jump("W")
+
+# 버스 앞의 빨간 시계. 휴대폰과 같은 시각을 그린다
+const GLYPH := {"0": [7, 5, 5, 5, 7], "1": [2, 6, 2, 2, 7], "2": [7, 1, 7, 4, 7], "3": [7, 1, 7, 1, 7], "4": [5, 5, 7, 1, 1], "5": [7, 4, 7, 1, 7], "6": [7, 4, 7, 5, 7], "7": [7, 1, 1, 1, 1], "8": [7, 5, 7, 5, 7], "9": [7, 5, 7, 1, 7], ":": [0, 1, 0, 1, 0]}
+var _bus_hm := ""
+
+static func _clock_tex(hm: String) -> ImageTexture:
+	var im := Image.create(96, 24, false, Image.FORMAT_RGB8)
+	im.fill(Color("#080204"))
+	var x := 11
+	for ch in hm:
+		if ch == ":":
+			x -= 8
+		for j in 5:
+			for i in 3:
+				if int(GLYPH[ch][j]) & (4 >> i):
+					im.fill_rect(Rect2i(x + i * 4, 2 + j * 4, 4, 4), Color("#ff3a20"))
+		x += 16
+	im.flip_y()          # 모델의 그림 좌표는 아래가 0이다
+	im.generate_mipmaps()
+	return ImageTexture.create_from_image(im)
 
 # 장소마다 보이는 것
 func _update_place() -> void:
@@ -1300,6 +1332,10 @@ func _places(delta: float) -> void:
 		return
 	if place == "bus":
 		bus_t += delta * bus_run
+		if story.now() != _bus_hm:
+			_bus_hm = story.now()
+			for mt in mats["BUS_CLOCK"]:
+				mt.set_shader_parameter("emission_tex", _clock_tex(_bus_hm))
 		var z := fmod(bus_t * 7.0, 24.0)
 		(_find(bus, "Road") as Node3D).position.z = z
 		(_find(bus, "Far") as Node3D).position.z = fmod(bus_t * 3.0, 40.0)
@@ -1355,7 +1391,7 @@ func _parse_args() -> void:
 				var q := kv[1].split(",")
 				pp = Vector3(float(q[0]), EYE - (STEP_DOWN if float(q[1]) > 6.13 else 0.0), float(q[1]))
 				if _place == "bus":
-					pp = BUS_OFS + Vector3(float(q[0]), 1.27, float(q[1]))
+					pp = BUS_OFS + Vector3(float(q[0]), 1.38, float(q[1]))
 				yaw = deg_to_rad(float(q[2]))
 				pitch = deg_to_rad(float(q[3]))
 			"shot": _shot_path = kv[1]

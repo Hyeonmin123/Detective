@@ -139,6 +139,9 @@ func _process(delta: float) -> void:
 				if t.contains(w):
 					heard = Vector3(2.35, 1.25, 7.0)
 					gaze_in = 6.0
+			if t.contains("흔들리는"):
+				heard = Closet.SLIT
+				gaze_in = 6.0
 		elif t.contains("문 앞까지 와서"):
 			heard = Vector3(2.35, 0.75, 7.0)
 			gaze_in = 22.0
@@ -656,6 +659,9 @@ func _step() -> void:
 	elif m().view != "W":
 		await button(MOUSE_BUTTON_RIGHT)
 		await _still()
+	elif show and ch and ch.get("closet_ajar") and (ch.did as Dictionary).has("saw_closet"):
+		await pause(1.2)
+		await spot("!closet")
 	elif show:
 		_gaze()
 	elif m().place == "bus":

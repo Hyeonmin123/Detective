@@ -65,7 +65,7 @@ func add(ph: String, app: String, id: String, m: Dictionary) -> Dictionary:
 	if not m.has("w"):
 		m["w"] = now()
 	(r["msgs"] as Array).append(m)
-	r["last"] = t
+	r["last"] = t if m["w"] == now() else sec(m["w"])
 	if m["f"] == "them":
 		if watched.is_valid() and watched.call(ph, app, id):
 			pass
@@ -75,9 +75,10 @@ func add(ph: String, app: String, id: String, m: Dictionary) -> Dictionary:
 	return m
 
 # 자매 사이의 말은 두 휴대폰에 같이 남는다. from: 말한 사람의 휴대폰
-func between(from: String, text: String, n := 1) -> Dictionary:
-	var a := add(from, "chats", "cho" if from == "unni" else "unni", {"f": "me", "t": text, "n": n})
-	add("choa" if from == "unni" else "unni", "chats", "unni" if from == "unni" else "cho", {"f": "them", "t": text})
+func between(from: String, text: String, n := 1, w := "") -> Dictionary:
+	var at := w if w != "" else now()
+	var a := add(from, "chats", "cho" if from == "unni" else "unni", {"f": "me", "t": text, "n": n, "w": at})
+	add("choa" if from == "unni" else "unni", "chats", "unni" if from == "unni" else "cho", {"f": "them", "t": text, "w": at})
 	return a
 
 # 대화방을 열었다: 안 읽은 표시가 사라지고, 저쪽 화면의 '1'도 사라진다

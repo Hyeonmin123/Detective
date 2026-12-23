@@ -26,7 +26,7 @@ function seat(parent, x, z, tint) {
   return g;
 }
 // 앞자리 승객의 뒤통수와 어깨 (얼굴은 어디에서도 보이지 않는다)
-function rider(parent, x, z, { hair = 0x14100e, coat = [40, 44, 56], lean = 0, cap = null, y = 1.13 }) {
+function rider(parent, x, z, { hair = 0x14100e, coat = [40, 44, 56], lean = 0, cap = null, y = 1.2 }) {
   const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.z = lean; parent.add(g);
   sph(g, 0.098, M({ map: TEX.fabric([(hair >> 16) + 6, (hair >> 8 & 255) + 5, (hair & 255) + 5], [3, 2], 521, 14) }), [0, 0.06, 0], [0.92, 1.14, 1.05], 12, 9);
   cyl(g, 0.05, 0.055, 0.1, 8, M({ color: 0x8a6a56 }), [0, -0.07, 0.0]);
@@ -35,8 +35,8 @@ function rider(parent, x, z, { hair = 0x14100e, coat = [40, 44, 56], lean = 0, c
   return g;
 }
 
-// 앞 유리 위의 빨간 시계. 시각마다 그림을 따로 뽑아 게임에서 바꿔 끼운다 (export.html)
-export const clockTex = hm => canvasTex(64, (c, n, r, h) => {
+// 앞 유리 위의 빨간 시계. 게임에서는 main.gd가 지금 시각으로 다시 그린다
+const clockTex = hm => canvasTex(64, (c, n, r, h) => {
   c.fillStyle = '#080204'; c.fillRect(0, 0, n, h); c.fillStyle = '#ff3a20';
   const G = { 0: [7, 5, 5, 5, 7], 1: [2, 6, 2, 2, 7], 2: [7, 1, 7, 4, 7], 3: [7, 1, 7, 1, 7], 4: [5, 5, 7, 1, 1], 5: [7, 4, 7, 1, 7], 6: [7, 4, 7, 5, 7], 7: [7, 1, 1, 1, 1], 8: [7, 5, 7, 5, 7], 9: [7, 5, 7, 1, 7] };
   let x = 7;
@@ -97,7 +97,7 @@ export function busScene() {
   for (const x of [-HW, 0, HW]) bx(g, [x - 0.03, 0.75, ZF - 0.04], [x + 0.03, 1.62, ZF], trim);
   rider(g, -0.72, ZF + 0.42, { y: 1.05, cap: 0x101418, coat: [70, 84, 104] });
   rb(g, [0.12, 1.68, ZF], [0.72, 1.86, ZF + 0.05], M({ color: 0x0a0a0c }), 0.01, 1);
-  add(g, new THREE.PlaneGeometry(0.54, 0.14), Mglow(0xffffff, 1.2), [0.42, 1.77, ZF + 0.053], [0, 0, 0], { cast: false }).material = Object.assign(M({ color: 0, emissive: 0xffffff, emissiveIntensity: 1.3, emissiveMap: clockTex('22:40') }), { name: 'BUS_CLOCK' });
+  add(g, new THREE.PlaneGeometry(0.54, 0.14), Mglow(0xffffff, 1.2), [0.42, 1.77, ZF + 0.075], [0, 0, 0], { cast: false }).material = Object.assign(M({ color: 0, emissive: 0xffffff, emissiveIntensity: 1.3, emissiveMap: clockTex('22:40') }), { name: 'BUS_CLOCK' });
 
   // ---------- 창밖 ----------
   const road = new THREE.Group(); road.name = 'Road'; root.add(road);

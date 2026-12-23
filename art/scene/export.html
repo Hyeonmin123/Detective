@@ -11,7 +11,7 @@ import { TEX } from './ps1.js';
 import { build, VIEWS, drawerScene } from './room.js';
 import { street } from './outside.js';
 import { hallway } from './hall.js';
-import { busScene, clockTex } from './bus.js';
+import { busScene } from './bus.js';
 
 const out = { files: {} };
 
@@ -156,7 +156,6 @@ for (const [name, make] of [['hall', hallway], ['bus', busScene]]) {
   out.files['drawer.glb'] = await glb(root);
 }
 // ---------- 바꿔 끼울 텍스처 ----------
-for (const hm of ['23:02', '23:17', '23:29', '23:38']) out.files[`tex/bus_clock_${hm.replace(':', '')}.png`] = png(clockTex(hm));
 out.files['tex/phone_lock.png'] = png(TEX.phoneLock());
 out.files['tex/dog_front.png'] = png(TEX.dogPhoto('front'));
 out.files['tex/dog_back.png'] = png(TEX.dogPhoto('back'));

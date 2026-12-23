@@ -10,7 +10,6 @@ const LOOK := {
 }
 const FRONT := {"doze": "아직 한참 남았네.", "one": "기사님이랑 나랑 둘뿐이네."}      # 버스 앞쪽을 볼 때
 const OUT := [[0, 1], [2, 3], [4, 5]]                   # 정류장마다 내리는 승객
-const CLOCK := ["2302", "2317", "2329"]
 
 func beats() -> Array:
 	return ["bus", "doze", "one", "hall"]
@@ -24,7 +23,7 @@ func pretend(b: String) -> void:
 			for q in [["me", "ㅇㅇ 막차 겨우 탔어"], ["them", "라면 두 개 사 놨어 오면 같이 먹자"], ["me", "순돌이 온 날 ㅋㅋ"], ["them", "ㅋㅋㅋ 맞아 눈 좀 붙여"]]:
 				S.room("choa", "sms", "unni")["msgs"].append({"f": q[0], "t": q[1], "w": "22:47"})
 		"one": _unread()
-		"hall": S.between("choa", "언니 나 문 앞이야 ㅋㅋ", 0)
+		"hall": S.between("choa", "언니 나 문 앞이야 ㅋㅋ", 0, "00:58")
 
 func can(k: String) -> bool:
 	return k != "HL" or did.has("bell") or not S.flags.has("sent")
@@ -49,9 +48,6 @@ func _riders(off: int) -> void:
 		for r in OUT[i]:
 			m._find(m.bus, "Rider%d" % r).visible = i >= off
 	m.bus_reading.visible = off < 3
-	if off > 0:
-		for mt in m.mats["BUS_CLOCK"]:
-			mt.set_shader_parameter("emission_tex", m.tex["bus_clock_" + CLOCK[off - 1]])
 
 func bus() -> void:
 	S.set_time("22:41", "23:00")
@@ -170,8 +166,6 @@ func one() -> void:
 	if m.place != "bus":
 		m.enter("bus")
 	_riders(3)
-	for mt in m.mats["BUS_CLOCK"]:
-		mt.set_shader_parameter("emission_tex", m.tex["bus_clock_2338"])
 	if ui.black > 0.5:
 		await fade(0.0, 1.5)
 	S.set_time("23:38", "23:39")
