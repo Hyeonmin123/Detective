@@ -107,6 +107,9 @@ static func convert(m: Material, person := false) -> ShaderMaterial:
 		out.set_shader_parameter("emission_energy", sm.emission_energy_multiplier)
 		if sm.emission_texture:
 			out.set_shader_parameter("emission_tex", sm.emission_texture)
+			# glTF로 읽으면 빛나는 무늬가 있을 때 빛 색이 검정으로 남는다 (SCREEN_은 게임이 직접 켠다)
+			if sm.emission == Color.BLACK and not sm.resource_name.begins_with("SCREEN_"):
+				out.set_shader_parameter("emission_color", Color.WHITE)
 	if alpha:
 		out.render_priority = 1
 	return out
