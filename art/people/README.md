@@ -14,6 +14,15 @@
 | 염기준 (44) | Male_Adult_09 | Construction_Male_02 | 묶은 머리를 없애고 주름, 수염 자국, 옆머리의 흰머리를 더했다. 카키색 점퍼, 회색 셔츠. 신분증 |
 | 석주원 (29) | Male_Adult_10 | Medical_Male_01 | 흰 가운을 짙은 회색 긴 코트로 바꾸고 명찰과 펜을 지웠다. 밤을 새운 눈. 휴대폰 |
 
+## 한초아 (22), 확정 전
+
+'아무도 없네' 장면을 보여 드리려고 만든 시제품이다. **아직 게임에 넣지 않았다.** 파일은 `godot/proto/choa.glb`.
+
+- 바탕: pixiv가 VRoid Studio와 함께 내놓은 공식 견본 **AvatarSample_A**. [이용 조건](https://vroid.pixiv.help/hc/en-us/articles/4402394424089-VRoidPreset-A-Z)이 상업 이용과 고치기를 허락한다(파일 안의 표시도 commercialUssageName: Allow). CC0는 아니므로 견본 파일을 그대로 다시 나눠 주지 않는다.
+- 걷기와 서 있기 동작은 Rocketbox(MIT)의 `f_walk_slow_01`, `f_idle_neutral_01`을 옮겨 붙였다.
+- 바꾼 것: 짙은 밤색 머리, 고르게 다듬은 살빛, 바랜 우윳빛 카디건(끈과 매듭을 지움), 둥근 목의 짙은 티셔츠, 짙은 스타킹, 갈색 눈. 신발은 벗었다.
+- 다시 만들기: `python3 ch_paint.py 견본.vrm 작업폴더` 다음에 `BPY_DIR=… RB_DIR=… python3 ch_make.py 견본.vrm 작업폴더` → `작업폴더/choa.glb`. 그림은 `ch_view.py`, 게임 안의 모습은 `godot --path godot -- --proto=look --cam=0.6,1.42,0 --out=그림.png`.
+
 ## 정한 것
 
 - 표정 [확정]: 도겸은 늘 무표정이다. 웃는 얼굴은 "웃으니까 더 별로"여서 쓰지 않는다. 처음부터 범인처럼 보이지 않아야 한다.

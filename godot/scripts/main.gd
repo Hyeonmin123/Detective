@@ -317,6 +317,11 @@ func _ready() -> void:
 		pt.path = _play
 		pt.out_dir = _play_out
 		get_tree().root.add_child.call_deferred(pt)
+	# 시제품 장면 (proto/, 실행 파일에는 넣지 않는다)
+	if _proto != "" and ResourceLoader.exists("res://proto/%s.gd" % _proto):
+		var pn: Node3D = load("res://proto/%s.gd" % _proto).new()
+		add_child(pn)
+		pn.setup(self)
 
 # 창을 화면에 들어가는 가장 큰 정수 배로 (작은 노트북에서 넘치지 않게, 큰 화면에서 작지 않게)
 func _fit_window() -> void:
@@ -1745,6 +1750,7 @@ var _shot_path := ""
 var _go_to := ""
 var sens_force: Array = []             # 확인용: 센서등을 켜 둔다
 var ui_clock := 0.0
+var _proto := ""
 var _place := ""                     # 확인용: room | hall | bus
 var _room_lines := 480
 var _sweep := ""                     # 확인용: 둘러보며 연속으로 찍을 지점들
@@ -1916,6 +1922,7 @@ func _parse_args() -> void:
 		var kv := a.substr(2).split("=", true, 1)
 		match kv[0]:
 			"view": view = kv[1]
+			"proto": _proto = kv[1]
 			"place": _place = kv[1]
 			"sens":
 				for i in 3:
