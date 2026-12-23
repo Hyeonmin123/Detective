@@ -204,7 +204,13 @@ func _sway(delta: float) -> void:
 func open_closet(a: float, sec: float, near := 0.0) -> void:
 	door_goal = a
 	door_t = sec
-	sfx.play("n_closet_open" if a > door_a else "n_closet_close", (-9.0 if sec > 0.7 else -8.0) + near, 1.0 if sec > 0.7 else 1.12, Vector3(0.66, 1.1, 2.9))
+	var at := Vector3(0.66, 1.1, 2.9)
+	var db := (-9.0 if sec > 0.7 else -8.0) + near
+	if a < door_a and sec > 0.7:
+		# 닫히는 소리(0.86초에 쿵)가 문이 다 닫히는 순간과 맞게
+		sfx.later("n_closet_close", maxf(0.0, sec * 0.92 - 0.86), db, at)
+	else:
+		sfx.play("n_closet_open" if a > door_a else "n_closet_close", db, 1.0 if sec > 0.7 else 1.12, at)
 
 var _dk := 1.0
 var _d0 := AJAR
