@@ -1,6 +1,7 @@
 # 진짜 키와 마우스 신호를 넣어 처음 화면, 설정, 멈춤, 벨 누르기, 걷기, 저장을 확인한다
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
 #   --keys=ledger 는 첫째 밤 장부 앞에서 저장한 것을 '이어 하기'로 열어 장부 단추를 눌러 본다
+#   --keys=own 은 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다
 extends Node
 
 var g
@@ -11,6 +12,9 @@ func setup(game, a: Dictionary) -> void:
 	if String(a.get("keys", "")) == "ledger":
 		Keep.write("auto", {"at": "ledger", "name": "나"})
 		run_ledger()
+	elif String(a.get("keys", "")) == "own":
+		Keep.write("auto", {"at": "n7_table", "name": "나"})
+		run_own()
 	else:
 		run()
 
@@ -34,22 +38,60 @@ func run_ledger() -> void:
 	au.setup(g, {})
 	g.ticked.disconnect(au._tick)
 	await walk_to_paper(au)
-	var first: String = g.hud.paper["item"]
-	ok(button("그만두기").x > 0.0 and button(first + " 적기").x > 0.0, "장부에 단추 둘이 보인다")
+	var first := String(g.hud.paper["opts"][0][0])
+	ok(button("그만두기").x > 0.0 and button(first).x > 0.0, "장부에 단추가 보인다")
 	await click(button("그만두기"))
 	await until(func(): return g.hud.paper.is_empty(), 3.0)
 	ok(g.hud.paper.is_empty() and g.act.rows.is_empty(), "그만두면 아무것도 적히지 않는다")
 	await frames(20)
 	await tap(KEY_E)
 	await until(func(): return g.hud.picking(), 3.0)
-	await click(button(first + " 적기"))
+	await click(button(first))
 	await until(func(): return g.hud.paper.is_empty(), 8.0)
 	ok(g.act.rows.size() == 1 and g.act.rows[0]["sk"] == 1.0, "틀린 것을 적으면 도장이 찍힌다: " + first)
 	await walk_to_paper(au)
-	ok(g.hud.paper["item"] == "파란 컵", "컵을 보면 파란 컵을 적을 수 있다")
-	await click(button("파란 컵 적기"))
+	ok(String(g.hud.paper["opts"][0][0]).begins_with("파란 컵"), "컵을 보면 파란 컵을 적을 수 있다")
+	await click(button(String(g.hud.paper["opts"][0][0])))
 	await until(func(): return g.hud.paper.is_empty() and g.spots.has("hang"), 12.0)
 	ok(g.spots.has("hang"), "맞게 적으면 장부를 걸러 간다")
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)
+
+# 마지막 밤. 단추로 고르다 돌아오고, 맨 아랫줄을 눌러 글자를 친다
+func run_own() -> void:
+	g.hud.rec_on = true
+	await until(func(): return g.hud.title, 900.0)
+	await frames(80)
+	await click(button("이어 하기"))
+	var au: Node = load("res://game/dev/auto.gd").new()
+	add_child(au)
+	au.setup(g, {})
+	await until(func(): return g.hud.paper.get("own", false) and g.hud.paper.get("choose", false), 600.0)
+	g.ticked.disconnect(au._tick)
+	await frames(4)
+	ok(button("일곱 밤 적기").x > 0.0 and button("펜 내려놓기").x > 0.0, "마지막 장부에 단추가 보인다")
+	await click(button("다른 사람 이름 적기"))
+	await until(func(): return button("이설 적기").x > 0.0, 5.0)
+	ok(button("이설 적기").x > 0.0, "이름을 고르는 단추가 보인다")
+	await click(button("다시 고르기"))
+	await until(func(): return button("일곱 밤 적기").x > 0.0, 5.0)
+	ok(button("일곱 밤 적기").x > 0.0, "다시 고르기를 누르면 처음으로 돌아온다")
+	for t in ["세", "세 시"]:
+		await until(func(): return g.hud.paper.get("choose", false) and not g.hud.paper.get("typing", false), 12.0)
+		await frames(6)
+		await click(Vector2(136, 215))
+		ok(g.hud.paper.get("typing", false), "맨 아랫줄을 누르면 쓸 수 있다")
+		await frames(4)
+		for c in t:
+			await tap(KEY_SPACE if c == " " else KEY_A, c.unicode_at(0))
+		ok(g.hud.edit.text == t, "글자가 써진다: " + g.hud.edit.text)
+		await click(button("다 썼다"))
+		await frames(30)
+		if t == "세":
+			await until(func(): return g.hud.paper.get("choose", false), 12.0)
+			ok(g.hud.paper.get("choose", false), "'세'만 쓰면 모자란다고 하고 다시 고른다")
+	await until(func(): return g.hud.paper.is_empty(), 30.0)
+	ok(g.hud.paper.is_empty(), "'세 시'를 쓰면 장부가 닫히고 결말로 간다")
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 
