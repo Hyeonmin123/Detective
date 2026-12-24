@@ -11,6 +11,7 @@ func setup(game) -> void:
 	g = game
 	hud = game.hud
 	sfx = game.sfx
+	g.ticked.connect(_mind)
 
 func run(_from: String) -> void:
 	pass
@@ -39,42 +40,93 @@ func press(id: String) -> void:
 	did.erase(id)
 	await until(func(): return did.has(id))
 
-# ---------- 글 ----------
+# ---------- 말 ----------
+# 대사는 art/voice/lines.json에 적고 이름으로 부른다. 목소리와 함께 game/voice에 담긴다 (art/voice/pack.py)
+const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "radio": "라디오", "bus": "안내 방송"}
+var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/lines.json"))
+var mind: Array = []                 # 차례를 기다리는 혼잣말 [{id, guide}]
+var voice_to := 0.0                  # 지금 나오는 말이 끝나는 때
+var line_to := 0.0                   # 마지막 대화가 끝난 때
+var lines_on := 0
+
 static func read_time(t: String) -> float:
 	return clampf(1.3 + t.length() * 0.085, 1.9, 6.0)
 
-# 내 말 (혼잣말). 기다리지 않는다
-func say(t: String) -> void:
-	hud.say_c = {"t": t, "at": hud.clock, "until": hud.clock + read_time(t)}
-	g.note("나: " + t)
+func secs(id: String) -> float:
+	return book[id].get("sec", read_time(book[id]["t"]))
 
-func said(t: String, more := 0.3) -> void:
-	say(t)
-	await wait(read_time(t) + more)
+func _utter(id: String, from: Variant) -> void:
+	var l: Dictionary = book[id]
+	voice_to = hud.clock + secs(id)
+	if not l.has("sec"):
+		g.note("[목소리 없음] " + id)
+		if from is Person:
+			from.talk = secs(id) - 0.6
+		return
+	var z: String = g.zone_at(g.feet)
+	sfx.speak(id, (from as Person).mouth_pos if from is Person else from, "Hall" if z == "villa" else ("Out" if z == "alley_night" else "Room"))
+	if from is Person:
+		from.voice = l["env"]
+		from.voice_t = 0.0
+
+func _think(id: String) -> void:
+	_utter(id, null)
+	hud.say_c = {"t": book[id]["t"], "at": hud.clock, "until": hud.clock + secs(id) + 0.45}
+	g.note("나: " + book[id]["t"])
+
+# 내 마음속 말. 앞의 말이 끝나면 차례대로 나온다. guide는 할 일을 일러 주는 말이라 그 일을 마치면 뺀다
+func say(id: String, guide := false) -> void:
+	mind.append({"id": id, "guide": guide})
+	while mind.size() > 3:
+		g.note("[건너뜀] " + mind.pop_front()["id"])
+
+func _mind() -> void:
+	if mind.is_empty() or lines_on > 0 or hud.clock < voice_to + 0.4 or hud.clock < line_to + 1.1 or hud.black > 0.9:
+		return
+	_think(mind.pop_front()["id"])
+
+# 마음속 말을 하고, 끝날 때까지 기다린다
+func said(id: String, more := 0.3) -> void:
+	await quiet()
+	_think(id)
+	await wait(secs(id) + more)
+
+func quiet() -> void:
+	await until(func(): return hud.clock >= voice_to + 0.15)
+
+# 하던 혼잣말까지 다 할 때까지
+func minded() -> void:
+	await until(func(): return mind.is_empty() and hud.clock >= voice_to)
 
 func hear(t: String, sec := 2.4) -> void:
 	g.note("(" + t + ")")
 	if hud.captions:
 		hud.hear_c = {"t": "(" + t + ")", "at": hud.clock, "until": hud.clock + sec}
 
-# 다른 사람의 말. who가 사람 모델이면 입이 움직인다
-func line(who: String, t: String, p: Person = null, more := 0.25) -> void:
-	var sec := read_time(t)
-	hud.line_c = {"who": who, "t": t, "at": hud.clock, "until": hud.clock + sec}
-	g.note(who + ": " + t)
-	if p:
-		p.talk = t.length() * 0.115 + 0.2
-	await wait(sec + more)
+# 소리 내어 하는 말. from은 말하는 사람(Person)이나 소리가 나는 자리. 내 말이면 없다
+func line(id: String, from: Variant = null, more := 0.25) -> void:
+	lines_on += 1
+	await quiet()
+	var l: Dictionary = book[id]
+	_utter(id, from)
+	hud.line_c = {"who": WHO[l["who"]], "t": l["t"], "at": hud.clock, "until": hud.clock + secs(id) + 0.35}
+	g.note(WHO[l["who"]] + ": " + l["t"])
+	await wait(secs(id) + more)
+	line_to = hud.clock
+	lines_on -= 1
 
-func task(t: String, goals := []) -> void:
+func task(t: String, goals := [], guide := "") -> void:
 	hud.task = {"t": t, "at": hud.clock}
 	g.goals = goals
 	g.goal_at = hud.clock
 	g.note("[할 일] " + t)
+	if guide != "":
+		say(guide, true)
 
 func done() -> void:
 	hud.task = {}
 	g.goals = []
+	mind = mind.filter(func(m): return not m["guide"])
 
 func ask(keys: Array, t: String) -> void:
 	hud.prompt = {"keys": keys, "t": t}

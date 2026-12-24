@@ -4,16 +4,26 @@ extends Node
 func setup(g, a: Dictionary) -> void:
 	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(a["shots"]))
 	for j in list:
+		await g.enter(j["place"])
 		if j["place"] == "bus":
-			g.ride()
-		else:
-			await g.enter(j["place"])
+			var r := BusRide.new()
+			add_child(r)
+			r.setup(g)
+			if j.get("stop", false):
+				r.run = 0.0
+				r.stop_at = 0.0
+				g.place.find("STOP").visible = true
+				await r.open_doors()
+			else:
+				r.dist = float(j.get("dist", 0.0))
+				r.run = 0.0
 		g.hud.busy_t = ""
 		g.hud.black = 0.0
 		var f: Array = j["feet"]
 		g.feet = Vector3(f[0], f[1], f[2])
-		if g.bus_mode and j.get("free", false):
-			g.seat["at"] = g.feet
+		g.seat = null
+		if j.has("seat"):
+			g.seat = {"at": Vector3(j["seat"][0], j["seat"][1], j["seat"][2])}
 		for q in j.get("props", []):
 			var o: Node3D = g.prop(q["name"])
 			g.layers(o, int(q.get("layer", 1)))
@@ -52,6 +62,9 @@ func setup(g, a: Dictionary) -> void:
 				g.layers(o, 4)
 				p.hold(o, "R", Person.GRIP)
 		g._mood(true)
+		if j.has("seq"):
+			await _seq(g, j)
+			continue
 		for i in int(j.get("frames", 10)):
 			await get_tree().process_frame
 		await RenderingServer.frame_post_draw
@@ -61,6 +74,37 @@ func setup(g, a: Dictionary) -> void:
 				print("손 ", p.hand_pos("R"), " 든 것 ", p.held.global_transform)
 		print("찍음 ", j["out"])
 	get_tree().quit()
+
+# 걷는 모습을 이어 찍기: "seq": {"go": [x,y,z], "speed": 0.9, "n": 12, "every": 0.1, "skip": 0.0, "rail": true}
+func _seq(g, j: Dictionary) -> void:
+	var q: Dictionary = j["seq"]
+	var p: Person = g.cast[-1]
+	p.eyes_on = null
+	p.rail = q.get("rail", false)
+	p.go(Vector3(q["go"][0], q["go"][1], q["go"][2]), float(q.get("speed", 1.0)))
+	var t := 0.0
+	var i := 0
+	g.lit(p, float(q.get("lit", 0.9)))
+	for k in 12:
+		await get_tree().process_frame
+	g.set_process(false)
+	while i < int(q["n"]):
+		g.dt = 1.0 / 60.0
+		p.tick(g.dt)
+		t += g.dt
+		if t >= float(q.get("skip", 0.0)) + i * float(q["every"]):
+			var c := fposmod(p.phase - p.ph0, 1.0)
+			var tx := []
+			for sd in ["L", "R"]:
+				tx.append("%s %.2f%s" % [p.soles[sd].get("tread", "-"), (p.soles[sd]["at"].x - p.at.x) if p.soles[sd].size() else 0.0, "^" if p.soles[sd].get("up", false) else "_"])
+			print("걸음 %.2f c %.2f 몸 x %.2f y %.2f(%.2f) 발 %s 내림 %.2f st %.2f" % [t, c, p.at.x, p.position.y, p.at.y, tx, p._drop, p.st_k])
+			for k in 2:
+				await get_tree().process_frame
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(String(j["out"]).replace(".png", "_%02d.png" % i))
+			i += 1
+	print("발 ", p.soles, " 자리 ", p.at, " 내림 ", p._drop)
+	g.set_process(true)
 
 func zone_layer(g, p: Vector3) -> int:
 	return 16 if g.zone_at(p) == "room402" else 8

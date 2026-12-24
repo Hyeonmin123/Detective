@@ -46,6 +46,8 @@ var _dy := 0.0
 var _pt := 0.0
 var _turning := false
 var talk := 0.0                      # 말하는 남은 시간
+var voice: Array = []                # 목소리의 크기 (한 칸에 0.05초). 입이 이대로 벌어진다
+var voice_t := 0.0
 var _mouth := 0.0
 var mood := {}                       # 표정 목표 {모양: 세기}
 var _now := {}
@@ -55,6 +57,18 @@ var blink_in := 2.0
 var arm := {"L": [0.0, 0.0, Vector3.ZERO], "R": [0.0, 0.0, Vector3.ZERO]}   # [지금, 목표, 자리(몸 기준)]
 var wave := 0.0
 var held: Node3D                     # 손에 든 것
+# 계단 걸음: 발마다 디딜 단을 정해 거기에 붙여 두고, 골반은 디딘 발을 따라 오르내린다
+var st_k := 0.0                      # 0 평지 걸음 1 계단 걸음
+var st_dir := 0.0                    # 오르면 1, 내려가면 -1
+var stair_speed := 0.46
+var rail := false                    # 난간을 짚는다
+var ph0 := 0.0                       # 걷기 동작에서 왼발을 떼는 때
+var soles := {"L": {}, "R": {}}      # {at, from, to, k, up, yaw}
+var _by := 0.0
+var _drop := 0.0
+var _railed := ""
+var ankle0 := Vector3.ZERO           # 바로 섰을 때 발목과 발가락 관절 자리
+var ball0 := Vector3.ZERO
 var blob: MeshInstance3D             # 발밑 그늘
 var held_side := "R"
 var held_xf := Transform3D()
@@ -94,6 +108,8 @@ func setup(game, k: String, n: Node3D, layer: int) -> void:
 			var tip: Vector3 = sk.get_bone_rest(ch[0]).origin if ch.size() else sk.get_bone_rest(i).origin.normalized() * 0.05
 			hair.append([i, tip, Vector3.INF, Vector3.ZERO, Vector3.ZERO])
 	stride = _measure()
+	ankle0 = sk.get_bone_global_rest(bone[B + "L_Foot"]).origin
+	ball0 = sk.get_bone_global_rest(bone[B + "L_ToeBase"]).origin
 	blob = MeshInstance3D.new()
 	blob.mesh = _blob()
 	blob.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -142,6 +158,11 @@ func _measure() -> float:
 		var a := sk.get_bone_global_pose(lf).origin
 		var b := sk.get_bone_global_pose(rf).origin
 		lz.append([a, b])
+	var back := 1e9
+	for i in n:
+		if (lz[i][0] as Vector3).z < back:
+			back = (lz[i][0] as Vector3).z
+			ph0 = float(i) / n
 	var sum := 0.0
 	var cnt := 0
 	for i in n:
@@ -165,6 +186,9 @@ func put(p: Vector3, y: float) -> void:
 	_dy = 0.0
 	_pt = 0.0
 	wk = 0.0
+	st_k = 0.0
+	_drop = 0.0
+	soles = {"L": {}, "R": {}}
 	sit_k = 1.0 if pose == "sit" else 0.0
 	for h in hair:
 		h[2] = Vector3.INF
@@ -204,6 +228,9 @@ func hold(n: Node3D, side: String, xf: Transform3D) -> void:
 	held_side = side
 	held_xf = xf
 
+func mouth_pos() -> Vector3:
+	return eye_pos() - Vector3(0, 0.07, 0)
+
 func eye_pos() -> Vector3:
 	return sk.global_transform * ((sk.get_bone_global_pose(bone["J_Adj_L_FaceEye"]).origin + sk.get_bone_global_pose(bone["J_Adj_R_FaceEye"]).origin) * 0.5)
 
@@ -222,12 +249,12 @@ func tick(delta: float) -> void:
 	var sp := 0.0
 	if not way.is_empty():
 		var left := _left()
-		sp = speed * clampf(left / 0.45, 0.25, 1.0)
+		sp = lerpf(speed, minf(speed, stair_speed), st_k) * clampf(left / 0.45, 0.25, 1.0)
 		_v = lerpf(_v, sp, 1.0 - exp(-delta * 6.0))
 		var go_ := _v * delta
 		while go_ > 0.0 and not way.is_empty():
 			var d := way[0] - at
-			var l := d.length()
+			var l := maxf(Vector2(d.x, d.z).length(), 0.0001)        # 계단에서도 빠르기가 고르게 평면 거리로 잰다
 			if l <= go_:
 				at = way[0]
 				go_ -= l
@@ -247,7 +274,7 @@ func tick(delta: float) -> void:
 		_v = lerpf(_v, 0.0, 1.0 - exp(-delta * 9.0))
 		if turn_to != null:
 			want = float(turn_to)
-		elif follow and tgt != null and pose != "sit":
+		elif follow and tgt != null and pose != "sit" and st_k < 0.5:
 			var d2: Vector3 = tgt - at
 			var w2 := atan2(-d2.x, -d2.z)
 			var df := absf(wrapf(w2 - yaw, -PI, PI))
@@ -261,13 +288,16 @@ func tick(delta: float) -> void:
 	var moved := Vector2(at.x - here.x, at.z - here.z).length()
 	wk = lerpf(wk, clampf(maxf(moved / delta / 0.55, spin / delta / 2.6 * 0.55), 0.0, 1.0) if pose != "sit" else 0.0, 1.0 - exp(-delta * 8.0))
 	var p0 := phase
-	phase = fposmod(phase + (moved + spin * 0.16) / stride, 1.0)
-	if wk > 0.3 and int(p0 * 2.0 + 0.55) != int(phase * 2.0 + 0.55):
+	_on_stairs(delta)
+	phase = fposmod(phase + (moved + spin * 0.16 * (1.0 - st_k)) / lerpf(stride, 0.56, st_k), 1.0)
+	if wk > 0.3 and st_k < 0.5 and int(p0 * 2.0 + 0.55) != int(phase * 2.0 + 0.55):
 		foot.emit(at)
 		if step_snd != "":
 			g.sfx.play(step_snd, step_db, at, "Hall" if g.place.key == "villa" else "Out")
 	_place()
 	_pose()
+	if st_k > 0.001:
+		_climb(delta)
 	# 고개
 	var dy := 0.0
 	var pt := 0.0
@@ -279,6 +309,8 @@ func tick(delta: float) -> void:
 			dy = 0.0
 			pt = 0.0
 		dy = clampf(dy, -1.15, 1.15)
+	elif st_k > 0.0 and st_dir < 0.0 and not way.is_empty():
+		pt = -0.42 * st_k                 # 디딜 단을 내려다본다
 	_dy = lerpf(_dy, dy, 1.0 - exp(-delta * 5.0))
 	_pt = lerpf(_pt, pt, 1.0 - exp(-delta * 5.0))
 	_look(_dy, _pt)
@@ -318,6 +350,8 @@ func _ahead(d: float) -> Vector3:
 
 func _place() -> void:
 	position = at + Vector3(0, lift * smoothstep(0.0, 1.0, sit_k), 0)
+	if st_k > 0.0:
+		position.y = lerpf(position.y, _by, st_k)
 	rotation.y = yaw + PI
 	# 계단에서는 그늘을 지운다 (디딤판을 뚫고 나온다)
 	if is_inside_tree() and g.place:
@@ -331,6 +365,7 @@ func _pose() -> void:
 	var wa: Animation = an["walk"]
 	var tb := phase * wa.length
 	var wts: Dictionary = tr["walk"]
+	var ww := wk * lerpf(1.0, 0.5, st_k)          # 계단에서는 팔을 덜 흔든다
 	var e := smoothstep(0.0, 1.0, sit_k)
 	var h := Vector3.ZERO
 	for st in ["idle", "sit"]:
@@ -348,11 +383,11 @@ func _pose() -> void:
 				q = q.slerp(ia.rotation_track_interpolate(its[b], 0.0), kk)
 			if over:
 				q = sk.get_bone_pose_rotation(b).slerp(q, e)
-			if wk > 0.002 and wts.has(b):
-				q = q.slerp(wa.rotation_track_interpolate(wts[b], tb), wk)
+			if ww > 0.002 and wts.has(b):
+				q = q.slerp(wa.rotation_track_interpolate(wts[b], tb), ww)
 			sk.set_bone_pose_rotation(b, q)
 		h += ia.position_track_interpolate(hipt[st], ti).lerp(ia.position_track_interpolate(hipt[st], 0.0), kk) * w
-	sk.set_bone_pose_position(hip, h.lerp(wa.position_track_interpolate(hipt["walk"], tb), wk))
+	sk.set_bone_pose_position(hip, h.lerp(wa.position_track_interpolate(hipt["walk"], tb), ww))
 
 func _turn(b: int, q: Quaternion) -> void:
 	var gp := sk.get_bone_global_pose(b)
@@ -400,6 +435,217 @@ func _arm(s: String, k: float, p: Vector3) -> void:
 	var mid := sk.get_bone_global_pose(bone[B + s + "_Middle1"]).origin
 	_turn(hn, Quaternion().slerp(Quaternion((mid - hb).normalized(), (hb - e).normalized().lerp(Vector3(0, 1, 0) if wave > 0.0 and s == "R" else (hb - e).normalized(), 0.6).normalized()), k))
 
+# ---------- 계단 ----------
+const SWING := 0.42                   # 한 바퀴에서 발이 떠 있는 동안
+
+# 계단 위의 몸 높이: 단 가운데에 섰을 때 그 단의 높이가 되는 곧은 선
+static func _line(f: Array, u: float) -> float:
+	return f[4] + clampf(u + 0.5, 0.0, f[5]) * f[7]
+
+func _on_stairs(delta: float) -> void:
+	var s: Array = g.place.stair(at, 0.9) if g.place and pose != "sit" else []
+	st_k = move_toward(st_k, 1.0 if s.size() else 0.0, delta / 0.28)
+	if s.is_empty():
+		_by = lerpf(_by, at.y, 1.0 - exp(-delta * 9.0))
+		if st_k <= 0.0:
+			soles = {"L": {}, "R": {}}
+		return
+	var y := _line(s[0], s[1])
+	if soles["L"].is_empty():
+		_by = at.y
+	_by = lerpf(_by, y, 1.0 - exp(-delta * 16.0))
+	if not way.is_empty():
+		var a := _ahead(0.5)
+		if absf(a.x - at.x) > 0.02:
+			st_dir = signf((a.x - at.x) * float(s[0][1]))
+		# 몸이 단 가운데를 조금 지날 때 그 단을 디딘 다리가 곧게 서도록 걸음의 때를 맞춘다
+		var w: float = s[1] * st_dir
+		var want := 0.71 + (w - floorf(w) - 0.5 - (0.26 if st_dir < 0.0 else 0.10)) * 0.5
+		var e := wrapf(want - (phase - ph0), -0.25, 0.25)
+		phase = fposmod(phase + e * (1.0 - exp(-delta * 5.0)) * st_k * wk, 1.0)
+
+# side 발이 다음에 디딜 자리: 그 발로 설 때 몸이 지나갈 곳에서 가장 가까운 단의 가운데
+func _foothold(side: String, c: float) -> Dictionary:
+	var d := ((0.71 - c) * 2.0 - (0.26 if st_dir < 0.0 else 0.10)) * 0.28
+	var b := _ahead(d)
+	var v := b - _ahead(maxf(0.0, d - 0.12))
+	v.y = 0.0
+	var fwd := v.normalized() if v.length() > 0.01 else Vector3(-sin(yaw), 0, -cos(yaw))
+	var lat := fwd.cross(Vector3.UP) * (-0.085 if side == "L" else 0.085)
+	var p := b + lat
+	var s: Array = g.place.stair(b, 3.0)
+	if s.size():
+		var f: Array = s[0]
+		var n := int(f[5])
+		var i := floori(s[1])
+		var o: Dictionary = soles["R" if side == "L" else "L"]
+		var way_ := 1 if fwd.x * f[1] > 0.0 else -1
+		if o.has("tread") and o["tread"] != null:
+			# 두 발이 한 단씩 번갈아 디딘다
+			var j: int = o["tread"]
+			i = clampi(i, j, j + 1) if way_ > 0 else clampi(i, j - 1, j)
+		if i >= 0 and i < n:
+			p.x = f[0] + f[1] * (i + 0.5) * f[6] - fwd.x * 0.055
+			p.y = f[4] + (i + 1) * f[7]
+		elif i < 0:
+			p.y = f[4]
+			if i == -1:
+				p.x = f[0] - f[1] * 0.5 * f[6]
+		else:
+			p.y = f[4] + n * f[7]
+			if i == n:
+				p.x = f[0] + f[1] * (n + 0.5) * f[6]
+		return {"p": p, "tread": i, "yaw": atan2(-fwd.x, -fwd.z)}
+	p.y = at.y
+	return {"p": p, "tread": null, "yaw": atan2(-fwd.x, -fwd.z)}
+
+func _climb(delta: float) -> void:
+	var inv := sk.global_transform.affine_inverse()
+	var goal := {}
+	for side in ["L", "R"]:
+		var ft: int = bone[B + side + "_Foot"]
+		var clip := sk.get_bone_global_pose(ft).origin
+		var c := fposmod(phase - ph0 - (0.0 if side == "L" else 0.5), 1.0)
+		var o: Dictionary = soles[side]
+		if o.is_empty():
+			var w := sk.global_transform * clip
+			var gs: Array = g.place.stair(at, 3.0)
+			w.y = at.y
+			var tr0: Variant = null
+			if gs.size():
+				var fl: Array = gs[0]
+				var u: float = (w.x - fl[0]) * fl[1] / fl[6]
+				tr0 = clampi(floori(u), -1, int(fl[5]))
+				w.y = fl[4] + clampi(floori(u) + 1, 0, int(fl[5])) * fl[7]
+			o.merge({"at": w, "from": w, "to": w, "k": 1.0, "up": false, "tread": tr0, "yaw": yaw, "to_yaw": yaw})
+		if c < SWING and not way.is_empty() and not o["up"] and wk > 0.05:
+			var h := _foothold(side, c)
+			o["up"] = true
+			o["from"] = o["at"]
+			o["to"] = h["p"]
+			o["tread"] = h["tread"]
+			o["to_yaw"] = h["yaw"]
+			o["k"] = 0.0
+		if o["up"]:
+			var want := c / SWING if c < SWING else 1.0
+			if way.is_empty():
+				want = 1.0
+			o["k"] = move_toward(o["k"], maxf(o["k"], want), delta / 0.22)
+			var k: float = o["k"]
+			var a: Vector3 = o["from"]
+			var b: Vector3 = o["to"]
+			var dn := b.y < a.y - 0.02
+			var x := smoothstep(0.0, 0.88, k) if dn else smoothstep(0.12, 1.0, k)
+			var q := a.lerp(b, x)
+			q.y = lerpf(a.y, b.y, smoothstep(0.34, 1.0, k) if dn else smoothstep(0.0, 0.62, k)) + sin(k * PI) * (0.045 if dn else 0.06)
+			o["at"] = q
+			o["yaw"] = lerp_angle(o["yaw"], o["to_yaw"], 1.0 - exp(-delta * 9.0))
+			if k >= 1.0 and (c >= SWING or way.is_empty()):
+				o["up"] = false
+				o["at"] = b
+				if step_snd != "" and st_k > 0.5:
+					g.sfx.play(step_snd, step_db, b, "Hall" if g.place.key == "villa" else "Out")
+		# 발끝: 내려갈 때는 앞꿈치가 먼저 닿고, 뒤에 남은 발은 뒤꿈치부터 든다
+		var tilt := 0.0
+		var land := 0.36 if st_dir < 0.0 else 0.0
+		var push := 0.62 if st_dir < 0.0 else 0.50
+		if o["up"]:
+			var k2: float = o["k"]
+			tilt = lerpf(push, 0.18, smoothstep(0.0, 0.5, k2)) if k2 < 0.5 else lerpf(0.18, land, smoothstep(0.5, 1.0, k2))
+		elif not way.is_empty() and c >= SWING:
+			var t := (c - SWING) / (1.0 - SWING)
+			tilt = land * (1.0 - smoothstep(0.0, 0.20, t)) + push * smoothstep(0.62, 1.0, t)
+		o["tilt"] = lerpf(o.get("tilt", 0.0), tilt, 1.0 - exp(-delta * 26.0))
+		var th: float = o["tilt"]
+		var fw := Vector3(-sin(o["yaw"]), 0, -cos(o["yaw"]))
+		var lb := ball0.z - ankle0.z
+		var up := ankle0.y - ball0.y
+		var an_: Vector3 = o["at"] + fw * lb + Vector3.UP * ball0.y - (fw * cos(th) - Vector3.UP * sin(th)) * lb + (Vector3.UP * cos(th) + fw * sin(th)) * up
+		goal[side] = clip.lerp(inv * an_, st_k)
+	# 골반: 두 다리가 닿는 높이까지 내린다
+	var low := 0.03
+	for side in goal:
+		var a := sk.get_bone_global_pose(bone[B + side + "_UpperLeg"]).origin
+		var e := sk.get_bone_global_pose(bone[B + side + "_LowerLeg"]).origin
+		var w := sk.get_bone_global_pose(bone[B + side + "_Foot"]).origin
+		var l := (a.distance_to(e) + e.distance_to(w)) * 0.985
+		var q: Vector3 = goal[side]
+		var hz := Vector2(a.x - q.x, a.z - q.z).length()
+		low = maxf(low, a.y - (q.y + sqrt(maxf(0.01, l * l - hz * hz))))
+	_drop = lerpf(_drop, minf(low, 0.24), 1.0 - exp(-delta * 18.0))
+	var hp := sk.get_bone_pose_position(hip)
+	var par := sk.get_bone_parent(hip)
+	var up_l := Vector3.UP
+	if par >= 0:
+		up_l = sk.get_bone_global_pose(par).basis.inverse() * Vector3.UP
+	var sway := Vector3.RIGHT * 0.014 * sin((phase - ph0 + 0.05) * TAU) * wk
+	if par >= 0:
+		sway = sk.get_bone_global_pose(par).basis.inverse() * sway
+	sk.set_bone_pose_position(hip, hp - up_l * _drop * st_k - sway * st_k)
+	# 내려갈 때는 몸을 조금 숙인다
+	_turn(bone[B + "C_Spine"], Quaternion(Vector3.RIGHT, (0.05 if st_dir < 0.0 else 0.13) * st_k * wk))
+	for side in goal:
+		_leg(side, goal[side], soles[side], inv)
+	_rail(delta)
+
+func _leg(s: String, goal: Vector3, o: Dictionary, inv: Transform3D) -> void:
+	var up: int = bone[B + s + "_UpperLeg"]
+	var lo: int = bone[B + s + "_LowerLeg"]
+	var ft: int = bone[B + s + "_Foot"]
+	var a := sk.get_bone_global_pose(up).origin
+	var e := sk.get_bone_global_pose(lo).origin
+	var w := sk.get_bone_global_pose(ft).origin
+	var l1 := a.distance_to(e)
+	var l2 := e.distance_to(w)
+	var dir := goal - a
+	var r := clampf(dir.length(), 0.1, (l1 + l2) * 0.997)
+	dir = dir.normalized()
+	var pv := Vector3(0.10 if s == "L" else -0.10, 0.0, 1.0)
+	var pole := (pv - dir * pv.dot(dir)).normalized()
+	var ca := clampf((l1 * l1 + r * r - l2 * l2) / (2.0 * l1 * r), -1.0, 1.0)
+	var kn := a + dir * l1 * ca + pole * l1 * sqrt(1.0 - ca * ca)
+	_turn(up, Quaternion((e - a).normalized(), (kn - a).normalized()))
+	e = sk.get_bone_global_pose(lo).origin
+	w = sk.get_bone_global_pose(ft).origin
+	_turn(lo, Quaternion((w - e).normalized(), (a + dir * r - e).normalized()))
+	# 발은 디딘 단에 평평하게, 발가락은 굽힌다
+	var yl := wrapf(float(o["yaw"]) - yaw, -PI, PI)
+	var flat := Quaternion(Vector3.UP, yl)
+	_set_rot(ft, flat * Quaternion(Vector3.RIGHT, o["tilt"]) * sk.get_bone_global_rest(ft).basis.get_rotation_quaternion(), st_k)
+	var toe: int = bone[B + s + "_ToeBase"]
+	_set_rot(toe, flat * Quaternion(Vector3.RIGHT, float(o["tilt"]) * 0.35) * sk.get_bone_global_rest(toe).basis.get_rotation_quaternion(), st_k)
+
+# 뼈의 방향(골격 기준)을 q로 k만큼 맞춘다
+func _set_rot(b: int, q: Quaternion, k: float) -> void:
+	var pg := sk.get_bone_global_pose(sk.get_bone_parent(b)).basis.get_rotation_quaternion()
+	var now := sk.get_bone_pose_rotation(b)
+	sk.set_bone_pose_rotation(b, now.slerp((pg.inverse() * q).normalized(), k))
+
+# 난간에 손을 얹고 미끄러뜨리며 걷는다
+func _rail(_delta: float) -> void:
+	var s: Array = g.place.stair(at, 0.0) if rail else []
+	var side := ""
+	if s.size() and st_k > 0.6:
+		var f: Array = s[0]
+		var rz: float = f[2] + 0.03 if f[1] < 0.0 else f[3] - 0.03
+		var fw := Vector3(-sin(yaw), 0, -cos(yaw))
+		var right := fw.cross(Vector3.UP)
+		var dz := rz - at.z
+		if absf(dz) < 0.62 and absf(fw.x) > 0.8:
+			side = "R" if right.z * dz > 0.0 else "L"
+			var hx := at.x + fw.x * 0.20
+			var u: float = (hx - f[0]) * f[1] / f[6]
+			if u < -0.4 or u > f[5] + 0.2:
+				side = ""
+			else:
+				arm[side][2] = sk.global_transform.affine_inverse() * Vector3(hx, f[4] + 0.94 + f[7] * 0.4 + u * f[7] + 0.055, rz)
+	if side != _railed:
+		if _railed != "":
+			arm[_railed][1] = 0.0
+		if side != "":
+			arm[side][1] = 1.0
+		_railed = side
+
 const HAIR_FOLLOW := 0.80
 const HAIR_MAX := 0.075
 func _hair(delta: float) -> void:
@@ -443,7 +689,17 @@ func _face(delta: float) -> void:
 		if _bk > 0.26:
 			_bk = 0.0
 	talk = maxf(0.0, talk - delta)
-	if talk > 0.0:
+	if not voice.is_empty():
+		voice_t += delta
+		var i := voice_t / 0.05
+		if int(i) >= voice.size():
+			voice = []
+		else:
+			var a := float(voice[int(i)]) / 9.0
+			want["mouth_a"] = smoothstep(0.12, 0.95, a) * 0.52
+			want["mouth_o"] = maxf(float(want.get("mouth_o", 0.0)), a * 0.20 * maxf(0.0, sin(voice_t * 9.0)))
+			want["mouth_down"] = float(want.get("mouth_down", 0.0)) * 0.4
+	elif talk > 0.0:
 		var m := absf(sin(tt * 8.3)) * (0.55 + 0.45 * sin(tt * 3.1)) * minf(1.0, talk * 5.0)
 		want["mouth_a"] = clampf(m, 0.0, 1.0) * 0.42
 		want["mouth_down"] = float(want.get("mouth_down", 0.0)) * 0.4

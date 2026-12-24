@@ -83,8 +83,8 @@ func run() -> void:
 	await click(button("시작"))
 	ok(g.hud.page == 1, "시작하기 전에")
 	await click(button("시작하기"))
-	await until(func(): return g.bus_mode and g.hud.black < 0.1)
-	ok(g.bus_mode, "막차가 시작된다")
+	await until(func(): return g.place != null and g.place.key == "bus" and g.hud.black < 0.1)
+	ok(g.place.key == "bus" and g.seat != null, "막차에 앉아 시작한다")
 	var y0: float = g.yaw
 	for i in 10:
 		await move(Vector2(12, 3))
@@ -103,6 +103,19 @@ func run() -> void:
 		var p: Vector3 = g.cam.global_transform.affine_inverse() * g.spot_at("bell")
 		await move(Vector2(atan2(p.x, -p.z), -atan2(p.y, -p.z)) / 0.0022 * 0.3)
 	ok(g.hover == "bell", "벨을 볼 수 있다")
+	await tap(KEY_E)
+	key(KEY_W, true)
+	await frames(40)
+	key(KEY_W, false)
+	ok(g.seat == null, "걷는 키를 누르면 자리에서 일어난다")
+	await until(func(): return g.spots.has("off"))
+	var au: Node = load("res://game/dev/auto.gd").new()      # 문까지는 자동 놀이가 걸어간다
+	add_child(au)
+	au.setup(g, {})
+	await until(func(): return g.hover == "off")
+	g.ticked.disconnect(au._tick)
+	au.queue_free()
+	g.auto_in = Vector2.ZERO
 	await tap(KEY_E)
 	await until(func(): return g.place != null and g.place.key == "alley" and g.free and g.hud.black < 0.1)
 	var f0: Vector3 = g.feet

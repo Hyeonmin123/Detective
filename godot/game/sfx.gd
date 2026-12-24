@@ -1,7 +1,8 @@
-# 소리. 모두 실제로 녹음된 것(CC0)을 잘라 쓴다 (art/sound_se, 소리_출처.md). 합성한 소리는 없다.
+# 소리. 효과음은 모두 실제로 녹음된 것(CC0)을 잘라 쓴다 (art/sound_se, 소리_출처.md). 목소리만 AI로 만들었다 (art/voice).
 #   play     한 번 나는 소리. 이름 뒤에 번호가 붙은 것이 여럿이면 앞에 낸 것과 다른 것을 고른다
 #   bed      늘 깔리는 소리 {이름: 크기}. 바뀌면 천천히 섞인다
 #   near     자리에서 이어지는 소리 (냉장고, 시계)
+#   speak    대사의 목소리
 class_name Snd
 extends Node
 
@@ -13,7 +14,11 @@ var pool3: Array[AudioStreamPlayer3D] = []
 var beds := {}                        # 이름 → [player, 목표 dB, 섞는 빠르기]
 var nears := {}
 var ear: AudioListener3D
-var cut := 0.0                        # 1이면 모든 소리를 줄인다 (까만 화면)
+const VDIR := "res://game/voice/"
+var vox: AudioStreamPlayer            # 내 목소리: 귀 바로 옆에서 들린다
+var vox3: AudioStreamPlayer3D         # 다른 사람의 목소리: 그 사람의 입에서 들린다
+var vox_at: Variant = null            # 목소리가 나는 자리 (Vector3나 Callable)
+var _duck := 0.0                      # 말하는 동안 깔린 소리를 줄인다 (dB)
 
 func _ready() -> void:
 	for n in ["Room", "Hall", "Out"]:
@@ -44,6 +49,17 @@ func _ready() -> void:
 		pool.append(p)
 	for i in 14:
 		pool3.append(_p3())
+	vox = AudioStreamPlayer.new()
+	add_child(vox)
+	vox3 = _p3()
+	vox3.unit_size = 2.6
+	vox3.max_db = 1.0
+	vox3.attenuation_filter_db = -3.0
+	vox3.panning_strength = 0.5
+	if AudioServer.get_bus_effect_count(0) == 0:
+		var lm := AudioEffectHardLimiter.new()
+		lm.ceiling_db = -1.0
+		AudioServer.add_bus_effect(0, lm)
 
 func _p3() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
@@ -112,7 +128,7 @@ func bed(d: Dictionary, sec := 1.5) -> void:
 			p.volume_db = -70.0
 			add_child(p)
 			p.play(randf() * s.get_length())
-			beds[n] = [p, -70.0, 30.0]
+			beds[n] = [p, -70.0, 30.0, -70.0]
 		beds[n][1] = d[n]
 		beds[n][2] = 45.0 / maxf(sec, 0.05)
 	for n in beds:
@@ -139,11 +155,35 @@ func hush_near(id := "") -> void:
 			(nears[k] as Node).queue_free()
 			nears.erase(k)
 
+# 목소리. at이 없으면 내 말이다
+func speak(id: String, at: Variant = null, bus := "Room", db := 0.0) -> void:
+	var s: AudioStream = load(VDIR + id + ".ogg")
+	vox_at = at
+	if at == null:
+		vox.stream = s
+		vox.volume_db = db
+		vox.play()
+		return
+	vox3.stream = s
+	vox3.volume_db = db
+	vox3.bus = bus
+	vox3.position = at.call() if at is Callable else at
+	vox3.play()
+
+func hush_voice() -> void:
+	vox.stop()
+	vox3.stop()
+
 func _process(delta: float) -> void:
+	var talk := vox.playing or vox3.playing
+	_duck = move_toward(_duck, -5.0 if talk else 0.0, delta * (30.0 if talk else 7.0))
+	if vox3.playing and vox_at is Callable:
+		vox3.position = vox_at.call()
 	for n in beds.keys():
 		var b: Array = beds[n]
 		var p: AudioStreamPlayer = b[0]
-		p.volume_db = move_toward(p.volume_db, b[1], delta * b[2])
-		if p.volume_db <= -75.0:
+		b[3] = move_toward(b[3], b[1], delta * b[2])
+		p.volume_db = b[3] + _duck
+		if b[3] <= -75.0:
 			p.queue_free()
 			beds.erase(n)

@@ -25,7 +25,6 @@ var key_light: OmniLight3D            # 말하는 사람의 얼굴에만 닿는 
 var key_on: Person
 var key_e := 0.0
 var act: Act
-var bus_mode := false
 
 # 나
 var feet := Vector3.ZERO
@@ -48,7 +47,6 @@ var fov := FOV
 var shake := 0.0
 var crouch := 0.0
 var doors := {}                       # 이름 → Door
-var bus: BusRide
 
 var spots := {}                       # 이름 → {at, r, label, reach, far, on}
 var goals: Array = []
@@ -58,7 +56,6 @@ var carry: Node3D                     # 손에 든 것
 var carry_xf := Transform3D()
 var carry_k := 0.0
 var box: Node3D                       # 두 팔로 안은 상자
-var box_k := 0.0
 
 var mood_now := {}
 var _zone_k := -1.0
@@ -145,7 +142,7 @@ func _ready() -> void:
 	# 셰이더는 여기서 먼저 만들어 둔다 (읽는 일꾼과 겹치지 않게)
 	PS1.convert(StandardMaterial3D.new())
 	PS1.convert(StandardMaterial3D.new(), true)
-	_want(["res://se/place/props.glb"] + Place.files("alley"))
+	_want(["res://se/place/props.glb"] + Place.files("alley") + Place.files("bus"))
 	for p in ["clerk", "bae", "isul", "taeo"]:
 		_want(["res://se/people/%s.glb" % p])
 	_want(Place.files("villa"))
@@ -356,32 +353,15 @@ func leave() -> void:
 	goals = []
 	crouch = 0.0
 	sfx.hush_near()
-	if bus_mode:
-		bus_mode = false
-		seat = null
-		bus.queue_free()
-		bus = null
+	seat = null
+	bus_run = 0.0
 	if place:
 		remove_child(place)
 		place = null
 
-# 막차에 탄다
-func ride() -> void:
-	leave()
-	bus = BusRide.new()
-	add_child(bus)
-	bus.setup(self)
-	bus_mode = true
-	seat = {"at": BusRide.SEAT, "yaw": -0.05, "lim": 1.75}
-	yaw = -0.30
-	pitch = -0.08
-	var m := Mood.of("bus")
-	m["_hemi"] = [Vector3(0.42, 0.50, 0.64), Vector3(0.44, 0.44, 0.48)]
-	mood_from = m
-	mood_to = m
-	mood_k = 1.0
-	_zone = "bus"
-	_apply_mood()
+# 앉는다. to는 일어서면 설 자리 (걷는 키를 누르면 일어선다)
+func sit(at: Vector3, to: Vector3, y: float, lim: float) -> void:
+	seat = {"at": at, "to": to, "yaw": y, "lim": lim, "k": 0.0}
 
 func door(id: String, nodes: Array, hinge: Vector3, width: Vector3, ang: float) -> Door:
 	doors[id] = Door.new().setup(self, id, nodes, hinge, width, ang)
@@ -430,10 +410,10 @@ static func layers(n: Node, l: int) -> void:
 
 # 여기가 어디인가: 분위기와 발소리가 달라진다
 func zone_at(p: Vector3) -> String:
-	if bus_mode:
-		return "bus"
 	if place == null:
 		return ""
+	if place.key == "bus":
+		return "bus"
 	if place.key == "alley":
 		if p.x < -2.95 and p.z > 8.6 and p.z < 15.6:
 			return "store"
@@ -448,7 +428,7 @@ const MOOD_OF := {"office": "villa"}
 
 func _mood(now := false) -> void:
 	var z := zone_at(feet)
-	if z == "" or bus_mode:
+	if z == "":
 		return
 	if z != _zone or now:
 		var m := Mood.of(MOOD_OF.get(z, z))
@@ -501,7 +481,7 @@ func _process(delta: float) -> void:
 		return
 	dt = minf(delta, 0.1)
 	sway += dt
-	if place or bus_mode:
+	if place:
 		_move(dt)
 	if place:
 		_mood()
@@ -514,8 +494,6 @@ func _process(delta: float) -> void:
 		for p in cast:
 			if p.visible:
 				p.tick(dt)
-	elif bus_mode:
-		bus.tick(dt)
 	var was := int(tod)
 	tod = fmod(tod + dt, 86400.0)
 	if int(tod) != was:
@@ -533,7 +511,7 @@ var keys_led := false                 # 고개는 장면이 돌리지만 누를 
 var room_dark := false
 
 func can_walk() -> bool:
-	return free and not still and seat == null and not hud.blocking() and not led and not bus_mode
+	return free and not still and not hud.blocking() and not led
 
 func _move(delta: float) -> void:
 	var inp := Vector2.ZERO
@@ -544,7 +522,9 @@ func _move(delta: float) -> void:
 	vel = vel.lerp(inp.limit_length(1.0).rotated(-yaw) * WALK_SPEED * speed_k, 1.0 - exp(-delta * 8.0))
 	if led:
 		_steer(delta)
-	if seat != null or bus_mode or place == null:
+	if seat != null:
+		_rise(inp, delta)
+	if seat != null or place == null:
 		vel = Vector2.ZERO
 		return
 	if vel.length() > 0.01:
@@ -558,6 +538,22 @@ func _move(delta: float) -> void:
 			_footstep()
 	eye_y = lerpf(eye_y, feet.y, 1.0 - exp(-delta * 11.0))
 
+# 앉아 있다가 걷는 키를 누르면 일어선다
+func _rise(inp: Vector2, delta: float) -> void:
+	if not seat.has("to") or (seat["k"] == 0.0 and inp.length() < 0.5):
+		return
+	if seat["k"] == 0.0:
+		seat["from"] = seat["at"]
+		seat.erase("lim")
+		sfx.play("cloth", -18.0)
+	seat["k"] = minf(1.0, seat["k"] + delta / 0.8)
+	var k := smoothstep(0.0, 1.0, seat["k"])
+	seat["at"] = (seat["from"] as Vector3).lerp(seat["to"] + Vector3(0, EYE, 0), k) + Vector3(0, 0.03 * sin(k * PI), 0)
+	if seat["k"] >= 1.0:
+		feet = place.ground(seat["to"])
+		eye_y = feet.y
+		seat = null
+
 # 사람과 겹치지 않는다
 func _apart() -> void:
 	for p in cast:
@@ -570,6 +566,7 @@ func _footstep() -> void:
 	match zone_at(feet):
 		"alley_night": sfx.play("step_road", -19.0, null, "Out")
 		"store": sfx.play("step_floor", -17.0)
+		"bus": sfx.play("step_floor", -20.0, null, "", 0.92)
 		"room402": sfx.play("step_floor", -22.0, null, "", 0.9)
 		"office": sfx.play("step_floor", -17.0)
 		_:
@@ -587,7 +584,7 @@ func _camera(delta: float) -> void:
 	var b := _basis()
 	var k := clampf(vel.length() / 1.0, 0.0, 1.0)
 	var p := eye() + b * Vector3(sin(sway * 0.9) * 0.003, sin(sway * 1.6) * 0.003 + sin(bob * TAU) * 0.011 * k, 0)
-	if bus_mode:
+	if bus_run > 0.0:
 		p += Vector3(0, 0.0026 * sin(sway * 11.0) * sin(sway * 1.7), 0) * bus_run
 	b = b * Basis(Vector3.BACK, sin(bob * PI) * 0.004 * k)
 	if shake > 0.0:
@@ -611,10 +608,14 @@ func _camera(delta: float) -> void:
 		var sw := Vector3(sin(bob * PI) * 0.006, absf(sin(bob * PI)) * 0.007, 0) * k + Vector3(0, sin(sway * 1.3) * 0.002, 0)
 		carry.global_transform = cam.transform * Transform3D(Basis(), Vector3(0, -0.22 * (1.0 - e), 0) + sw) * carry_xf
 	if box:
-		var yb := Basis(Vector3.UP, yaw)
-		box.global_transform = Transform3D(yb, p + yb * Vector3(0, -0.60 + absf(sin(bob * PI)) * 0.006 * k, -0.40) + Vector3(0, 0.12 * box_k, 0))
+		box.global_transform = box_at()
 
-var bus_run := 1.0
+var bus_run := 0.0
+
+# 두 팔로 안은 상자의 자리
+func box_at() -> Transform3D:
+	var yb := Basis(Vector3.UP, yaw)
+	return Transform3D(yb, cam.position + yb * Vector3(0, -0.60 + absf(sin(bob * PI)) * 0.006 * clampf(vel.length(), 0.0, 1.0), -0.40))
 
 # 고개를 볼 곳으로 부드럽게
 func _steer(delta: float) -> void:
@@ -672,7 +673,7 @@ func _find() -> void:
 	hud.marks = []
 	hud.arrow = 0.0
 	hud.label["visible"] = false
-	var ok: bool = (free or bus_mode) and not hud.blocking() and (not led or keys_led)
+	var ok: bool = free and not hud.blocking() and (not led or keys_led)
 	hud.dot = ok and not led
 	if not ok:
 		return
@@ -784,7 +785,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 		if lmb:
 			hud.click(get_viewport().get_mouse_position())
 		return
-	if ev is InputEventMouseMotion and not led and hud.black < 0.9 and hud.paper.is_empty() and (free or still or bus_mode or seat != null):
+	if ev is InputEventMouseMotion and not led and hud.black < 0.9 and hud.paper.is_empty() and (free or still or seat != null):
 		turn(ev.screen_relative * 0.0022 * hud.sens)
 		return
 	if lmb or (key and (ev.physical_keycode == KEY_E or ev.keycode == KEY_E)):

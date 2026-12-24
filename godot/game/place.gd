@@ -4,6 +4,7 @@ class_name Place
 extends Node3D
 
 const DEF := {
+	"bus": {"parts": [["bus", Vector3.ZERO, 1]]},
 	"alley": {"parts": [["alley_night", Vector3.ZERO, 1]]},
 	"villa": {"parts": [["villa", Vector3.ZERO, 1], ["room402", Vector3(3.45, 8.22, -7.1), 4]]},
 }
@@ -172,8 +173,28 @@ func near(p: Vector3) -> void:
 		var l: Light3D = q["l"]
 		var d := l.global_position.distance_to(p)
 		var r := (l as SpotLight3D).spot_range if l is SpotLight3D else (l as OmniLight3D).omni_range
-		l.visible = q["k"] > 0.001 and (key == "alley" or (d < 9.0 + minf(r, 5.0) and absf(l.global_position.y - p.y - 1.0) < 5.6))
+		l.visible = q["k"] > 0.001 and (key in ["alley", "bus"] or (d < 9.0 + minf(r, 5.0) and absf(l.global_position.y - p.y - 1.0) < 5.6))
 		l.shadow_enabled = q["sh"] and d < 12.0
+
+# ---------- 계단 ----------
+# 곧은 계단 한 줄: [시작 x, 오르는 쪽(±1), z 아래, z 위, 시작 높이, 단 수, 디딤판 너비, 단 높이]. 모델은 art/scene/se/villa.js의 flight()
+static func _flights() -> Array:
+	var out := []
+	for f in 4:
+		var y := 2.7 * f
+		out.append([0.0, -1.0, 3.6, 5.1, y, 8, 0.28, 0.16875])
+		out.append([-2.24, 1.0, 1.5, 3.0, y + 1.35, 8, 0.28, 0.16875])
+	return out
+
+static var FLIGHTS := {"villa": _flights()}
+
+# p가 있는 계단과 그 안의 자리(단으로 센 거리). 없으면 빈 배열
+func stair(p: Vector3, more := 0.0) -> Array:
+	for f in FLIGHTS.get(key, []):
+		var u: float = (p.x - f[0]) * f[1] / f[6]
+		if p.z > f[2] - 0.15 and p.z < f[3] + 0.15 and u > -more and u < f[5] + more and absf(p.y - (f[4] + clampf(u, 0.0, f[5]) * f[7])) < 0.75:
+			return [f, u]
+	return []
 
 # ---------- 걷기 ----------
 const UP := Vector3.UP

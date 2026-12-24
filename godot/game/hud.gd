@@ -156,7 +156,7 @@ func _shade() -> void:
 	var dk := 0.0
 	for c in [say_c, line_c, hear_c]:
 		if _on(c):
-			h += wrapt(c["t"], 270).size() * LH + 4.0
+			h += mind_rows().size() * 14.0 + 4.0 if c == say_c else wrapt(c["t"], 270).size() * LH + 4.0
 			dk = maxf(dk, _fade_of(c))
 	dk *= 0.5 * (1.0 - black)
 	if dk <= 0.0:
@@ -169,7 +169,8 @@ func _draw_captions() -> void:
 	var y := _base()
 	var rows: Array = []
 	if _on(say_c):
-		rows.append([say_c, wrapt(say_c["t"], 270), 0.92, PANEL_T, ""])
+		_draw_mind(y)
+		y -= mind_rows().size() * 14.0 + 4.0
 	if _on(line_c):
 		rows.append([line_c, wrapt(line_c["t"], 270), 0.92, H("e2e4e6"), line_c["who"]])
 	if _on(hear_c):
@@ -191,6 +192,23 @@ func _draw_captions() -> void:
 		at()
 		busy.append(Rect2(30, y, 260, ls.size() * LH * k))
 		y -= 4.0
+
+# 마음속 말은 명조로, 이름 없이 쓴다
+const MIND := 10.4
+
+func mind_rows() -> Array:
+	return fwrap(MJ, say_c["t"], MIND, 262)
+
+func _draw_mind(base: float) -> void:
+	var ls := mind_rows()
+	var a := _fade_of(say_c)
+	var y := base - ls.size() * 14.0
+	at()
+	for i in ls.size():
+		for o in [Vector2(0.5, 0.6), Vector2(-0.3, 0.6), Vector2(0.5, -0.3), Vector2(-0.3, -0.3)]:
+			tf(MJ, 160 + o.x, y + 10.6 + i * 14.0 + o.y, ls[i], MIND, Color(0, 0, 0, 0.55 * a), 1)
+		tf(MJ, 160, y + 10.6 + i * 14.0, ls[i], MIND, Color(0.95, 0.93, 0.88, a), 1)
+	busy.append(Rect2(26, y, 268, ls.size() * 14.0))
 
 func _draw_task() -> void:
 	if task.is_empty():

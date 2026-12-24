@@ -79,7 +79,13 @@ func _tick() -> void:
 			on_for = 0.0
 			g.press()
 		return
-	if g.goals.is_empty() or (g.still and not g.bus_mode and g.seat == null):
+	if _listen(dt):
+		return
+	if g.spots.has("chair") and g.seat == null and not sat and g.act.bae.pose == "sit":
+		_look(g.spot_at("chair"), dt)
+		sat = _try("chair", dt)
+		return
+	if g.goals.is_empty() or (g.still and g.seat == null):
 		_idle(dt)
 		return
 	var id := _goal()
@@ -87,13 +93,20 @@ func _tick() -> void:
 		_walk(Vector3(5.8, 9.1, 0.8), dt)
 		return
 	if id == "":
+		for q in g.goals:
+			if g.spots.has(q) and g.spots[q]["on"] and not g.cast.any(func(c): return c.visible and c.walking()) and g.eye().distance_to(g.spot_at(q)) > 1.2:
+				_walk(g.spot_at(q), dt)
+				return
 		_idle(dt)
 		return
 	var p: Vector3 = g.spot_at(id)
 	var d: float = g.eye().distance_to(p)
-	if g.bus_mode or g.seat != null:
+	if g.seat != null:
 		_look(p, dt, 0.7)
-		_try(id, dt)
+		if d > float(g.spots[id]["reach"]) * 0.97:
+			g.auto_in = Vector2(0, -1)
+		else:
+			_try(id, dt)
 		return
 	var hop := _door(id)
 	if hop != "":
@@ -161,11 +174,29 @@ func _walk(p: Vector3, dt: float) -> void:
 	var w := Vector2(a.x - g.feet.x, a.z - g.feet.z).normalized()
 	g.auto_in = w.rotated(g.yaw)
 
-func _try(id: String, dt: float) -> void:
+func _try(id: String, dt: float) -> bool:
 	on_for = on_for + dt if g.hover == id else 0.0
+	if not g.act.mind.is_empty() or (g.hud.clock < g.act.voice_to and g.act.lines_on == 0):      # 하던 혼잣말은 다 듣고 누른다
+		on_for = minf(on_for, 0.3)
 	if on_for > 0.55:
 		on_for = 0.0
 		g.press()
+		return true
+	return false
+
+# 가까이에서 말하거나 다가오는 사람이 있으면 서서 본다
+var sat := false
+func _listen(dt: float) -> bool:
+	for c in g.cast:
+		var d: float = c.eye_pos().distance_to(g.eye())
+		if not c.visible or absf(c.at.y - g.feet.y) > 1.6:
+			continue
+		if (g.act.lines_on > 0 and d < 2.7 and c.solid) or (c == g.act.isul and not g.act.met and c.walking() and d < 3.4 and g.feet.y > 5.2):
+			on_for = 0.0
+			way = PackedVector3Array()
+			_look(c.eye_pos(), dt, 0.7)
+			return true
+	return false
 
 var _who := Vector3.INF
 func _idle(dt: float) -> void:

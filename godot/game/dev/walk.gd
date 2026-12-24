@@ -4,6 +4,8 @@
 extends SceneTree
 
 const SETS := {
+	"bus": {"parts": [["bus", Vector3.ZERO]], "seed": Vector3(0.1, 0.0, 0.7),
+		"skip": ["ROAD", "FAR", "STILL", "STOP"], "box": AABB(Vector3(-1.3, -0.1, -5.2), Vector3(2.6, 2.2, 8.9))},
 	"alley": {"parts": [["alley_night", Vector3.ZERO]], "seed": Vector3(-2.0, 0.0, 19.0),
 		"skip": ["DOOR_STORE", "DOOR_LAUNDRY"], "box": AABB(Vector3(-11, -2, -15), Vector3(22, 6, 41))},
 	"villa": {"parts": [["villa", Vector3.ZERO], ["room402", Vector3(3.45, 8.22, -7.1)]], "seed": Vector3(9.4, 0.0, 3.3),
@@ -57,7 +59,7 @@ func bake(name: String, s: Dictionary) -> void:
 		f.store_string(JSON.stringify(ps))
 
 func _add(src: NavigationMeshSourceGeometryData3D, n: Node, xf: Transform3D, skip: Array) -> void:
-	if String(n.name).ends_with("__hide") or String(n.name) in skip:
+	if String(n.name).ends_with("__hide") or String(n.name) in skip or String(n.name).begins_with("STRAP"):
 		return
 	if n is Node3D:
 		xf = xf * (n as Node3D).transform
