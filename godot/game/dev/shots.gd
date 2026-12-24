@@ -62,6 +62,8 @@ func setup(g, a: Dictionary) -> void:
 				g.layers(o, 4)
 				p.hold(o, "R", Person.GRIP)
 		g._mood(true)
+		for k in j.get("post", {}):          # 화면 효과 값을 바꿔 견주어 볼 때
+			(g.post.material as ShaderMaterial).set_shader_parameter(k, j["post"][k])
 		if j.has("seq"):
 			await _seq(g, j)
 			continue

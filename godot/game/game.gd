@@ -512,6 +512,7 @@ func _held(a: Key, b: Key) -> bool:
 var auto_in := Vector2.ZERO            # 자동 놀이가 대신 누르는 방향키
 var speed_k := 1.0
 var keys_led := false                 # 고개는 장면이 돌리지만 누를 수는 있다
+var led_on := ""                    # 시선이 고정된 동안 누를 수 있는 단 하나
 var room_dark := false
 
 func can_walk() -> bool:
@@ -711,8 +712,8 @@ func _find() -> void:
 	for id in seen:
 		seen[id]["on"] = id == hover
 		hud.marks.append(seen[id])
-	if led and spots.size():
-		hover = spots.keys()[0]
+	if led:
+		hover = led_on if spots.has(led_on) else ""
 		hud.marks = []
 	elif hover != "":
 		hud.label["visible"] = true

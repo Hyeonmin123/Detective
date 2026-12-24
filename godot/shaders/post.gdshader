@@ -11,8 +11,9 @@ uniform vec3 film_hi = vec3(1.04, 1.0, 0.88);   // 밝은 곳의 빛깔
 uniform float film_sat = 0.8;
 uniform float film_toe = 0.05;
 uniform float film_gain = 1.0;
-uniform float film_grain = 0.07;
+uniform float film_grain = 0.042;
 uniform float film_vign = 0.5;
+uniform float film_steps = 52.0;   // 색 단계. 클수록 점무늬가 옅어진다
 uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -85,7 +86,7 @@ void fragment() {
 		c = fearful(c, uv) * (1.0 - fade);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float t = BAYER[p.y * 4 + p.x] / 16.0 - 0.5;
-		vec3 q = clamp(floor(c * 31.0 + 0.5 + t), 0.0, 31.0);
-		COLOR = vec4(q / 31.0, 1.0);
+		vec3 q = clamp(floor(c * film_steps + 0.5 + t), 0.0, film_steps);
+		COLOR = vec4(q / film_steps, 1.0);
 	}
 }

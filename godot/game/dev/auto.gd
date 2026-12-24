@@ -23,6 +23,8 @@ var stuck := 0.0
 var fps := 0
 var fps_t := 0
 var steps := {}
+var was_at := Vector3.INF
+var dark := false
 
 func setup(game, a: Dictionary) -> void:
 	g = game
@@ -55,6 +57,13 @@ func _tick() -> void:
 	if g.hud.title or g._todo.size():          # 읽는 동안은 시간을 재지 않는다
 		return
 	_snap(dt)
+	# 이어지는 장면에서 화면이 어두워지거나 몸이 저절로 옮겨지면 적어 둔다
+	if (g.hud.black > 0.3) != dark:
+		dark = not dark
+		g.note("[화면] " + ("어두워짐" if dark else "밝아짐"))
+	if was_at != Vector3.INF and was_at.distance_to(g.feet) > 0.5:
+		g.note("[자리 튐] %s → %s" % [was_at.snapped(Vector3.ONE * 0.1), g.feet.snapped(Vector3.ONE * 0.1)])
+	was_at = g.feet
 	g.auto_in = Vector2.ZERO
 	if args.has("to") and g.save.get("at", "") == args["to"]:
 		_end("여기까지")

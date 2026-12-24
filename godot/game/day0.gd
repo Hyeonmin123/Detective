@@ -771,7 +771,7 @@ func water(first: bool) -> void:
 	sfx.play("bottle", -6.0)
 	g.take(bottle, IN_HAND)
 	g.spot("fridge", Vector3(6.14, 8.85, -1.45), "냉장고 열기", 1.6, 0.25)
-	task("물을 냉장고에 넣기", ["fridge"])
+	task("물을 냉장고에 넣기", ["fridge"], "water_me1")
 	await press("fridge")
 	g.unspot("fridge")
 	done()
@@ -813,7 +813,7 @@ func water(first: bool) -> void:
 	g.free = true
 	g.still = true
 	g.lead(Vector3(6.35, 8.80, -1.30), 0.5)
-	g.hover = "shut"
+	g.led_on = "shut"
 	ask(["E"], "냉장고 닫기")
 	g.keys_led = true
 	await press("shut")
