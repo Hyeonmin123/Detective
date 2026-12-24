@@ -15,10 +15,8 @@ var beds := {}                        # 이름 → [player, 목표 dB, 섞는 �
 var nears := {}
 var ear: AudioListener3D
 const VDIR := "res://game/voice/"
-var vox: AudioStreamPlayer            # 내 목소리: 귀 바로 옆에서 들린다
-var vox3: AudioStreamPlayer3D         # 다른 사람의 목소리: 그 사람의 입에서 들린다
+var vox3: AudioStreamPlayer3D         # 목소리: 말하는 사람의 입에서 들린다. 내 말은 소리가 없다
 var vox_at: Variant = null            # 목소리가 나는 자리 (Vector3나 Callable)
-var _duck := 0.0                      # 말하는 동안 깔린 소리를 줄인다 (dB)
 
 func _ready() -> void:
 	for n in ["Room", "Hall", "Out"]:
@@ -49,8 +47,6 @@ func _ready() -> void:
 		pool.append(p)
 	for i in 14:
 		pool3.append(_p3())
-	vox = AudioStreamPlayer.new()
-	add_child(vox)
 	vox3 = _p3()
 	vox3.unit_size = 2.6
 	vox3.max_db = 1.0
@@ -155,35 +151,25 @@ func hush_near(id := "") -> void:
 			(nears[k] as Node).queue_free()
 			nears.erase(k)
 
-# 목소리. at이 없으면 내 말이다
-func speak(id: String, at: Variant = null, bus := "Room", db := 0.0) -> void:
-	var s: AudioStream = load(VDIR + id + ".ogg")
+func speak(id: String, at: Variant, bus := "Room", db := 0.0) -> void:
 	vox_at = at
-	if at == null:
-		vox.stream = s
-		vox.volume_db = db
-		vox.play()
-		return
-	vox3.stream = s
+	vox3.stream = load(VDIR + id + ".ogg")
 	vox3.volume_db = db
 	vox3.bus = bus
 	vox3.position = at.call() if at is Callable else at
 	vox3.play()
 
 func hush_voice() -> void:
-	vox.stop()
 	vox3.stop()
 
 func _process(delta: float) -> void:
-	var talk := vox.playing or vox3.playing
-	_duck = move_toward(_duck, -5.0 if talk else 0.0, delta * (30.0 if talk else 7.0))
-	if vox3.playing and vox_at is Callable:
+	if vox3.playing and vox_at is Callable and vox_at.is_valid() and (vox_at.get_object() as Node).is_inside_tree():
 		vox3.position = vox_at.call()
 	for n in beds.keys():
 		var b: Array = beds[n]
 		var p: AudioStreamPlayer = b[0]
 		b[3] = move_toward(b[3], b[1], delta * b[2])
-		p.volume_db = b[3] + _duck
+		p.volume_db = b[3]
 		if b[3] <= -75.0:
 			p.queue_free()
 			beds.erase(n)

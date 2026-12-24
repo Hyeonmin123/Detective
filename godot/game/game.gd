@@ -215,6 +215,8 @@ func start(slot: String) -> void:
 		from = slot.substr(3)
 	else:
 		save = {}
+	while _args.has("auto") and _todo.size():          # 찍을 때마다 때가 같게
+		await get_tree().process_frame
 	act.run(from)
 
 # 만들어 둔 데까지 끝났다

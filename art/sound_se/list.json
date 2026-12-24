@@ -171,6 +171,10 @@
   "gasp": [
    "designers-choice-complete",
    "HMNBrth-Blue Snowball Microphone, CU_Gasps, Short, Various_Nicholas Judy_TDC.wav"
+  ],
+  "frontdoor": [
+   "Designers-Choice-Collection-Doors",
+   "DOORS/WOOD/DOORWood-Samsung Galaxy Smartphone, CU_Front, Open, Close, Squeaks_Nicholas Judy_TDC.wav"
   ]
  },
  "cut": {
@@ -456,17 +460,18 @@
    }
   ],
   "glass_open": [
-   "doorshut",
+   "frontdoor",
    [
     [
-     0.85,
-     1.65
+     9.36,
+     10.15
     ]
    ],
    "one",
    {
-    "db": -7,
-    "out": 0.15
+    "db": -9,
+    "out": 0.25,
+    "hp": 160
    }
   ],
   "glass_shut": [
@@ -722,8 +727,8 @@
    "radioam",
    [
     [
-     3.3,
-     7.9
+     5.25,
+     6.82
     ]
    ],
    "loop",
@@ -789,7 +794,8 @@
    "loop",
    {
     "db": -34,
-    "hp": 80
+    "hp": 80,
+    "lp": 1500
    }
   ],
   "dog": [
@@ -916,18 +922,24 @@
    "fabric",
    [
     [
-     3.33,
-     3.95
+     9.95,
+     10.6
     ],
     [
-     4.28,
-     4.9
+     12.45,
+     13.1
+    ],
+    [
+     14.3,
+     14.95
     ]
    ],
    "one",
    {
-    "db": -8,
-    "out": 0.15
+    "db": -9,
+    "in": 0.06,
+    "out": 0.3,
+    "hp": 180
    }
   ],
   "box": [

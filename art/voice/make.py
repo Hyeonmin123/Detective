@@ -1,47 +1,48 @@
-# 대사 목소리 만들기 (AI 음성, Qwen3-TTS 1.7B, Apache 2.0). 특정한 사람의 목소리를 본뜨지 않는다.
-#   design  voices.json의 설명글로 목소리 견본을 몇 개씩 만든다
-#   lines   고른 견본의 목소리로 lines.json의 대사를 읽는다
-# 쓰기: python make.py design|lines <모델 폴더> <나올 폴더> [이름,이름] [벌 수]
-import sys, os, json, time, torch, numpy as np, soundfile as sf
-torch.set_num_threads(int(os.environ.get('TH', '4')))
-from qwen_tts import Qwen3TTSModel
-here = os.path.dirname(os.path.abspath(__file__)); step, models, out = sys.argv[1:4]
-only = sys.argv[4].split(',') if len(sys.argv) > 4 and sys.argv[4] else None; n = int(sys.argv[5]) if len(sys.argv) > 5 else 1
-V = json.load(open(here + '/voices.json')); os.makedirs(out, exist_ok=True)
-def load(k):
-    m = Qwen3TTSModel.from_pretrained(f'{models}/Qwen3-TTS-12Hz-1.7B-{k}', device_map='cpu', dtype=torch.float32, attn_implementation='sdpa')
-    return m
-# 여러 개를 한꺼번에 만들면 훨씬 빠르다. 길이가 비슷한 것끼리 묶는다
-def groups(jobs, size, n): jobs.sort(key=n); return [jobs[i:i + size] for i in range(0, len(jobs), size)]
-B = int(os.environ.get('BATCH', '8')); C = float(os.environ.get('HEAT', '0.7'))          # 낮을수록 차분하게 읽는다
-if step == 'design':
-    m = load('VoiceDesign'); J = [(k, i) for i in range(n) for k in V if (not only or k in only) and not os.path.exists(f'{out}/{k}_{i}.wav')]
-    for q in [J[i:i + B] for i in range(0, len(J), B)]:
-        t = time.time(); torch.manual_seed(1000 + q[0][1] * 37); W, sr = m.generate_voice_design(text=[V[k]['ref'] for k, _ in q], language=['Korean'] * len(q), instruct=[V[k]['design'] for k, _ in q], max_new_tokens=300)
-        for (k, i), w in zip(q, W): sf.write(f'{out}/{k}_{i}.wav', w, sr)
-        print([f'{k}_{i} {len(w) / sr:.1f}' for (k, i), w in zip(q, W)], '걸린 시간', round(time.time() - t), flush=True)
-else:
-    L = json.load(open(here + '/lines.json')); m = load('Base'); P = {}
-    J = [(l, i) for i in range(n) for l in L if (not only or l['id'] in only or l['who'] in only) and not os.path.exists(f"{out}/{l['id']}_{i}.wav")]
-    for l, _ in J:
-        k = l['who']
-        if k not in P: P[k] = m.create_voice_clone_prompt(ref_audio=f'{here}/ref/{k}.wav', ref_text=V[k]['ref'])[0]
-    say = lambda l: l.get('say', l['t'])
-    # 원래는 줄마다 견본까지 통째로 소리로 푼다. 이어지는 데 필요한 끝 25칸(2초)만 함께 풀어서 시간을 아낀다
-    tok = m.model.speech_tokenizer; full = tok.decode; ref_n = []; T = [0.0]
-    def short(items):
-        T.append(time.time()); W = []
-        for c, r in zip([x['audio_codes'] for x in items], ref_n):
-            k = max(0, r - 25); w, sr = full([{'audio_codes': c[k:]}]); w = w[0]; up = len(w) // max(1, c.shape[0] - k); W.append(np.concatenate([np.zeros(k * up, w.dtype), w]))
-        T.append(time.time()); return W, sr
-    tok.decode = short
-    if os.environ.get('VERB'):
-        c = [0, time.time()]
-        def hook(*_):
-            c[0] += 1
-            if c[0] % 10 == 0: print('칸', c[0], round((time.time() - c[1]) / 10, 2), '초', flush=True); c[1] = time.time()
-        m.model.talker.register_forward_hook(hook)
-    for q in groups(J, B, lambda j: (j[1], len(say(j[0])))):
-        ref_n[:] = [P[l['who']].ref_code.shape[0] for l, _ in q]; t = time.time(); torch.manual_seed(7 + q[0][1] * 101 + len(q[0][0]['id'])); W, sr = m.generate_voice_clone(text=[say(l) for l, _ in q], language=['Korean'] * len(q), voice_clone_prompt=[P[l['who']] for l, _ in q], max_new_tokens=int(40 + len(say(q[-1][0])) * 4), temperature=C, subtalker_temperature=C)
-        for (l, i), w in zip(q, W): sf.write(f"{out}/{l['id']}_{i}.wav", w, sr)
-        print([f"{l['id']}_{i} {len(w) / sr:.1f}" for (l, i), w in zip(q, W)], '걸린 시간', round(T[-2] - t), '+', round(T[-1] - T[-2]), flush=True)
+# 「세」의 목소리: lines.json의 글을 소리로 만들어 게임에 넣는다. 내 말(me)은 소리가 없다
+#   pip install supertonic soundfile scipy      모델은 Supertone/supertonic-3 (OpenRAIL-M)
+#   python make.py <모델 폴더> [id...]           → godot/game/voice/<id>.ogg, lines.json (글, 길이, 입 움직임)
+# 한 사람은 늘 정해진 목소리 하나로 읽어서 줄마다 달라지지 않는다. 어색한 줄은 TAKE에 다른 번호를 적는다
+import sys, os, json, zlib, numpy as np, soundfile as sf
+from scipy.signal import butter, sosfilt
+from supertonic import TTS
+here = os.path.dirname(os.path.abspath(__file__)); dst = os.path.normpath(f'{here}/../../godot/game/voice'); only = sys.argv[2:]
+# 사람: 목소리, 말 빠르기(쉬는 곳을 뺀 1초의 글자 수), 말하는 동안의 평균 크기(dBFS)
+CAST = {'bae': ('M3', 6.6, -17.5), 'isul': ('F1', 5.2, -20.0), 'taeo': ('M1', 6.8, -19.0), 'clerk': ('F2', 6.0, -20.0), 'radio': ('F4', 7.2, -17.0), 'bus': ('F3', 6.2, -19.0)}
+TAKE = {}
+def filt(x, sr, kind, f, n=2): return sosfilt(butter(n, f, kind, fs=sr, output='sos'), x)
+def frames(x, sr, s=0.02): n = int(sr * s); k = len(x) // n; return np.sqrt((x[:k * n].reshape(k, n) ** 2).mean(1) + 1e-12)
+def pace(x, sr, t):          # 쉬는 곳(0.12초 넘게 조용한 곳)을 빼고 1초에 몇 글자를 말하나
+    e = frames(x, sr); on = np.where(e > e.max() * 0.05)[0]; q = 0; gap = 0
+    for v in e[on[0]:on[-1]] > e.max() * 0.05:
+        if v: q += gap if gap > 6 else 0; gap = 0
+        else: gap += 1
+    return sum('가' <= c <= '힣' for c in t) / ((on[-1] - on[0] + 1 - q) * 0.02)
+def finish(x, sr, who, lv):
+    x = filt(x, sr, 'highpass', 75); e = frames(x, sr); on = np.where(e > max(e.max() * 0.03, 0.002))[0]
+    x = x[max(0, int((on[0] * 0.02 - 0.06) * sr)):min(len(x), int((on[-1] * 0.02 + 0.22) * sr))].copy()
+    if who == 'radio': x = np.tanh(filt(x / np.abs(x).max(), sr, 'bandpass', [320, 3300]) * 2.2)
+    if who == 'bus': y = filt(x, sr, 'bandpass', [260, 4800]); d = int(0.013 * sr); y[d:] += 0.28 * y[:-d]; x = y
+    if who == 'bae': x = x + 0.45 * filt(x, sr, 'bandpass', [1800, 4500], 1)          # 또렷하고 힘 있게
+    a, b = int(0.012 * sr), int(0.06 * sr); x[:a] *= np.linspace(0, 1, a); x[-b:] *= np.linspace(1, 0, b) ** 2
+    e = frames(x, sr); x *= 10 ** (lv / 20) / np.sqrt((e[e > e.max() * 0.12] ** 2).mean())
+    top = 10 ** (-2 / 20); m = np.abs(x); o = m > top * 0.7; x[o] = np.sign(x[o]) * top * (0.7 + 0.3 * np.tanh((m[o] / top - 0.7) / 0.3)); return x
+L = json.load(open(f'{here}/lines.json')); t = TTS(model_dir=sys.argv[1], auto_download=False, intra_op_num_threads=int(os.environ.get('TH', '3'))); sr = t.sample_rate
+os.makedirs(dst, exist_ok=True); was = json.load(open(f'{dst}/lines.json')) if only else {}; out = {}
+for l in L:
+    i, who = l['id'], l['who']; o = {'who': who, 't': l['t']}
+    if who != 'me' and only and i not in only: o = was[i]
+    elif who != 'me':
+        v, want, lv = CAST[who]; say = l.get('say', l['t']); sp = 1.0
+        for k in range(4):          # 줄마다 말 빠르기가 들쭉날쭉하지 않게 맞춘다
+            np.random.seed(zlib.crc32(i.encode()) + TAKE.get(i, 0)); w, _ = t.synthesize(say, voice_style=t.get_voice_style(v), lang='ko', total_steps=12, speed=sp)
+            w = np.asarray(w, float).reshape(-1); p = pace(w, sr, say)
+            if abs(p / want - 1) < 0.06 or k == 3 or len(say) < 6: break
+            sp = float(np.clip(sp * (want / p) ** 0.9, 0.76, 1.2))
+        x = finish(w, sr, who, lv)
+        sf.write(f'{dst}/{i}.ogg', x, sr, format='OGG', subtype='VORBIS'); e = frames(x, sr, 0.05); e = np.clip(e / (np.percentile(e, 92) + 1e-9), 0, 1)
+        o['sec'] = round(len(x) / sr, 2); o['env'] = [int(round(q * 9)) for q in e]; print(f'{i:12s} {o["sec"]:5.2f}초 빠르기 {p:.1f} (맞춘 값 {sp:.2f})', flush=True)
+    out[i] = o
+for f in os.listdir(dst):
+    k = f.split('.')[0]
+    if k != 'lines' and 'sec' not in out.get(k, {}): os.remove(f'{dst}/{f}')
+json.dump(out, open(f'{dst}/lines.json', 'w'), ensure_ascii=False, indent=0); print(len(out), '줄 가운데 목소리', sum('sec' in o for o in out.values()))

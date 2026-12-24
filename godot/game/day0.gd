@@ -34,7 +34,7 @@ var ride: BusRide
 
 func bus(_first: bool) -> void:
 	hud.black = 1.0
-	sfx.bed({"bus_run": 0.0, "radio": -7.0}, 1.0)
+	sfx.bed({"bus_run": -9.0, "radio": -14.0}, 1.0)
 	await g.enter("bus")
 	ride = BusRide.new()
 	add_child(ride)
@@ -56,14 +56,14 @@ func bus(_first: bool) -> void:
 	await until(func(): return lines_on == 0)
 	sfx.play("dial", -4.0, BusRide.RADIO)
 	hear("라디오 채널을 돌리는 소리", 2.0)
+	sfx.bed({"bus_run": -9.0, "radio": -24.0}, 1.5)
 	await wait(1.6)
 	await said("bus_me1", 0.2)
-	await said("bus_me2", 0.2)
-	await said("bus_me3", 0.5)
+	await said("bus_me2", 0.6)
 	ride.sign_on("LED_B")
 	await line("bus_ann", BusRide.SPEAKER, 0.3)
 	g.spot("bell", BELL, "벨 누르기", 1.9, 0.06, 6.0)
-	task("내리는 벨 누르기", ["bell"], "bus_me4")
+	task("내리는 벨 누르기", ["bell"])
 	await press("bell")
 	g.unspot("bell")
 	done()
@@ -72,15 +72,15 @@ func bus(_first: bool) -> void:
 	await wait(0.18)
 	sfx.play("bus_bell", -4.0, BELL)
 	await wait(1.0)
-	sfx.bed({"bus_run": -9.0, "radio": -9.0}, 3.0)
+	sfx.bed({"bus_run": -12.0, "radio": -24.0}, 3.0)
 	sfx.play("bus_halt", -5.0)
 	await ride.halt(5.0)
-	sfx.bed({"bus_run": -14.0, "radio": -9.0}, 0.6)
+	sfx.bed({"bus_run": -16.0, "radio": -24.0}, 0.6)
 	await wait(0.5)
 	sfx.play("bus_door", -4.0, BusRide.DOOR)
 	await ride.open_doors()
 	g.spot("off", BusRide.DOOR + Vector3(0.05, 0.1, 0), "내리기", 1.15, 0.35, 6.0)
-	task("뒷문으로 내리기", ["off"], "bus_me5")
+	task("뒷문으로 내리기", ["off"])
 	await press("off")
 	done()
 	g.free = false
@@ -117,7 +117,6 @@ func alley(_first: bool) -> void:
 	sfx.near("cooler", "cooler", Vector3(-8.6, 1.0, 12.2), 2.0, 1.4)
 	g.free = true
 	fade(0.0, 1.8)
-	say("alley_me1")
 	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 14.0)
 	g.spot("water", Vector3(-8.32, 1.25, 12.35), "물 꺼내기", 1.9, 0.2)
 	task("편의점에서 물 사기", ["store"], "alley_me2")
@@ -126,7 +125,6 @@ func alley(_first: bool) -> void:
 	await until(func(): return d.want > 0.0 or in_store())
 	g.goals = ["water"]
 	await until(in_store)
-	say("store_me1", true)
 	await press("water")
 	g.unspot("water")
 	done()
@@ -140,24 +138,20 @@ func alley(_first: bool) -> void:
 	await wait(0.6)
 	sfx.play("cooler_shut", -5.0, Vector3(-8.3, 1.2, 12.3))
 	g.spot("counter", Vector3(-6.0, 1.06, 10.42), "계산하기", 1.7, 0.2)
-	task("계산하기", ["counter"], "store_me2")
+	task("계산하기", ["counter"])
 	await press("counter")
 	g.unspot("counter")
 	done()
 	await buy()
-	say("store_me3")
 	g.spot("entry", Vector3(0.45, 3.22, -15.0), "들어가기", 2.0, 0.4, 60.0)
-	g.spot("sign", Vector3(-2.42, 3.55, -13.98), "안내문 보기", 1.9, 0.2)
-	task("무상빌라 찾아가기", ["entry"], "alley_me3")
+	task("골목 끝 무상빌라로 가기", ["entry"])
 	await until(func(): return g.feet.z < 3.0)
 	sfx.play("dog", -14.0, Vector3(16.0, 3.0, -4.0), "Out")
 	hear("멀리서 개가 짖는다", 2.2)
-	sign_loop()
 	await until(func(): return g.feet.z < -8.2)
 	bae.wave = 1.0
 	bae.reach("R", 1.0)
 	bae.feel({"smile": 0.35})
-	say("alley_me4", true)
 	await until(func(): return did.has("entry"))
 	done()
 	mind.clear()
@@ -171,12 +165,6 @@ func alley(_first: bool) -> void:
 	sfx.bed({"indoor": -2.0}, 1.5)
 
 static var IN_HAND := Transform3D(Basis.from_euler(Vector3(0.15, 0.5, -0.12)), Vector3(0.20, -0.33, -0.48))
-
-func sign_loop() -> void:
-	await until(func(): return did.has("sign") or g.place == null or g.place.key != "alley")
-	if g.spots.has("sign"):
-		g.unspot("sign")
-		say("alley_me5")
 
 # 편의점을 드나들면 들리는 공기가 바뀐다
 func air_loop(d: Door) -> void:
@@ -242,7 +230,7 @@ func office(_first: bool) -> void:
 	g.pitch = 0.02
 	villa_ready()
 	sfx.bed({"indoor": -2.0, "wind": -16.0}, 1.0)
-	sfx.near("clock", "clock", Vector3(8.6, 2.0, -3.4), 6.0, 1.2)
+	sfx.near("clock", "clock", Vector3(8.6, 2.0, -3.4), -10.0, 1.2)
 	bae = await g.bring("bae", Vector3(8.15, 0, 2.55), -PI / 2 - 0.3)
 	bae.step_snd = "step_floor"
 	bae.step_db = -9.0
@@ -305,8 +293,7 @@ func villa_ready() -> void:
 
 # 관리실의 살림: 가까이 가면 한 번씩 볼 수 있다
 func looks() -> void:
-	var l := {"clocks": [Vector3(7.45, 2.05, -3.62), "시계 보기"], "coats": [Vector3(7.05, 1.4, -2.3), "코트 보기"],
-		"frames": [Vector3(10.2, 1.5, -1.9), "액자 보기"], "mail": [Vector3(2.2, 1.35, 6.5), "우편함 보기"]}
+	var l := {"coats": [Vector3(7.05, 1.4, -2.3), "코트 보기"], "frames": [Vector3(10.2, 1.5, -1.9), "액자 보기"]}
 	for k in l:
 		g.spot(k, l[k][0], l[k][1], 1.6, 0.25)
 	while g.place and g.place.key == "villa" and not l.is_empty():
@@ -359,13 +346,12 @@ func contract() -> void:
 	await line("office_n1")
 	await line("office_b4", bae)
 	g.spot("paper_", PAPER, "계약서 읽기", 1.7, 0.14)
-	task("계약서 읽기", ["paper_"], "office_me1")
+	task("계약서 읽기", ["paper_"])
 	await press("paper_")
 	g.unspot("paper_")
 	done()
 	await paper_up()
-	say("office_me2")
-	await wait(2.5)
+	await wait(2.0)
 	ask(["E"], "내려놓기")
 	did.erase("paper")
 	await until(func(): return did.has("paper"))
@@ -451,7 +437,7 @@ func stairs(first: bool) -> void:
 	g.spot("up", Vector3(-0.2, 1.0, 4.35), "", 0.0, 0.1, 14.0)
 	g.spot("402", Vector3(6.17, 9.1, 0.05), "열쇠로 열기", 1.6, 0.16, 8.0)
 	g.spots["402"]["on"] = false
-	task("402호로 올라가기", ["up", "402"], "stairs_me1")
+	task("402호로 올라가기", ["up", "402"])
 	isul = await g.bring("isul", Vector3(-3.0, 6.75, 2.2), -PI / 2)
 	isul.visible = false
 	isul.step_snd = "step_slip"
@@ -476,7 +462,7 @@ func stairs(first: bool) -> void:
 	await wait(0.6)
 	door402.open()
 	g.spot("parcel", PARCEL + Vector3(0, 0.25, 0), "이삿짐 들기", 1.8, 0.22, 9.0)
-	task("이삿짐 들기", ["parcel"], "stairs_me4")
+	task("이삿짐 들기", ["parcel"])
 	await press("parcel")
 	g.unspot("parcel")
 	done()
@@ -609,7 +595,7 @@ func in_room(first: bool) -> void:
 	g.place.find("MY_SHOES").visible = true
 	place_all()
 
-# 물건: [이름, 부르는 이름, 노드들, 놓을 수 있는 곳, 놓는 소리]. 놓고 하는 말은 lines.json의 item_*
+# 물건: [이름, 부르는 이름, 노드들, 놓을 수 있는 곳, 놓는 소리]. 놓고 떠올리는 말이 있으면 lines.json의 item_*
 const ITEMS := [
 	["cups", "파란 컵 두 개", ["IT_CUP1", "IT_CUP2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "put_cup"],
 	["plant", "화분", ["IT_PLANT"], ["table1", "table2", "drawer1", "drawer2", "sink", "sill"], "put_pot"],
@@ -669,7 +655,6 @@ func room(first: bool) -> void:
 	await until(func(): return g.zone_at(g.feet) == "room402" or did.has("light"))
 	g.layers(g.box, 4)
 	if not did.has("light"):
-		say("room_me1", true)
 		await press("light")
 	sfx.play("switch", -12.0, SWITCH)
 	room_light(true)
@@ -678,7 +663,6 @@ func room(first: bool) -> void:
 	g.place.find("MY_SHOES").visible = true
 	sfx.play("cloth", -14.0)
 	await wait(0.5)
-	say("room_me2")
 	var floor_at := Vector3(5.05, 8.222, -3.65)
 	g.spot("down", floor_at + Vector3(0, 0.1, 0), "이삿짐 내려놓기", 1.9, 0.3)
 	task("이삿짐 내려놓기", ["down"], "room_me3")
@@ -707,9 +691,8 @@ func room(first: bool) -> void:
 			(n as Node3D).visible = false
 	task("이삿짐 정리하기", ["box"], "room_me4")
 	await unpack(floor_at)
-	await wait(0.6)
-	say("room_me5")
 	await minded()
+	await wait(0.6)
 	sfx.play("box", -6.0, floor_at)
 	box.queue_free()
 	box = null
@@ -760,7 +743,8 @@ func unpack(floor_at: Vector3) -> void:
 		await wait(0.36)
 		sfx.play(it[4], -8.0, PUTS[got[0]][0])
 		hold.queue_free()
-		say("item_" + id)
+		if book.has("item_" + id):
+			say("item_" + id)
 		await wait(0.3)
 	g.save["put"] = put
 
@@ -787,7 +771,7 @@ func water(first: bool) -> void:
 	sfx.play("bottle", -6.0)
 	g.take(bottle, IN_HAND)
 	g.spot("fridge", Vector3(6.14, 8.85, -1.45), "냉장고 열기", 1.6, 0.25)
-	task("물을 냉장고에 넣기", ["fridge"], "water_me1")
+	task("물을 냉장고에 넣기", ["fridge"])
 	await press("fridge")
 	g.unspot("fridge")
 	done()
@@ -948,7 +932,7 @@ func beer(first: bool) -> void:
 	g.free = true
 	var at := Vector3(5.86, 8.942, -5.42)
 	g.spot("desk", at + Vector3(0, 0.06, 0), "맥주 놓기", 1.8, 0.14, 7.0)
-	task("맥주를 탁자에 놓기", ["desk"], "beer_me1")
+	task("맥주를 탁자에 놓기", ["desk"])
 	await press("desk")
 	g.unspot("desk")
 	done()
