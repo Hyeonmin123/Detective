@@ -191,7 +191,7 @@ func _listen(dt: float) -> bool:
 		var d: float = c.eye_pos().distance_to(g.eye())
 		if not c.visible or absf(c.at.y - g.feet.y) > 1.6:
 			continue
-		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and not g.act.met and c.walking() and d < 3.4 and g.feet.y > 5.2):
+		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and not g.act.met and d < 3.4 and g.feet.y > 5.2):
 			on_for = 0.0
 			way = PackedVector3Array()
 			_look(c.eye_pos(), dt, 0.7)

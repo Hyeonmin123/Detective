@@ -249,7 +249,8 @@ func tick(delta: float) -> void:
 	var sp := 0.0
 	if not way.is_empty():
 		var left := _left()
-		sp = lerpf(speed, minf(speed, stair_speed), st_k) * clampf(left / 0.45, 0.25, 1.0)
+		late = _lag() if st_k > 0.3 else 0.0
+		sp = lerpf(speed, minf(speed, stair_speed), st_k) * clampf(left / 0.45, 0.25, 1.0) * (0.3 if late > 0.0 else 1.0)
 		_v = lerpf(_v, sp, 1.0 - exp(-delta * 6.0))
 		var go_ := _v * delta
 		while go_ > 0.0 and not way.is_empty():
@@ -289,7 +290,7 @@ func tick(delta: float) -> void:
 	wk = lerpf(wk, clampf(maxf(moved / delta / 0.55, spin / delta / 2.6 * 0.55), 0.0, 1.0) if pose != "sit" else 0.0, 1.0 - exp(-delta * 8.0))
 	var p0 := phase
 	_on_stairs(delta)
-	phase = fposmod(phase + (moved + spin * 0.16 * (1.0 - st_k)) / lerpf(stride, 0.56, st_k), 1.0)
+	phase = fposmod(phase + maxf((moved + spin * 0.16 * (1.0 - st_k)) / lerpf(stride, 0.56, st_k), stair_speed * delta / 0.56 if late > 0.0 and not way.is_empty() else 0.0), 1.0)
 	if wk > 0.3 and st_k < 0.5 and int(p0 * 2.0 + 0.55) != int(phase * 2.0 + 0.55):
 		foot.emit(at)
 		if step_snd != "":
@@ -462,7 +463,25 @@ func _on_stairs(delta: float) -> void:
 		var w: float = s[1] * st_dir
 		var want := 0.71 + (w - floorf(w) - 0.5 - (0.26 if st_dir < 0.0 else 0.10)) * 0.5
 		var e := wrapf(want - (phase - ph0), -0.25, 0.25)
-		phase = fposmod(phase + e * (1.0 - exp(-delta * 5.0)) * st_k * wk, 1.0)
+		phase = fposmod(phase + e * (1.0 - exp(-delta * 5.0)) * st_k * wk * (1.0 - late), 1.0)
+
+# 디딘 발이 몸보다 얼마나 뒤처졌는지 (1이면 한 단). 뒤처지면 몸이 기다리고 발만 먼저 내려간다
+var late := 0.0
+func _lag() -> float:
+	var f := _ahead(0.3) - at
+	f.y = 0.0
+	if f.length() < 0.02:
+		return 0.0
+	var m := INF
+	for side in ["L", "R"]:
+		var o: Dictionary = soles[side]
+		if o.is_empty() or o["up"]:
+			continue
+		var c := fposmod(phase - ph0 - (0.0 if side == "L" else 0.5), 1.0)
+		m = minf(m, (0.71 - c) * 0.56 - (0.26 if st_dir < 0.0 else 0.10) * 0.28 - 0.055 - (o["at"] - at).dot(f.normalized()))
+	if m == INF:
+		return late
+	return 1.0 if m > (0.02 if late > 0.0 else 0.10) else 0.0
 
 # side 발이 다음에 디딜 자리: 그 발로 설 때 몸이 지나갈 곳에서 가장 가까운 단의 가운데
 func _foothold(side: String, c: float) -> Dictionary:
