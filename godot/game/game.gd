@@ -475,6 +475,8 @@ func zone_at(p: Vector3) -> String:
 		if place.key == "alley":
 			return "alley_night"
 		return "laundry" if p.x > 2.98 and p.z > 1.3 and p.z < 7.1 else place.key
+	if place.key == "basement" and p.z < -24.97 and p.x > 2.6 and p.x < 6.1 and place.parts.has("room402"):
+		return "room402"
 	if place.key != "villa":
 		return place.key
 	if p.y > 7.9 and p.z < -0.02 and p.x > 3.4 and p.x < 6.8:

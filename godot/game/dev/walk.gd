@@ -19,6 +19,9 @@ const SETS := {
 	"roof_sunset": {"parts": [["roof_sunset", Vector3.ZERO]], "seed": Vector3(0.5, 0.0, -2.0), "skip": ["DOOR_ROOFOUT", "SHEET1", "SHEET2", "SHEET3", "SHEET4", "SHEET5"], "box": AABB(Vector3(-7, -0.5, -9), Vector3(14, 4, 10))},
 	"roof_dawn": {"parts": [["roof_dawn", Vector3.ZERO]], "seed": Vector3(0.5, 0.0, -2.0), "skip": ["DOOR_ROOFOUT", "SHEET1", "SHEET2", "SHEET3", "SHEET4", "SHEET5"], "box": AABB(Vector3(-7, -0.5, -9), Vector3(14, 4, 10))},
 	"basement": {"parts": [["basement", Vector3.ZERO]], "seed": Vector3(0.0, 0.0, -2.0), "skip": ["DOOR_DEEP"], "box": AABB(Vector3(-2, -0.5, -26), Vector3(18, 5, 30))},
+	# 결말 '빈방': 403호 상자 자리에 402호를 넣은 지하
+	"basement_402": {"parts": [["basement", Vector3.ZERO], ["room402", Vector3(2.7, 0.30, -32.02)]], "seed": Vector3(0.0, 0.0, -2.0), "show": ["BOX402__hide"], "cut": AABB(Vector3(2.62, 0.2, -33), Vector3(3.46, 3, 8.02)),
+		"skip": ["DOOR_DEEP", "DOOR_BOX", "GLASS_403", "FRONTDOOR", "MINE", "BANCHAN", "FRIDGE_DOOR"], "box": AABB(Vector3(-2, -0.5, -33), Vector3(18, 5, 37))},
 	"home": {"parts": [["home", Vector3.ZERO]], "seed": Vector3(2.0, 0.0, 3.4), "skip": ["HOMEDOOR"], "box": AABB(Vector3(-2, -1.0, -2), Vector3(10, 4, 16))},
 }
 
@@ -29,10 +32,15 @@ func _init() -> void:
 			bake(k, SETS[k])
 	quit()
 
+var show := []
+var cut := AABB()
+
 func bake(name: String, s: Dictionary) -> void:
 	var t0 := Time.get_ticks_msec()
 	var src := NavigationMeshSourceGeometryData3D.new()
+	show = s.get("show", [])
 	for p in s["parts"]:
+		cut = s.get("cut", AABB()) if p[0] == "basement" else AABB()
 		var st := GLTFState.new()
 		var d := GLTFDocument.new()
 		d.append_from_file(ProjectSettings.globalize_path("res://se/place/%s.glb" % p[0]), st)
@@ -69,11 +77,11 @@ func bake(name: String, s: Dictionary) -> void:
 		f.store_string(JSON.stringify(ps))
 
 func _add(src: NavigationMeshSourceGeometryData3D, n: Node, xf: Transform3D, skip: Array) -> void:
-	if String(n.name).ends_with("__hide") or String(n.name) in skip or String(n.name).begins_with("STRAP"):
+	if String(n.name).ends_with("__hide") and not String(n.name) in show or String(n.name) in skip or String(n.name).begins_with("STRAP"):
 		return
 	if n is Node3D:
 		xf = xf * (n as Node3D).transform
-	if n is MeshInstance3D:
+	if n is MeshInstance3D and not (cut.has_volume() and cut.has_point((xf * (n as MeshInstance3D).mesh.get_aabb()).get_center())):
 		var m := (n as MeshInstance3D).mesh
 		for i in m.get_surface_count():
 			var mt := m.surface_get_material(i) as BaseMaterial3D
