@@ -508,7 +508,7 @@ func _mood(now := false) -> void:
 			m["_hemi"] = [(m["_hemi"][0] as Vector3).lerp(Vector3(0.095, 0.120, 0.160), hall_dark), (m["_hemi"][1] as Vector3).lerp(Vector3(0.040, 0.045, 0.055), hall_dark)]
 			m["eye"] = lerpf(float(m["eye"]), 0.11, hall_dark)
 		if sun > 0.0 and place.key == "villa":      # 창으로 낮빛이 든다
-			var up: Vector3 = Vector3(0.50, 0.53, 0.54).lerp(Vector3(0.50, 0.40, 0.33), 1.0 if sun < 0.6 else 0.0) * (1.0 if z != "villa" else 0.62)
+			var up: Vector3 = Vector3(0.50, 0.53, 0.54).lerp(Vector3(0.50, 0.40, 0.33), 1.0 if sun < 0.6 else 0.0) * (1.45 if z != "villa" else 1.35)
 			m["_hemi"] = [(m["_hemi"][0] as Vector3) + up * sun, (m["_hemi"][1] as Vector3) + up * sun * 0.55]
 			m["eye"] = float(m["eye"]) * (1.0 - 0.7 * sun)
 		if z == "office":

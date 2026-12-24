@@ -183,7 +183,7 @@ func mats(prefix: String) -> Array:
 	return out
 
 # 창밖 그림을 밤, 낮, 저녁으로 바꾼다. high면 1층에서도 4층 높이에서 내려다본 그림이다
-const SKY := {"day": "res://game/art/out_day.png", "dusk": "res://game/art/out_dusk.png", "high": "res://game/art/out_high.png"}
+const SKY := {"day": "res://game/art/out_day.png", "dusk": "res://game/art/out_dusk.png", "high": "res://game/art/out_high.png", "gate": "res://game/art/out_gate.png"}
 func windows(k: float, pre := "", what := "") -> void:
 	var w := what if what != "" else ("" if k <= 0.0 else ("day" if k > 0.6 else "dusk"))
 	for n in ["WINDOW", "OUTVIEW", "SKYLIGHT"]:
@@ -198,8 +198,8 @@ func windows(k: float, pre := "", what := "") -> void:
 				m.set_shader_parameter("albedo_tex", null)
 				m.set_shader_parameter("albedo_color", Color("#c8d4d8") if w != "dusk" else Color("#c08a70"))
 			else:
-				m.set_shader_parameter("albedo_tex", load(SKY[w]))
-				m.set_shader_parameter("albedo_color", Color.WHITE)
+				m.set_shader_parameter("albedo_tex", load(SKY[w if n == "WINDOW" else "gate"]))
+				m.set_shader_parameter("albedo_color", Color(0.86, 0.86, 0.86) if w != "dusk" else (Color(0.8, 0.8, 0.8) if n == "WINDOW" else Color(0.62, 0.42, 0.36)))
 
 # 꼬리표가 같은 빛의 세기 (1 = 원래대로)
 func dim(tag: String, k: float, part := "") -> void:

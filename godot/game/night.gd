@@ -202,19 +202,26 @@ func go_out(t: String, guide := "") -> void:
 	else:
 		task(t, [], guide)
 	g.spot("out", Vector3(5.9, 9.2, 1.0), "", 0.0, 0.1, 9.0)
-	g.goals = ["out"]
-	await until(func(): return g.zone_at(g.feet) == "villa")
+	await _through(door402, "402", "out", func(): return g.zone_at(g.feet) == "villa")
 	g.unspot("out")
 	done()
 	g.place.find("MY_SHOES").visible = false
+
+# 문을 지날 때까지. 그사이 문이 다시 닫히면 문부터 가리킨다
+func _through(d: Door, id: String, inner: String, ok: Callable) -> void:
+	while not ok.call():
+		var to := [inner if d.want > 0.0 else id]
+		if g.goals != to:
+			g.goals = to
+			g.goal_at = hud.clock
+		await tick()
 
 # 402호로 들어간다
 func go_home_(t: String, guide := "") -> void:
 	task(t, ["402"], guide)
 	await until(func(): return door402.want > 0.0 and g.feet.y > 7.6)
 	g.spot("in", Vector3(5.8, 9.2, -1.6), "", 0.0, 0.1, 9.0)
-	g.goals = ["in"]
-	await until(func(): return g.zone_at(g.feet) == "room402" and g.feet.z < -0.5)
+	await _through(door402, "402", "in", func(): return g.zone_at(g.feet) == "room402" and g.feet.z < -0.5)
 	g.unspot("in")
 	done()
 	g.place.find("MY_SHOES").visible = true
@@ -224,8 +231,7 @@ func enter_by(id: String, p: Vector3, zone: String, t: String, guide := "") -> v
 	task(t, [id], guide)
 	await until(func(): return g.doors[id].want > 0.0 or g.zone_at(g.feet) == zone)
 	g.spot("in_", p, "", 0.0, 0.1, 12.0)
-	g.goals = ["in_"]
-	await until(func(): return g.zone_at(g.feet) == zone)
+	await _through(g.doors[id], id, "in_", func(): return g.zone_at(g.feet) == zone)
 	g.unspot("in_")
 	done()
 
@@ -473,8 +479,7 @@ func go_inside() -> void:
 	task("방으로 들어가기", ["402"])
 	await until(func(): return door402.want > 0.0)
 	g.spot("in", Vector3(5.8, 9.2, -1.6), "", 0.0, 0.1, 9.0)
-	g.goals = ["in"]
-	await until(func(): return g.zone_at(g.feet) == "room402" and g.feet.z < -0.5)
+	await _through(door402, "402", "in", func(): return g.zone_at(g.feet) == "room402" and g.feet.z < -0.5)
 	g.unspot("in")
 	g.place.find("MY_SHOES").visible = true
 	sfx.bed({"indoor": -10.0, "wind": -18.0}, 1.0)
@@ -541,6 +546,7 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	for q in it:
 		g.unspot("it:" + q["id"])
 	g.unspot("skip")
+	beat = "written"
 	done()
 	g.note("[적음] " + out)
 	return out
@@ -784,7 +790,7 @@ func floor_on(n: int) -> void:
 # 뒤를 보려고 하면 한 번 말한다
 func _push_loop() -> void:
 	var here: Variant = g.seat
-	while g.seat == here and here != null:
+	while g.seat == here and here != null and beat != "bell":
 		if float(here.get("push", 0.0)) > 2.4:
 			say("hour_me2")
 			return

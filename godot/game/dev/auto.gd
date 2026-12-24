@@ -88,6 +88,8 @@ func _tick() -> void:
 			on_for = 0.0
 			g.press()
 		return
+	if "cue" in g.act and g.act.cue.has("look") and g.act.lines_on > 0 and _night(dt):
+		return
 	if _listen(dt):
 		return
 	if g.spots.has("chair") and g.seat == null and not sat and g.act.bae.pose == "sit":

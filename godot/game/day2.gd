@@ -39,6 +39,8 @@ func d2_town(_first: bool) -> void:
 	g.pitch = -0.05
 	sfx.bed({"city": -2.0, "wind": -12.0}, 1.2)
 	sfx.near("dryer", "cooler", Vector3(6.4, 1.0, 3.9), 3.0, 1.6)
+	var jn := add("JobNote", Transform3D(Basis(), JOB + Vector3(0, 0, -0.03)), 1)
+	jn.name = "JobNote_"
 	taeo = await g.bring("taeo", g.place.sole(Vector3(5.05, 0.13, 4.6)), PI / 2)
 	taeo.eyes_on = Vector3(6.6, 1.0, 4.7)
 	taeo.follow = false
@@ -54,7 +56,6 @@ func d2_town(_first: bool) -> void:
 	_door_loop(d, "laundry")
 	await enter_by("laundry", Vector3(4.3, 1.2, 4.1), "laundry", "골목 빨래방에 일자리 있는지 보기")
 	sfx.bed({"city": -14.0, "indoor": -4.0}, 1.0)
-	g.lit(taeo, 0.25)
 	taeo.follow = true
 	taeo.eyes_on = me
 	taeo.feel({"smile": 0.6, "eye_joy": 0.2})
@@ -72,14 +73,14 @@ func d2_town(_first: bool) -> void:
 	await do_("job", JOB, "구인 쪽지 보기", "벽에 붙은 구인 쪽지 보기", "", 0.2, 1.8)
 	await read([["사람 구함", "#1c1c1c", 1], ["빨래방 청소, 하루 두 시간", "#1c1c1c", 1], ["한 달 삼십만 원", "#1c1c1c", 1], ["구했습니다", "#a02018"]], "job")
 	say("d2_me3")
-	g.lit(null)
 	await do_("entry", Vector3(0.45, 3.22, -15.0), "들어가기", "무상빌라로 돌아가기", "", 0.4, 2.0)
 	g.free = false
 	sfx.play("glass_open", -5.0, Vector3(0, 3.2, -15.0))
 	await fade(1.0, 0.9)
 	await minded()
+	clear_made()
 
-const JOB := Vector3(5.45, 1.80, 1.40)
+const JOB := Vector3(4.72, 1.72, 1.40)
 
 # ================= 우편함과 소포 =================
 const SHELF := Vector3(5.35, 0.76, 6.36)
@@ -140,8 +141,7 @@ func parcel_() -> Node3D:
 	var w := Node3D.new()
 	g.add_child(w)
 	made.append(w)
-	var b: Node3D = g.prop("BoxParcel")
-	b.scale = Vector3.ONE * 0.86
+	var b: Node3D = g.prop("BoxFood")
 	w.add_child(b)
 	g.layers(w, 1)
 	w.global_transform = Transform3D(Basis(Vector3.UP, 0.08), SHELF)
@@ -167,7 +167,7 @@ func unpack_food(box: Node3D) -> void:
 	hear("테이프 뜯는 소리", 1.6)
 	await wait(1.0)
 	box.visible = false
-	var op: Node3D = add("BoxOpen", Transform3D(Basis(Vector3.UP, 0.35).scaled(Vector3.ONE * 0.86), at), 4)
+	var op: Node3D = add("BoxOpen", Transform3D(Basis(Vector3.UP, 0.35), at), 4)
 	await do_("open", at + Vector3(0, 0.25, 0), "쪽지 보기", "소포 안의 쪽지 보기", "", 0.25, 1.8)
 	await read(NOTE)
 	say("d2_me5")

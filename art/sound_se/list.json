@@ -145,8 +145,8 @@
    "R19-11-Set Cup Down on Table.wav"
   ],
   "bowl": [
-   "designers-choice-complete",
-   "CERAMICS/HANDLE/CERMHndl-Blue Snowball Microphone, CU_Bowl, Ceramic, Pick Up, Put Down_The Designer's Choice_GNRL2.wav"
+   "Red_Library_Foley_Props_1",
+   "R16-12-Wooden Spoon and Bowl.wav"
   ],
   "alarmput": [
    "designers-choice-complete",
@@ -231,6 +231,66 @@
   "doorlatch": [
    "SSE_Library_DOORS",
    "HARDWARE/DOORHdwr_Short door latch_CS_USC.wav"
+  ],
+  "board1": [
+   "designers-choice-complete",
+   "WOODImpt-Samsung Galaxy Smartphone, CU_Board Drop 01_Nicholas Judy_TDC.wav"
+  ],
+  "board5": [
+   "designers-choice-complete",
+   "WOODImpt-Samsung Galaxy Smartphone, CU_Board Drop 05_Nicholas Judy_TDC.wav"
+  ],
+  "wagon": [
+   "SSE_Library_VEHICLES",
+   "VEHWagn_Large wooden wagon rolls down mountain_CS_USC.wav"
+  ],
+  "lid": [
+   "designers-choice-complete",
+   "FOODKware-Samsung Galaxy Smartphone, CU_Turkey or Ham Dish, Lid, Open, Ringoff, Close_Nicholas Judy_TDC.wav"
+  ],
+  "potlid": [
+   "designers-choice-complete",
+   "METLHndl-Samsung Galaxy Smartphone_Pan, Lid, Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "gas": [
+   "designers-choice-complete",
+   "FIREGas-Samsung Galaxy Smartphone_Stove, Burn, Looped_Nicholas Judy_TDC.wav"
+  ],
+  "gason": [
+   "designers-choice-complete",
+   "FIREIgn-Samsung Galaxy Smartphone_Gas Stove, Ignite_Nicholas Judy_TDC.wav"
+  ],
+  "kids": [
+   "Red_Library_Ambience_1",
+   "R05-37-Playground Sounds.wav"
+  ],
+  "glassk": [
+   "designers-choice-complete",
+   "WNDWKnck-Samsung Galaxy Smartphone, CU_Glass_The Designer's Choice_GNRL3.wav"
+  ],
+  "windowo": [
+   "designers-choice-complete",
+   "WNDWPlas-Samsung Galaxy Smartphone, CU_Double Hung Window, Slide Open, Close_Nicholas Judy_TDC.wav"
+  ],
+  "crowd": [
+   "Red_Library_Footsteps_4",
+   "R20-06-Crowd Walks on Sidewalk.wav"
+  ],
+  "pages": [
+   "Red_Library_Foley_Props_2",
+   "R17-54-Turning Magazine Pages.wav"
+  ],
+  "boxflap": [
+   "designers-choice-complete",
+   "OBJCont-Blue Snowball Microphone, CU_Box, Cardboard, Lift Flaps, Close, Open, Slow, Fast_Nicholas Judy_TDC.wav"
+  ],
+  "dryer": [
+   "designers-choice-complete",
+   "MACHAppl-Samsung Galaxy Smartphone, CU_Dryer, Running_Nicholas Judy_TDC.wav"
+  ],
+  "breathd": [
+   "designers-choice-complete",
+   "HMNBrth-Blue Snowball Microphone_Breathing, Deep, Inhale, Exhale_Nicholas Judy_TDC.wav"
   ]
  },
  "cut": {
@@ -1473,6 +1533,297 @@
    {
     "db": -7,
     "out": 0.08
+   }
+  ],
+  "bat_fall": [
+   "board1",
+   [
+    [
+     0.0,
+     1.3
+    ]
+   ],
+   "one",
+   {
+    "db": -3,
+    "out": 0.2
+   }
+  ],
+  "bat_tap": [
+   "board5",
+   [
+    [
+     0.0,
+     0.95
+    ]
+   ],
+   "one",
+   {
+    "db": -10,
+    "out": 0.2
+   }
+  ],
+  "bat_roll": [
+   "wagon",
+   [
+    [
+     4.2,
+     10.6
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "in": 0.25,
+    "out": 1.6,
+    "hp": 140
+   }
+  ],
+  "spoon": [
+   "bowl",
+   [
+    [
+     0.35,
+     1.2
+    ],
+    [
+     2.75,
+     3.6
+    ],
+    [
+     7.05,
+     8.1
+    ],
+    [
+     9.25,
+     10.4
+    ],
+    [
+     17.5,
+     18.4
+    ]
+   ],
+   "one",
+   {
+    "db": -14,
+    "out": 0.15,
+    "hp": 140
+   }
+  ],
+  "lid_open": [
+   "lid",
+   [
+    [
+     0.02,
+     0.95
+    ]
+   ],
+   "one",
+   {
+    "db": -10,
+    "out": 0.2
+   }
+  ],
+  "lid_shut": [
+   "lid",
+   [
+    [
+     3.2,
+     3.9
+    ]
+   ],
+   "one",
+   {
+    "db": -10,
+    "out": 0.15
+   }
+  ],
+  "pot_lid": [
+   "potlid",
+   [
+    [
+     4.25,
+     5.2
+    ],
+    [
+     9.65,
+     10.5
+    ]
+   ],
+   "one",
+   {
+    "db": -12,
+    "out": 0.2
+   }
+  ],
+  "gas_on": [
+   "gason",
+   [
+    [
+     0.0,
+     2.6
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "out": 0.9
+   }
+  ],
+  "gas": [
+   "gas",
+   [
+    [
+     0.2,
+     5.0
+    ]
+   ],
+   "loop",
+   {
+    "db": -34
+   }
+  ],
+  "kids": [
+   "kids",
+   [
+    [
+     1.0,
+     27.0
+    ]
+   ],
+   "loop",
+   {
+    "db": -30,
+    "hp": 160
+   }
+  ],
+  "glass_hit": [
+   "glassk",
+   [
+    [
+     33.15,
+     34.1
+    ],
+    [
+     34.65,
+     35.4
+    ],
+    [
+     35.3,
+     36.2
+    ]
+   ],
+   "one",
+   {
+    "db": -2,
+    "out": 0.25,
+    "lp": 3200
+   }
+  ],
+  "window_up": [
+   "windowo",
+   [
+    [
+     2.55,
+     4.6
+    ]
+   ],
+   "one",
+   {
+    "db": -9,
+    "in": 0.03,
+    "out": 0.25
+   }
+  ],
+  "crowd_steps": [
+   "crowd",
+   [
+    [
+     1.5,
+     18.5
+    ]
+   ],
+   "loop",
+   {
+    "db": -32
+   }
+  ],
+  "page": [
+   "pages",
+   [
+    [
+     0.95,
+     1.75
+    ],
+    [
+     2.5,
+     3.05
+    ],
+    [
+     4.3,
+     5.0
+    ],
+    [
+     6.4,
+     7.1
+    ]
+   ],
+   "one",
+   {
+    "db": -13,
+    "out": 0.12
+   }
+  ],
+  "box_open": [
+   "boxflap",
+   [
+    [
+     4.6,
+     6.1
+    ],
+    [
+     11.0,
+     12.9
+    ]
+   ],
+   "one",
+   {
+    "db": -11,
+    "out": 0.25,
+    "in": 0.03
+   }
+  ],
+  "dryer": [
+   "dryer",
+   [
+    [
+     1.0,
+     16.0
+    ]
+   ],
+   "loop",
+   {
+    "db": -36,
+    "lp": 2600
+   }
+  ],
+  "breath": [
+   "breathd",
+   [
+    [
+     0.0,
+     1.62
+    ],
+    [
+     1.6,
+     2.95
+    ]
+   ],
+   "one",
+   {
+    "db": -20,
+    "in": 0.12,
+    "out": 0.35
    }
   ]
  }

@@ -17,7 +17,7 @@ var snd_open := ""
 var snd_shut := ""
 var bus := ""
 var db := -10.0
-var _far := false
+var _side := 0.0
 
 func setup(game, name: String, nodes: Array, h: Vector3, width: Vector3, ang: float) -> Door:
 	g = game
@@ -39,10 +39,14 @@ func open(quiet := false) -> void:
 	if want > 0.0:
 		return
 	want = 1.0
-	_far = false
+	_side = side()
 	g.place.gate(id, false)
 	if snd_open != "" and not quiet:
 		g.sfx.play(snd_open, db, mid() + Vector3.UP, bus)
+
+# 내가 선 쪽
+func side() -> float:
+	return signf((b0.x - a0.x) * (g.feet.z - a0.z) - (b0.z - a0.z) * (g.feet.x - a0.x))
 
 func shut(quiet := false) -> void:
 	if want == 0.0:
@@ -56,7 +60,7 @@ func shut(quiet := false) -> void:
 func tick(dt: float) -> void:
 	if auto and want > 0.0 and k >= 1.0:
 		var d := Vector2(g.feet.x - mid().x, g.feet.z - mid().z).length()
-		if d > 1.5:
+		if d > (1.5 if side() != _side else 2.6):          # 지나갔으면 곧 닫히고, 열어 놓고 서 있으면 멀어져야 닫힌다
 			shut()
 	if k == want:
 		return
