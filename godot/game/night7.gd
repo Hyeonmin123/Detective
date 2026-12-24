@@ -191,6 +191,7 @@ func n7_table(first: bool) -> void:
 	elif v == "none":
 		await _none()
 		g.save["retry"] = "n7_table"
+		g.save["hung"] = 7
 		g.jump = "end3"
 	else:
 		await _three()
@@ -314,6 +315,7 @@ func _own(t: String) -> String:
 
 # 펜을 내려놓았다. 집주인은 기다린다. 다시 들 수도 있다
 func _pen_down() -> String:
+	did.erase("open")
 	sfx.play("put_hard", -18.0, pen.global_position)
 	it_.eyes_on = me
 	g.spot("open", func(): return bk.global_position + Vector3(0, 0.02, 0), "펜 다시 들기", 1.7, 0.3, 12.0)

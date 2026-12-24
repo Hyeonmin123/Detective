@@ -709,6 +709,7 @@ func finish_night(v: String, out: String) -> void:
 	if v == "none":                                # 아무것도 적지 않고 걸었다: 빈방
 		g.note("[안 적고 걸었다]")
 		g.save["retry"] = g.save.get("at", "")
+		g.save["hung"] = day_
 		await hang_up()
 		await sleep_(false)
 		g.jump = "end3"

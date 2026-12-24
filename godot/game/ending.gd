@@ -287,7 +287,7 @@ func end3(_first: bool) -> void:
 	door402.shut()
 	await until(func(): return door402.k == 0.0, 3.0)
 	await do_("tag402", func(): return door402.mid() + Vector3(-0.12, 1.42, 0.08), "꼬리표 읽기", "문에 달린 꼬리표 읽기", "", 0.22, 1.9)
-	await read(["일곱째 날.", "402호.", my_name() + "."], "tag", 1.6)
+	await read([DAYS[int(g.save.get("hung", 7)) - 1] + ".", "402호.", my_name() + "."], "tag", 1.6)
 	await _lamp_man()
 	clear_made()
 	await tag_card("빈방")
