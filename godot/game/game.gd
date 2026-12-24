@@ -125,6 +125,8 @@ func _ready() -> void:
 	cl.add_child(post)
 	hud = Hud.new()
 	hud.setup(_font("Regular"), _font("Medium"), _font("SemiBold"))
+	if _args.has("auto") or _args.has("shots") or _args.has("keys"):
+		hud.settings = ""
 	hud.load_settings()
 	hud.black = 1.0
 	cl.add_child(hud)

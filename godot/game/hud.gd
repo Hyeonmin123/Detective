@@ -541,11 +541,11 @@ func back() -> void:
 	elif pause:
 		pause = false
 
-const SETTINGS := "user://settings.cfg"
+var settings := "user://settings.cfg"      # 점검할 때는 비워서 읽지도 쓰지도 않는다
 
 func load_settings() -> void:
 	var cf := ConfigFile.new()
-	if cf.load(SETTINGS) == OK:
+	if settings != "" and cf.load(settings) == OK:
 		sens = clampf(float(cf.get_value("mouse", "sens", 1.0)), 0.2, 3.0)
 		captions = bool(cf.get_value("sound", "captions", true))
 		soft = bool(cf.get_value("scene", "soft", false))
@@ -555,7 +555,8 @@ func _save_settings() -> void:
 	cf.set_value("mouse", "sens", sens)
 	cf.set_value("sound", "captions", captions)
 	cf.set_value("scene", "soft", soft)
-	cf.save(SETTINGS)
+	if settings != "":
+		cf.save(settings)
 
 func _set_sens(d: float) -> void:
 	sens = clampf(snappedf(sens + d, 0.1), 0.2, 3.0)
