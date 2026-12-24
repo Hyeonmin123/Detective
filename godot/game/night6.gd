@@ -462,7 +462,7 @@ func n6_ledger(first: bool) -> void:
 		add("Chair", Transform3D(Basis(Vector3.UP, 0.0), CHAIR), 1)
 		cup_ = add("CupDown", Transform3D(Basis(), WASHED), 4)
 		g.free = true
-	var tag := add("NameTag", Transform3D(Basis(Vector3.UP, 0.25), CHAIR + Vector3(0.02, 0.452, 0.02)), 1)
+	var tag := add("NameTag", Transform3D(Basis(Vector3.UP, 0.25), CHAIR + Vector3(0.02, 0.470, 0.02)), 1)
 	room_door()
 	_light_loop()
 	door402.leaves.append([ledger_book, LEDGER_ON])

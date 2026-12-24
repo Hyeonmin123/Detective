@@ -159,6 +159,15 @@ func doors_gone(day: int) -> void:
 		wall(no, no in out or (no == "401" and day >= 7 and paid("isul")))
 	front(day < 4)
 
+# 벽이던 자리에 문이 모두 돌아온다
+func doors_back() -> void:
+	for f in [1, 2, 3, 4]:
+		for i in range(1, 7):
+			var no := "%d0%d" % [f, i]
+			if g.place.has("UNIT_" + no):
+				wall(no, false)
+	front(true)
+
 # 유리문. 문 씨가 낸 뒤로는 벽이다
 func front(on: bool) -> void:
 	for n in ["GLASSDOOR", "GLASS_L", "GLASS_R"]:
@@ -370,8 +379,9 @@ func set_clock(n: Node3D, h: int, m: int) -> void:
 			o.rotation = Vector3(0, 0, -fmod(s, e[1]) / e[1] * TAU)
 
 # ================= 이름 =================
+var whole := false                             # 일곱째 밤부터: 낸 것이 모두 돌아와 있다
 func my_name() -> String:
-	return "" if paid("noname") else (g.player_name if g.player_name != "" else "(이름)")
+	return "" if paid("noname") and not whole else (g.player_name if g.player_name != "" else "(이름)")
 
 # ================= 401호의 벽 =================
 const TIMES := ["201호", "304호", "203호", "101호", "206호", "301호", "204호", "305호", "202호"]    # 앞선 아홉 주에 내가 살던 방
@@ -698,6 +708,7 @@ func past_rows(day: int) -> void:
 func finish_night(v: String, out: String) -> void:
 	if v == "none":                                # 아무것도 적지 않고 걸었다: 빈방
 		g.note("[안 적고 걸었다]")
+		g.save["retry"] = g.save.get("at", "")
 		await hang_up()
 		await sleep_(false)
 		g.jump = "end3"

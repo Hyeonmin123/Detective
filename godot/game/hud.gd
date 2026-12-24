@@ -15,6 +15,7 @@ var line_c := {}                     # 다른 사람의 말 {who, t, at, until}
 var hear_c := {}                     # 소리
 var prompt := {}                     # {keys, t}
 var black := 0.0
+var white := 0.0                     # 마지막 장면: 화면이 하얘진다
 var big := {}                        # 까만 화면의 글 {t, a, k}
 var marks: Array = []
 var arrow := 0.0
@@ -92,6 +93,8 @@ func _draw() -> void:
 		_draw_paper()
 	if black > 0.0:
 		fill(FULL, Color(0, 0, 0, black))
+	if white > 0.0:
+		fill(FULL, Color(0.97, 0.965, 0.95, white))
 	if black < 0.98:
 		_shade()
 		if paper.is_empty():
@@ -144,7 +147,7 @@ func _draw_big() -> void:
 	var a: float = big["a"]
 	if big["k"] == "title":
 		at(Vector2(160, 120), 1.0)
-		tf(MJB, 0, 22, "세", 64.0, Color(0.90, 0.88, 0.84, a), 1)
+		tf(MJB, 0, 22, "세", 64.0, Color(0.90, 0.88, 0.84, a) if white < 0.5 else Color(0.09, 0.08, 0.08, a), 1)
 	else:
 		tf(MJ, 160, 122, big["t"], 11.0, Color(0.86, 0.85, 0.82, a), 1)
 	at()
@@ -445,6 +448,9 @@ func _draw_paper() -> void:
 	for t in paper.get("terms", TERMS):
 		for l in fwrap(MJ, t, 9.6, PW - 46):
 			tf(MJ, x0 + 3, y2, l, 9.6, ik)
+			var mk: String = paper.get("mark", "")
+			if mk != "" and l.contains(mk):                       # 다시 읽으니 눈에 들어오는 말
+				dr(Rect2(x0 + 3 + fw(MJ, l.left(l.find(mk)), 9.6), y2 + 3.0, fw(MJ, mk, 9.6), 0.9), Color(0.69, 0.13, 0.11, 0.85 * a * float(paper.get("mark_k", 1.0))))
 			y2 += 14.2
 		y2 += 5.0
 	tf(MJ, x0 + 2, 238, "위 내용에 동의합니다.", 8.4, Color(ik, 0.85 * a))
@@ -544,6 +550,8 @@ func _draw_ledger() -> void:
 	if paper.has("own_t"):
 		var ot: String = paper["own_t"]
 		tf(PEN, 74, 280, ot.left(ceili(ot.length() * float(paper["own_k"]))), 18.0, Color(INK, a))
+		if float(paper.get("own_sk", 0.0)) > 0.0:
+			_stamp(Vector2(171, 273.5), "모자람.", a * float(paper["own_sk"]), 1)
 	var rows: Array = (paper["rows"] as Array).slice(-7)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
