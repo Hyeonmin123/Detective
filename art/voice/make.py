@@ -1,7 +1,6 @@
-# 「세」의 목소리 3단계: 고른 연기(take/<id>.flac)를 다듬어 게임에 넣는다. 내 말(me)은 소리가 없다
-#   1. act.py   act.json에 적은 사람과 연기 지시로 줄마다 여러 번 연기하게 한다 (Qwen3-TTS VoiceDesign, Apache 2.0)
-#   2. same.py  who/<사람>.flac을 견본으로, 연기는 두고 목소리만 한 사람으로 맞춘다 (Chatterbox, MIT)
-#   3. make.py  → godot/game/voice/<id>.ogg, lines.json (글, 길이, 입 움직임)      pip install soundfile scipy
+# 「세」의 목소리 2단계: 고른 소리(take/<id>.flac)를 다듬어 게임에 넣는다. 내 말(me)은 소리가 없다
+#   1. read.py  사람이 녹음한 목소리(who/<사람>.flac)로, act.json의 말투대로 대사를 읽힌다
+#   2. make.py  → godot/game/voice/<id>.ogg, lines.json (글, 길이, 입 움직임)      pip install soundfile scipy
 import os, json, numpy as np, soundfile as sf
 from scipy.signal import butter, sosfilt
 here = os.path.dirname(os.path.abspath(__file__)); dst = os.path.normpath(f'{here}/../../godot/game/voice')
