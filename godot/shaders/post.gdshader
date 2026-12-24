@@ -14,6 +14,8 @@ uniform float film_gain = 1.0;
 uniform float film_grain = 0.042;
 uniform float film_vign = 0.5;
 uniform float film_steps = 52.0;   // 색 단계. 클수록 점무늬가 옅어진다
+uniform float gray = 0.0;   // 색깔을 낸 뒤: 흑백
+uniform vec4 keep = vec4(0.0);   // 흑백 화면에서 색이 남는 자리 (가운데 x y, 반지름 x y)
 uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -33,7 +35,12 @@ vec3 fearful(vec3 c, vec2 uv) {
 
 vec3 filmic(vec3 c, vec2 uv, vec2 px) {
 	float l = dot(c, vec3(0.3, 0.59, 0.11));
-	c = mix(vec3(l), c, film_sat);
+	float sat = film_sat;
+	if (gray > 0.5 && keep.z > 0.0) {
+		vec2 k = (uv - keep.xy) / keep.zw;
+		sat = 1.15 * (1.0 - smoothstep(0.80, 1.0, max(abs(k.x), abs(k.y))));
+	}
+	c = mix(vec3(l), c, sat);
 	c = max(c - film_toe, 0.0) / (1.0 - film_toe) * film_gain;
 	c = mix(c, c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0)), 0.45);
 	c = c / (1.0 + max(c - 0.72, 0.0) * 0.9);                      // 밝은 데가 하얗게 타지 않게 누른다

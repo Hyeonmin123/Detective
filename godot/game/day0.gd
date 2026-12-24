@@ -733,7 +733,6 @@ func water(first: bool) -> void:
 	self.beer_can = beer
 
 static var IN_HAND2 := Transform3D(Basis.from_euler(Vector3(0.1, 0.3, -0.08)), Vector3(0.17, -0.24, -0.42))
-const FRIDGE_A := 1.75
 var beer_can: Node3D
 
 func startled() -> void:
@@ -745,20 +744,6 @@ func startled() -> void:
 	await wait(0.5)
 	taeo.reach("L", 0.0)
 	taeo.reach("R", 1.0, Vector3(-0.17, 1.10, 0.33))
-
-func fridge_glow(on: bool) -> void:
-	for m in g.place.mats("GLOW_FRIDGE"):
-		if not m.has_meta("e0"):
-			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
-		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
-	if on and fridge_lamp == null:
-		fridge_lamp = Lamps.make({"type": "omni", "color": "#f4f0d8", "energy": 1.6, "pos": [6.36, 8.98, -1.30], "shadow": false, "range": 1.6, "decay": 1.4})
-		fridge_lamp.light_cull_mask = 4 | LIT
-		g.place.add_child(fridge_lamp)
-	if fridge_lamp:
-		fridge_lamp.visible = on
-
-var fridge_lamp: Light3D
 
 func go_home() -> void:
 	taeo.eyes_on = null

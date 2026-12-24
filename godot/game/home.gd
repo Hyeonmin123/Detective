@@ -93,6 +93,34 @@ func sensor_loop() -> void:
 func fridge_near() -> void:
 	sfx.near("fridge", "cooler", Vector3(6.4, 8.6, -1.3), -6.0, 0.8)
 
+func fridge_glow(on: bool) -> void:
+	for m in g.place.mats("GLOW_FRIDGE"):
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+	if on and fridge_lamp == null:
+		fridge_lamp = Lamps.make({"type": "omni", "color": "#f4f0d8", "energy": 1.6, "pos": [6.36, 8.98, -1.30], "shadow": false, "range": 1.6, "decay": 1.4})
+		fridge_lamp.light_cull_mask = 4 | LIT
+		g.place.add_child(fridge_lamp)
+	if fridge_lamp:
+		fridge_lamp.visible = on
+
+var fridge_lamp: Light3D
+
+# 냉장고 문을 여닫는다
+const FRIDGE_A := 1.75
+func fridge(on: bool, sec := 0.75) -> void:
+	var fd: Node3D = g.place.find("FRIDGE_DOOR")
+	if not fd.has_meta("shut"):
+		fd.set_meta("shut", fd.transform)
+	var r0: Transform3D = fd.get_meta("shut")
+	sfx.play("fridge_open" if on else "fridge_shut", -8.0, Vector3(6.2, 8.8, -1.3))
+	if on:
+		fridge_glow(true)
+	await slide(0.0 if on else 1.0, 1.0 if on else 0.0, sec, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
+	if not on:
+		fridge_glow(false)
+
 func in_room(first: bool) -> void:
 	if not first:
 		return

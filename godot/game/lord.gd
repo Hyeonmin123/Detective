@@ -5,7 +5,20 @@ class_name Lord
 extends RefCounted
 
 # [소리, 모델 이름, 크기 더하기, 빠르기]
-const SHOES := [["step_dress", "DRESS", 0.0, 0.94], ["step_boot", "BOOT", 0.0, 0.92], ["step_bare", "BARE", 1.0, 0.95], ["step_sandal", "SANDAL", -1.0, 1.04], ["step_shoe", "KID", 0.0, 1.22]]
+const SHOES_ := [["step_dress", "DRESS", 0.0, 0.94], ["step_boot", "BOOT", 0.0, 0.92], ["step_bare", "BARE", 1.0, 0.95], ["step_sandal", "SANDAL", -1.0, 1.04], ["step_shoe", "KID", 0.0, 1.22]]
+
+const SQUEAK := ["step_squeak", "KID", -3.0, 0.97]      # 태오의 새 운동화
+const SLIP := ["step_slip", "SANDAL", 0.0, 0.96]        # 이설의 슬리퍼
+var SHOES: Array = SHOES_
+var day := 1:                                   # 둘째 밤부터 태오의 운동화가, 이설을 덮은 뒤로 슬리퍼가 섞인다
+	set(v):
+		day = v
+		SHOES = SHOES_.duplicate()
+		if v >= 2:
+			SHOES.insert(2, SQUEAK)
+			SHOES.append(SQUEAK)
+		if v >= 6:
+			SHOES.insert(1, SLIP)
 
 var a: Home
 var at := Vector3.ZERO

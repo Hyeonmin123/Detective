@@ -59,6 +59,9 @@ func setup(fr: Font, fm: Font, fb: Font) -> void:
 func picking() -> bool:
 	return not paper.is_empty() and (paper.get("write", false) or paper.get("choose", false))
 
+signal picked(i: int)
+var picks: Array = []                # 고를 말. 숫자 키로 고른다
+
 func blocking() -> bool:
 	return title or pause or not paper.is_empty() or black > 0.5
 
@@ -97,6 +100,7 @@ func _draw() -> void:
 	if black < 0.5:
 		if paper.is_empty():
 			_draw_marks()
+		_draw_picks()
 		_draw_prompt()
 	_draw_big()
 	if busy_t != "":
@@ -339,6 +343,63 @@ func _keycap(x: float, y: float, k: String) -> float:
 	at()
 	return w
 
+# 고를 말: 화면 오른쪽 가운데에 차례로 놓는다
+func _draw_picks() -> void:
+	if picks.is_empty():
+		return
+	var y := 150.0 - picks.size() * 9.0
+	for i in picks.size():
+		var w := tw(picks[i]) * 0.92 + 22.0
+		dr(Rect2(160 - w / 2 - 4, y - 2.0, w + 8, 14.0), Color(0, 0, 0, 0.55))
+		at(Vector2(160 - w / 2, y), 0.92)
+		_keycap(0, 0.6, str(i + 1))
+		tx(18, 0, picks[i], Color(1, 1, 1, 0.95), 9, 1.2)
+		at()
+		busy.append(Rect2(160 - w / 2 - 4, y - 2.0, w + 8, 14.0))
+		y += 18.0
+
+# ---------- 쪽지와 꼬리표 ----------
+# style: [너비, 높이, 바탕, 글씨 색, 글씨 크기, 줄 간격, 글꼴]
+const STYLE := {
+	"memo": [168.0, 118.0, Color(0.93, 0.87, 0.52), Color(0.14, 0.15, 0.24), 19.0, 23.0, "pen"],
+	"wall": [286.0, 214.0, Color(0.74, 0.72, 0.65), Color(0.12, 0.11, 0.14), 14.5, 18.6, "pen"],
+	"book": [190.0, 190.0, Color(0.84, 0.80, 0.68), Color(0.13, 0.13, 0.17), 17.0, 23.0, "pen"],
+	"tag": [150.0, 74.0, Color(0.80, 0.68, 0.46), Color(0.16, 0.12, 0.08), 15.0, 20.0, "pen"],
+	"job": [168.0, 126.0, Color(0.90, 0.89, 0.84), Color(0.12, 0.12, 0.12), 15.0, 21.0, "mj"],
+	"page": [200.0, 200.0, Color(0.87, 0.84, 0.76), Color(0.15, 0.14, 0.13), 11.5, 17.0, "mj"],
+}
+
+func _draw_note() -> void:
+	var a: float = paper["a"]
+	var st: Array = STYLE[paper["style"]]
+	var ls: Array = paper["lines"]
+	var w: float = st[0]
+	var h: float = maxf(st[1], ls.size() * float(st[5]) + 34.0)
+	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
+	var o := Vector2(160 - w / 2, 108 - h / 2 + (1.0 - a) * 46.0)
+	if h > 210.0:
+		o.y = 6.0 + (1.0 - a) * 46.0
+	dr(Rect2(o + Vector2(3, 4), Vector2(w, h)), Color(0, 0, 0, 0.35 * a))
+	fill(Rect2(o, Vector2(w, h)), Color(st[2], a))
+	grad(Rect2(o + Vector2(0, h - 40), Vector2(w, 40)), Color(0.30, 0.24, 0.14, 0.0), Color(0.30, 0.24, 0.14, 0.18 * a))
+	if paper["style"] == "tag":
+		fill(Rect2(o + Vector2(8, h / 2 - 4), Vector2(8, 8)), Color(0.10, 0.08, 0.06, a))
+	if paper["style"] == "book":
+		for i in 9:
+			dr(Rect2(o.x + 12, o.y + 31 + i * float(st[5]), w - 24, 0.5), Color(0.40, 0.25, 0.20, 0.35 * a))
+	var f: Font = PEN if st[6] == "pen" else MJ
+	var y := o.y + (h - ls.size() * float(st[5])) / 2 + float(st[5]) * 0.74
+	if paper["style"] in ["book", "wall", "page"]:
+		y = o.y + 12.0 + float(st[5]) * 0.74
+	for l in ls:
+		var t: String = l if l is String else l[0]
+		var c: Color = st[3] if l is String else Color(l[1])
+		var x := o.x + (22.0 if paper["style"] == "tag" else 14.0)
+		tf(f, x, y, t, st[4], Color(c, a))
+		if not l is String and l.size() > 2:                       # 줄을 그은 글
+			dr(Rect2(x - 2, y - float(st[4]) * 0.30, fw(f, t, st[4]) + 5, 1.1), Color(0.55, 0.10, 0.08, 0.85 * a))
+		y += float(st[5])
+
 # ---------- 계약서 ----------
 const TERMS := ["하나. 임차인은 새벽 세 시부터 네 시까지의 시간을 임대인에게 빌려준다.",
 	"둘. 그동안 임차인은 자기 문 앞에 서서 문을 본다. 돌아보지 않는다.",
@@ -350,6 +411,9 @@ const NAME_AT := Vector2(70, 258)         # 종이 안의 이름 칸
 func _draw_paper() -> void:
 	if paper.get("kind", "") == "ledger":
 		_draw_ledger()
+		return
+	if paper.get("kind", "") == "note":
+		_draw_note()
 		return
 	var a: float = paper["a"]
 	var z: float = paper["zoom"]
@@ -371,14 +435,14 @@ func _draw_paper() -> void:
 	var x0 := 20.0
 	tf(MJB, PW / 2, 31, "임대차 계약서", 15.0, ik, 1)
 	dr(Rect2(x0, 40, PW - 40, 0.8), Color(ik, 0.7 * a))
-	var rows := [["소재지", "무상빌라 402호"], ["보증금", "없음"], ["월세", "금 오만 원"]]
+	var rows := [["소재지", "무상빌라 " + String(paper.get("room", "402호"))], ["보증금", "없음"], ["월세", "금 오만 원"]]
 	for i in rows.size():
 		tf(MJB, x0 + 2, 55 + i * 14.5, rows[i][0], 9.0, ik)
 		tf(MJ, x0 + 46, 55 + i * 14.5, rows[i][1], 9.4, ik)
 		dr(Rect2(x0, 59.5 + i * 14.5, PW - 40, 0.35), Color(ik, 0.45 * a))
 	tf(MJB, x0 + 2, 110, "특약 사항", 9.6, ik)
 	var y2 := 126.0
-	for t in TERMS:
+	for t in paper.get("terms", TERMS):
 		for l in fwrap(MJ, t, 9.6, PW - 46):
 			tf(MJ, x0 + 3, y2, l, 9.6, ik)
 			y2 += 14.2
@@ -388,7 +452,7 @@ func _draw_paper() -> void:
 	dr(Rect2(NAME_AT.x - 6, NAME_AT.y + 4, 110, 0.5), Color(ik, 0.7 * a))
 	tf(MJB, x0 + 2, NAME_AT.y + 21, "임대인", 9.4, ik)
 	dr(Rect2(NAME_AT.x - 6, NAME_AT.y + 25, 110, 0.5), Color(ik, 0.7 * a))
-	_pressed(a * smoothstep(0.35, 1.0, z))
+	_pressed(a * smoothstep(0.35, 1.0, z), paper.get("press", ""))
 	if paper["name"] != "":
 		tf(PEN, NAME_AT.x, NAME_AT.y + 1.0, paper["name"], 19.0, Color(INK, a))
 	at()
@@ -412,8 +476,15 @@ func _draw_paper() -> void:
 # 앞 장에 눌러쓴 글씨 자국: 같은 자리에 겹겹이 나 있어 읽을 수 없다
 const PRESS := ["ㄴㅣㅇㅅ", "ㅎㅓㄴ", "ㅇㅣㄱㅜ", "ㅈㅡㅎ", "ㅅㅜㅇㅁ", "ㄱㅣㄹㅇ", "ㅁㅏㅈ", "ㅇㅗㄴㅣ", "ㄷㅏㅎ"]
 
-func _pressed(a: float) -> void:
+# name이 있으면 자국이 읽힌다. 모두 내 이름이다
+func _pressed(a: float, name_ := "") -> void:
 	if a <= 0.0:
+		return
+	if name_ != "":
+		for i in 9:
+			var q := NAME_AT + Vector2(-8.0 + (i % 3) * 17.0, -20.0 + i * 3.4)
+			tf(PEN, q.x + 0.45, q.y + 0.45, name_, 19.0, Color(1.0, 0.98, 0.90, 0.30 * a), 0, -0.05 + 0.013 * i)
+			tf(PEN, q.x, q.y, name_, 19.0, Color(0.36, 0.30, 0.20, 0.30 * a), 0, -0.05 + 0.013 * i)
 		return
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 403
@@ -435,19 +506,25 @@ func write(on: bool) -> void:
 
 func sign_it() -> void:
 	var t := edit.text.strip_edges()
+	if t != "" and paper.get("typing", false):
+		paper["typing"] = false
+		edit.release_focus()
+		edit.visible = false
+		chose.emit(t)
+		return
 	if t == "" or not paper.get("write", false):
 		return
 	signed.emit(t)
 
 # ---------- 장부 ----------
-signal chose(yes: bool)
+signal chose(v: Variant)              # 고른 차례(int), 그만두면 -1, 직접 쓰면 글(String)
 
 # rows: [{d 날, t 물건, k 쓴 만큼, s 도장, sk 도장이 찍힌 만큼}]. 맨 아래 '직접 쓰기'는 늘 비어 있다
 func _draw_ledger() -> void:
 	var a: float = paper["a"]
 	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
 	var k := 0.755
-	var x0 := (160.0 if not paper.get("choose", false) and paper.get("item", "") == "" else 136.0) - PW * k / 2
+	var x0 := (160.0 if paper.get("opts", []).is_empty() else 136.0) - PW * k / 2
 	at(Vector2(x0, 6.0 + (1.0 - a) * 60.0), k)
 	dr(Rect2(-1, 5, PW + 8, PH + 1), Color(0, 0, 0, 0.35 * a))
 	fill(Rect2(-6, -3, PW + 10, PH + 6), Color(0.16, 0.105, 0.09, a))
@@ -464,7 +541,10 @@ func _draw_ledger() -> void:
 		dr(Rect2(14, 57 + i * 28.0, PW - 28, 0.6), ln)
 	tf(MJ, 16, 281, "직접 쓰기", 9.0, Color(rd, 0.8 * a))
 	dr(Rect2(64, 284, PW - 80, 0.6), ln)
-	var rows: Array = paper["rows"]
+	if paper.has("own_t"):
+		var ot: String = paper["own_t"]
+		tf(PEN, 74, 280, ot.left(ceili(ot.length() * float(paper["own_k"]))), 18.0, Color(INK, a))
+	var rows: Array = (paper["rows"] as Array).slice(-7)
 	for i in rows.size():
 		var r: Dictionary = rows[i]
 		var y := 78.0 + i * 28.0
@@ -476,8 +556,28 @@ func _draw_ledger() -> void:
 			_stamp(Vector2(171, y - 6.5), r["s"], a * float(r["sk"]), i)
 	at()
 	if paper.get("choose", false):
-		_btn(Rect2(222, 96, 90, 18), "%s 적기" % paper["item"], func(): chose.emit(true), true)
-		_btn(Rect2(222, 119, 90, 18), "그만두기", func(): chose.emit(false))
+		var ops: Array = paper["opts"]
+		var y1 := 107.0 - ops.size() * 11.5
+		for i in ops.size():
+			_btn(Rect2(222, y1, 90, 18), ops[i][0], func(): chose.emit(i), true)
+			y1 += 23.0
+		_btn(Rect2(222, y1, 90, 18), paper.get("quit", "그만두기"), func(): chose.emit(-1))
+		if paper.get("own", false):                 # 맨 아랫줄에 직접 쓴다 (일곱째 밤). 알려 주지는 않는다
+			var r := Rect2(x0 + 12 * k, 6.0 + 264 * k, (PW - 24) * k, 26 * k)
+			if not paper.get("typing", false):
+				if r.has_point(get_viewport().get_mouse_position()):
+					dr(Rect2(x0 + 64 * k, 6.0 + 284 * k, (PW - 80) * k, 1.0), Color(0.36, 0.17, 0.14, 0.9))
+				hit(r, func(): edit.text = ""; paper["typing"] = true)
+			else:
+				edit.visible = true
+				edit.scale = Vector2.ONE / WS
+				edit.position = Vector2(x0 + 70 * k, 6.0 + 262 * k)
+				edit.size = Vector2(134 * k, 25 * k) * WS
+				edit.add_theme_font_size_override("font_size", int(roundf(18.0 * k * WS)))
+				if not edit.has_focus():
+					edit.grab_focus()
+				if edit.text.strip_edges() != "":
+					_btn(Rect2(222, 208, 90, 18), "다 썼다", sign_it, true)
 
 func _stamp(p: Vector2, s: String, a: float, i: int) -> void:
 	var c := Color(0.69, 0.13, 0.11, 0.86 * a)

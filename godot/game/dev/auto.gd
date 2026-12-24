@@ -94,14 +94,19 @@ func _tick() -> void:
 		_look(g.spot_at("chair"), dt)
 		sat = _try("chair", dt)
 		return
-	if _beat() == "corridor" and not g.act.seen_out:      # 난간 앞에 가서 아래층을 내려다본다
+	if h.picks.size():                # 고를 말
+		pick_t += dt
+		if pick_t > 1.6:
+			pick_t = 0.0
+			h.picked.emit(mini(int(args.get("say", "0")), h.picks.size() - 1))
+	if _beat() == "corridor" and g.act.name == "night1" and not g.act.seen_out:      # 난간 앞에 가서 아래층을 내려다본다
 		var rail := Vector3(5.2, 8.1, 1.45)
 		if Vector2(g.feet.x - rail.x, g.feet.z - rail.z).length() > 0.3:
 			_walk(rail + Vector3(0, 1.0, 0), dt)
 		else:
 			_look(Vector3(5.6, 5.6, 6.0), dt, 0.9)
 		return
-	if (g.goals.is_empty() and _beat() != "search") or (g.still and g.seat == null):
+	if (g.goals.is_empty() and _plan().is_empty()) or (g.still and g.seat == null):
 		_idle(dt)
 		return
 	var id := _goal()
@@ -155,16 +160,30 @@ func _night(dt: float) -> bool:
 	var see := {"isul": Vector3(2.35, 9.45, 0.64), "taeo": Vector3(9.25, 9.6, 0.64), "door": Vector3(5.8, 9.45, 0.0), "climb": Vector3(5.8, 9.3, 0.0), "enter": Vector3(6.05, 9.2, -0.4),
 		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "feet": Vector3(5.6, 8.1, 0.2), "bell": Vector3(5.8, 9.2, 0.0),
 		"below": Vector3(2.35, 9.4, 0.64) if fmod(beat_t, 14.0) < 6.0 else Vector3(5.8, 9.3, 0.0), "home": Vector3(2.35, 9.4, 0.3) if beat_t < 4.5 else Vector3(9.25, 9.4, 0.3)}
-	if not see.has(b):
+	if g.act.get("cue") is Dictionary and g.act.cue.has("look"):
+		var c: Variant = g.act.cue["look"]
+		_look(c.call() if c is Callable else c, dt, 0.9)
+		return true
+	if not see.has(b) or g.seat == null and b != "home":
 		return false
 	if b == "down" and beat_t < 1.5:
 		return true
 	_look(see[b], dt, 0.8)
 	return true
 
+# 찾는 동안 누를 차례 (night.gd의 plan). 한 번은 틀리게 적어 본다. --none=3 이면 셋째 밤에 아무것도 안 적고 건다
+var pick_t := 0.0
+func _plan() -> Array:
+	if _beat() != "search":
+		return []
+	if args.has("none") and int(args["none"]) == g.act.day_:
+		return ["skip"]
+	return (g.act.plan as Array).filter(func(q): return g.spots.has(q))
+
 func _goal() -> String:
-	if _beat() == "search":            # 한 번은 틀리게 적어 본다
-		return "it:plant" if (g.act.rows as Array).is_empty() else "it:cup"
+	if _beat() == "search":
+		var p := _plan()
+		return p[0] if p.size() else ""
 	for q in g.goals:
 		if String(q).begins_with("put:"):
 			for k in PICK:
@@ -223,6 +242,8 @@ func _try(id: String, dt: float) -> bool:
 	if on_for > 0.55:
 		on_for = 0.0
 		g.press()
+		if "plan" in g.act:
+			(g.act.plan as Array).erase(id)
 		return true
 	return false
 
@@ -278,9 +299,20 @@ func _idle(dt: float) -> void:
 func _paper(dt: float) -> void:
 	var h: Hud = g.hud
 	paper_t += dt
-	if h.paper.get("kind", "") == "ledger":
+	if h.paper.get("kind", "") == "ledger" and not h.paper.get("opts", []).is_empty():
 		if h.paper["choose"] and paper_t > 2.0:
-			h.chose.emit(true)
+			var want := String(args.get("pick", "")).split(",")
+			var ops: Array = h.paper["opts"]
+			var n := 0
+			for i in ops.size():
+				if String(ops[i][2]) in want:
+					n = i
+			if h.paper.get("own", false) and args.has("own"):
+				h.chose.emit(String(args["own"]))
+			elif h.paper.get("own", false) and "none" in want:
+				h.chose.emit(-1)
+			else:
+				h.chose.emit(n)
 		elif not h.paper["choose"]:
 			paper_t = 0.0
 		return
@@ -296,7 +328,7 @@ func _paper(dt: float) -> void:
 			paper_t = 0.0
 			typed = 0
 			h.sign_it()
-	elif not h.prompt.is_empty() and paper_t > float(args.get("read", "7")):
+	elif not h.prompt.is_empty() and paper_t > float(args.get("read", "7" if h.paper.has("zoom") else "2.5")):
 		paper_t = 0.0
 		g.act.act("paper")
 

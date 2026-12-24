@@ -8,6 +8,7 @@ const WALK_SPEED := 1.45
 const FOV := 62.0
 const REACH := 1.75
 const DARK := 32                      # 등이 닿지 않아 까맣게만 보이는 것의 겹
+const MIRROR := 16384                 # 철문에 비친 모습에만 나오는 것의 겹 (mirror.gd)
 
 signal ticked
 var dt := 0.0
@@ -97,6 +98,7 @@ func _ready() -> void:
 	cam.near = 0.03
 	cam.far = 160.0
 	cam.fov = FOV
+	cam.cull_mask = 0xFFFFF & ~MIRROR
 	add_child(cam)
 	eye_light = OmniLight3D.new()
 	eye_light.light_color = Color(0.86, 0.95, 1.0)
@@ -111,7 +113,7 @@ func _ready() -> void:
 	key_light.light_specular = 0.0
 	key_light.light_energy = 0.0
 	key_light.visible = false
-	key_light.light_cull_mask = 8 | 16
+	key_light.light_cull_mask = 8 | 16 | 128 | 512 | 2048
 	add_child(key_light)
 	sfx = Snd.new()
 	sfx.process_mode = Node.PROCESS_MODE_PAUSABLE
@@ -216,13 +218,18 @@ func start(slot: String) -> void:
 		from = slot.substr(3)
 	else:
 		save = {}
+	if save.is_empty() and from != "" and _args.has("put"):          # 확인용: 앞에서 고른 것을 정해 두고 시작한다 --put=mom,isul
+		for k in String(_args["put"]).split(","):
+			save[k] = true
+	gray = save.get("color", false)
 	while _args.has("auto") and _todo.size():          # 찍을 때마다 때가 같게
 		await get_tree().process_frame
 	_play(from)
 
 # 이야기의 차례. 저장한 자리(STEPS)가 있는 장면부터 끝까지 잇는다
-const ACTS := ["day0", "night1"]
+static var ACTS: Array = ["day0", "night1", "day2", "night2", "day3", "night3", "day4", "night4", "day5", "deep", "night5", "day6", "night6", "day7", "night7", "ending"].filter(func(a): return ResourceLoader.exists("res://game/%s.gd" % a))
 var _acts := {}
+var jump := ""
 
 func _act(i: int) -> void:
 	if not _acts.has(i):
@@ -242,13 +249,16 @@ func _play(from: String) -> void:
 	while i < ACTS.size():
 		_act(i)
 		await act.run(from)
-		from = ""
+		from = jump                     # 다른 장면으로 건너뛴다 (장부를 비워 두면 '빈방')
+		jump = ""
 		i += 1
-	await act.card("line", "둘째 날은 아직 만들고 있습니다", 3.6)
-	await act.wait(0.4)
+		if from != "":
+			for k in ACTS.size():
+				if from.get_slice(".", 0) in load("res://game/%s.gd" % ACTS[k]).STEPS:
+					i = k
 	finish()
 
-# 만들어 둔 데까지 끝났다
+# 이야기가 끝났다. 처음 화면으로 돌아간다
 func finish() -> void:
 	note("== 끝")
 	if _args.has("auto"):
@@ -404,10 +414,10 @@ func lit(p: Person, e := 0.35, c := Color(0.86, 0.92, 0.80)) -> void:
 	key_e = e
 	key_light.light_color = c
 
-# 사람을 세운다
+# 사람을 세운다. k가 "clerk#2"처럼 번호가 붙으면 같은 모델을 하나 더 만든다
 func bring(k: String, at: Vector3, y: float) -> Person:
 	if not folk.has(k):
-		var n := await fetch("res://se/people/%s.glb" % k)
+		var n := await fetch("res://se/people/%s.glb" % k.get_slice("#", 0)) if not k.contains("#") else Place.read("res://se/people/%s.glb" % k.get_slice("#", 0), true)
 		var p := Person.new()
 		p.setup(self, k, n, 8)
 		folk[k] = p
@@ -422,6 +432,14 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	q.visible = true
 	q.follow = true
 	q.scale = Vector3.ONE
+	q.step_snd = ""
+	q.rail = false
+	q.held = null
+	q.auto_layer = false
+	for sd in ["L", "R"]:
+		q.arm[sd] = [0.0, 0.0, Vector3.ZERO]
+	q.wave = 0.0
+	q.talk = 0.0
 	q.set_layer(8)
 	q.put(at, y)
 	return q
@@ -448,17 +466,29 @@ func zone_at(p: Vector3) -> String:
 		return ""
 	if place.key == "bus":
 		return "bus"
-	if place.key == "alley":
+	if place.key.begins_with("alley"):
 		if p.x < -2.95 and p.z > 8.6 and p.z < 15.6:
 			return "store"
-		return "alley_night"
+		if place.key == "alley":
+			return "alley_night"
+		return "laundry" if p.x > 2.98 and p.z > 1.3 and p.z < 7.1 else place.key
+	if place.key != "villa":
+		return place.key
 	if p.y > 7.9 and p.z < -0.02 and p.x > 3.4 and p.x < 6.8:
 		return "room402"
+	if p.y > 7.9 and p.z < -0.02 and p.z > -7.2:
+		if p.x < 3.4 and place.parts.has("room401"):
+			return "room401"
+		if p.x > 6.8 and place.parts.has("room403"):
+			return "room403"
+	if p.y > 5.3 and p.y < 7.6 and p.z < -0.02 and p.x > 3.4 and p.x < 6.8 and place.parts.has("room302"):
+		return "room302"
 	if p.y < 1.0 and p.x > 6.8 and p.z < -0.05:
 		return "office"
 	return "villa"
 
 const MOOD_OF := {"office": "villa"}
+const PLAYER_LAYER := {"room402": 16, "room401": 128, "room403": 512, "room302": 2048}
 
 func _mood(now := false) -> void:
 	var z := zone_at(feet)
@@ -466,14 +496,21 @@ func _mood(now := false) -> void:
 		return
 	if z != _zone or now:
 		var m := Mood.of(MOOD_OF.get(z, z))
-		var part: String = {"store": "alley_night", "office": "villa"}.get(z, z)
+		var part: String = {"store": place.parts.keys()[0], "laundry": place.parts.keys()[0], "office": "villa"}.get(z, z)
 		m["_hemi"] = place.hemis[part]
+		if z in dark_zones:
+			m["_hemi"] = [m["_hemi"][0] * 0.16, m["_hemi"][1] * 0.12]
+			m["eye"] = 0.10
 		if z == "room402" and room_dark:
 			m["_hemi"] = [m["_hemi"][0] * 0.16, m["_hemi"][1] * 0.12]
 			m["eye"] = 0.10
 		if z == "villa" and hall_dark > 0.0:
 			m["_hemi"] = [(m["_hemi"][0] as Vector3).lerp(Vector3(0.095, 0.120, 0.160), hall_dark), (m["_hemi"][1] as Vector3).lerp(Vector3(0.040, 0.045, 0.055), hall_dark)]
 			m["eye"] = lerpf(float(m["eye"]), 0.11, hall_dark)
+		if sun > 0.0 and place.key == "villa":      # 창으로 낮빛이 든다
+			var up: Vector3 = Vector3(0.50, 0.53, 0.54).lerp(Vector3(0.50, 0.40, 0.33), 1.0 if sun < 0.6 else 0.0) * (1.0 if z != "villa" else 0.62)
+			m["_hemi"] = [(m["_hemi"][0] as Vector3) + up * sun, (m["_hemi"][1] as Vector3) + up * sun * 0.55]
+			m["eye"] = float(m["eye"]) * (1.0 - 0.7 * sun)
 		if z == "office":
 			m["_hemi"] = [m["_hemi"][0] * Vector3(1.5, 1.25, 0.95), m["_hemi"][1] * Vector3(1.5, 1.25, 0.95)]
 		mood_from = mood_now if not mood_now.is_empty() and not now else m
@@ -504,6 +541,15 @@ func _apply_mood() -> void:
 			o[k] = b
 	mood_now = o
 	Mood.apply(o, post.material)
+	var pm := post.material as ShaderMaterial
+	pm.set_shader_parameter("dread", dread)
+	if gray:                                 # 색깔을 냈다: 끝까지 흑백이다
+		pm.set_shader_parameter("film_sat", 0.0)
+		pm.set_shader_parameter("film_lo", Vector3.ONE * 0.96)
+		pm.set_shader_parameter("film_hi", Vector3.ONE)
+		pm.set_shader_parameter("gray", 1.0)
+	else:
+		pm.set_shader_parameter("gray", 0.0)
 	RenderingServer.global_shader_parameter_set("hemi_sky", o["_hemi"][0])
 	RenderingServer.global_shader_parameter_set("hemi_ground", o["_hemi"][1])
 	eye_light.light_energy = float(o["eye"])
@@ -529,6 +575,8 @@ func _process(delta: float) -> void:
 		for d in doors.values():
 			d.tick(dt)
 		for p in cast:
+			if p.auto_layer:
+				p.layer_to(PLAYER_LAYER.get(zone_at(p.at + Vector3.UP * 0.2), 8))
 			if p.visible:
 				p.tick(dt)
 	var was := int(tod)
@@ -537,6 +585,7 @@ func _process(delta: float) -> void:
 		_hands()
 	_camera(dt)
 	_find()
+	_jar()
 	ticked.emit()
 
 func _held(a: Key, b: Key) -> bool:
@@ -547,6 +596,11 @@ var speed_k := 1.0
 var keys_led := false                 # 고개는 장면이 돌리지만 누를 수는 있다
 var led_on := ""                    # 시선이 고정된 동안 누를 수 있는 단 하나
 var room_dark := false
+var dark_zones: Array = []            # 불이 꺼진 방 (402호 말고)
+var sun := 0.0                        # 빌라에 드는 낮빛 (0 밤 ~ 1 한낮)
+var gray := false                     # 색깔을 낸 뒤
+var dread := 0.0                      # 가장자리가 어두워지는 정도
+var keep_color: Variant = null        # 흑백 화면에서 색이 남는 것 [자리, 반지름]
 var hall_dark := 0.0                  # 빌라의 불이 모두 꺼진 만큼
 
 func can_walk() -> bool:
@@ -608,7 +662,10 @@ func _footstep() -> void:
 		"alley_night": sfx.play("step_road", -19.0, null, "Out")
 		"store": sfx.play("step_floor", -17.0)
 		"bus": sfx.play("step_floor", -20.0, null, "", 0.92)
-		"room402": sfx.play("step_floor", -22.0, null, "", 0.9)
+		"room402", "room401", "room403", "room302", "home": sfx.play("step_floor", -22.0, null, "", 0.9)
+		"alley_day", "alley_morning", "roof_sunset", "roof_dawn": sfx.play("step_road", -19.0, null, "Out")
+		"laundry": sfx.play("step_floor", -17.0)
+		"basement": sfx.play("step_road", -18.0, null, "Hall", 0.92)
 		"office": sfx.play("step_floor", -17.0)
 		_:
 			sfx.play("step_stair" if feet.x < -0.1 else "step_shoe", -20.0 if feet.x < -0.1 else -21.0, null, "Hall")
@@ -652,6 +709,19 @@ func _camera(delta: float) -> void:
 		box.global_transform = box_at()
 
 var bus_run := 0.0
+
+# 흑백 화면에서 유리병 안에만 색이 남는다
+func _jar() -> void:
+	var pm := post.material as ShaderMaterial
+	var r := Vector4.ZERO
+	if gray and keep_color != null and not cam.is_position_behind(keep_color[0]):
+		var c: Vector3 = keep_color[0]
+		var sz := Vector2(320, 240)
+		var a := cam.unproject_position(c) / sz
+		var b := cam.unproject_position(c + cam.global_basis.x * float(keep_color[1])) / sz
+		var u := cam.unproject_position(c + cam.global_basis.y * float(keep_color[2])) / sz
+		r = Vector4(a.x, a.y, absf(b.x - a.x), absf(u.y - a.y))
+	pm.set_shader_parameter("keep", r)
 
 # 두 팔로 안은 상자의 자리
 func box_at() -> Transform3D:
@@ -829,6 +899,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if esc:
 		hud.pause = true
 		return
+	if key and hud.picks.size() and hud.paper.is_empty():
+		var n: int = ev.keycode - KEY_1 if ev.keycode < KEY_KP_0 else ev.keycode - KEY_KP_1
+		if n >= 0 and n < hud.picks.size():
+			hud.picked.emit(n)
+			return
 	if hud.picking():
 		if lmb:
 			hud.click(get_viewport().get_mouse_position())

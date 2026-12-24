@@ -141,7 +141,15 @@ static func _blob() -> PlaneMesh:
 		_bm.material = m
 	return _bm
 
+var auto_layer := false              # 방을 드나들면 그 방의 빛을 받게 겹을 바꾼다
+var _layer := 0
+
+func layer_to(l: int) -> void:
+	if l != _layer:
+		set_layer(l)
+
 func set_layer(l: int) -> void:
+	_layer = l
 	for mi: MeshInstance3D in find_children("*", "MeshInstance3D", true, false):
 		mi.layers = l
 

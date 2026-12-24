@@ -42,7 +42,7 @@ func press(id: String) -> void:
 
 # ---------- 말 ----------
 # 대사는 art/voice/lines.json에 적고 이름으로 부른다. 다른 사람의 목소리와 함께 game/voice에 담긴다 (art/voice/make.py)
-const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "radio": "라디오", "bus": "안내 방송"}
+const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "moon": "문 씨", "mom": "엄마", "han": "남학생", "new": "새 세입자", "radio": "라디오", "bus": "안내 방송"}
 var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/lines.json"))
 var mind: Array = []                 # 차례를 기다리는 혼잣말 [{id, guide}]
 var voice_to := 0.0                  # 지금 나오는 말이 끝나는 때
@@ -66,7 +66,7 @@ func _utter(id: String, from: Variant) -> void:
 			from.talk = secs(id) - 0.6
 		return
 	var z: String = g.zone_at(g.feet)
-	sfx.speak(id, (from as Person).mouth_pos if from is Person else from, "Hall" if z == "villa" else ("Out" if z == "alley_night" else "Room"), 0.0 if from is Person else 5.0)
+	sfx.speak(id, (from as Person).mouth_pos if from is Person else from, "Hall" if z in ["villa", "basement"] else ("Out" if z.begins_with("alley") or z.begins_with("roof") else "Room"), 0.0 if from is Person else 5.0)
 	if from is Person:
 		from.voice = l["env"]
 		from.voice_t = 0.0

@@ -10,6 +10,16 @@ const SETS := {
 		"skip": ["DOOR_STORE", "DOOR_LAUNDRY"], "box": AABB(Vector3(-11, -2, -15), Vector3(22, 6, 41))},
 	"villa": {"parts": [["villa", Vector3.ZERO], ["room402", Vector3(3.45, 8.22, -7.1)]], "seed": Vector3(9.4, 0.0, 3.3),
 		"skip": ["DOOR_OFFICE", "DOOR_402", "FRONTDOOR", "MINE", "BANCHAN", "CHAIR_ME", "FRIDGE_DOOR", "PEN", "CONTRACT"], "box": AABB(Vector3(-4, -0.5, -8), Vector3(16, 12, 16))},
+	"villa_all": {"parts": [["villa", Vector3.ZERO], ["room402", Vector3(3.45, 8.22, -7.1)], ["room401", Vector3(0, 8.22, -7.1)], ["room302", Vector3(3.45, 5.52, -7.1)]], "seed": Vector3(9.4, 0.0, 3.3),
+		"skip": ["DOOR_OFFICE", "DOOR_402", "DOOR_401", "DOOR_302", "FRONTDOOR", "MINE", "BANCHAN", "CHAIR_ME", "CHAIR_MOON", "FRIDGE_DOOR", "PEN", "CONTRACT"], "box": AABB(Vector3(-4, -0.5, -8), Vector3(16, 13.4, 16))},
+	"alley_day": {"parts": [["alley_day", Vector3.ZERO]], "seed": Vector3(-2.0, 0.0, 19.0),
+		"skip": ["DOOR_STORE", "DOOR_LAUNDRY"], "box": AABB(Vector3(-11, -2, -15), Vector3(22, 6, 41))},
+	"alley_morning": {"parts": [["alley_morning", Vector3.ZERO]], "seed": Vector3(-2.0, 0.0, 19.0),
+		"skip": ["DOOR_STORE", "DOOR_LAUNDRY"], "box": AABB(Vector3(-11, -2, -15), Vector3(22, 6, 41))},
+	"roof_sunset": {"parts": [["roof_sunset", Vector3.ZERO]], "seed": Vector3(0.5, 0.0, -2.0), "skip": ["DOOR_ROOFOUT", "SHEET1", "SHEET2", "SHEET3", "SHEET4", "SHEET5"], "box": AABB(Vector3(-7, -0.5, -9), Vector3(14, 4, 10))},
+	"roof_dawn": {"parts": [["roof_dawn", Vector3.ZERO]], "seed": Vector3(0.5, 0.0, -2.0), "skip": ["DOOR_ROOFOUT", "SHEET1", "SHEET2", "SHEET3", "SHEET4", "SHEET5"], "box": AABB(Vector3(-7, -0.5, -9), Vector3(14, 4, 10))},
+	"basement": {"parts": [["basement", Vector3.ZERO]], "seed": Vector3(0.0, 0.0, -2.0), "skip": ["DOOR_DEEP"], "box": AABB(Vector3(-2, -0.5, -26), Vector3(18, 5, 30))},
+	"home": {"parts": [["home", Vector3.ZERO]], "seed": Vector3(2.0, 0.0, 3.4), "skip": ["HOMEDOOR"], "box": AABB(Vector3(-2, -1.0, -2), Vector3(10, 4, 16))},
 }
 
 func _init() -> void:

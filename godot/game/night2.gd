@@ -1,0 +1,95 @@
+# 둘째 밤, 사진. 찍찍거리는 운동화가 섞여 있다 → 방 안에서 누가 문구멍에 눈을 댄다 → 사진에서 아빠가 없다 [초안]
+extends Night
+
+const STEPS := ["n2", "n2_ledger"]
+
+func n2(_first: bool) -> void:
+	hud.black = 1.0
+	await card("line", "둘째 밤", 2.4)
+	await at_door(2)
+	past_rows(2)
+	await neighbours()
+	taeo.feel({"mouth_down": 0.2, "brow_sad": 0.2})
+	g.free = true
+	beat = "isul"
+	await fade(0.0, 1.4)
+	await wait(1.2)
+	await line("n2_i1", isul, 0.3)
+	beat = "door"
+	await wait(2.6)
+	await three()
+	await up_stairs()
+	await lord.steps([Vector3(2.4, 8.1, HALL)], 0.84)
+	say("n2_me1")
+	await lord.steps([Vector3(5.3, 8.1, HALL)], 0.84)
+	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
+	await wait(2.2)
+	await go_into_mine()
+	# 불이 켜지고 문구멍이 노랗게 빛난다. 오늘은 아무 소리도 나지 않는다
+	under(true)
+	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
+	beat = ""
+	cue = {"look": PEEP}
+	await wait(1.0)
+	shadow(5.95, 5.70, 1.6)
+	lord.bus = "Wall"
+	lord.db = 0.0
+	lord.at = Vector3(5.9, 8.22, -0.7)
+	await lord.steps([Vector3(5.7, 8.22, -3.0)], 0.85)
+	await wait(8.0)
+	# 그 빛이 꺼진다. 안에서 누가 문구멍에 눈을 댔다. 문 밑은 아직 환하다
+	feet_in(true)
+	await slide(1.0, 0.0, 0.35, func(k): glow("GLOW_PEEP_402", k))
+	g.note("문구멍이 꺼짐")
+	slide(0.0, 0.42, 9.0, func(k): _dread(k))
+	await wait(3.4)
+	say("n2_me2")
+	await wait(9.0)
+	# 눈을 깜빡인다
+	await slide(0.0, 0.9, 0.10, func(k): glow("GLOW_PEEP_402", k))
+	await slide(0.9, 0.0, 0.10, func(k): glow("GLOW_PEEP_402", k))
+	await wait(8.0)
+	feet_in(false)
+	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
+	under(false)
+	slide(0.42, 0.0, 3.0, func(k): _dread(k))
+	await wait(1.4)
+	await leave_mine()
+	await wait(1.6)
+	things(3)
+	await four_([[isul, "401", 2.35, 0.0], [taeo, "403", 9.25, 0.7]])
+
+const PEEP := Vector3(5.80, 9.60, 0.02)
+
+func _dread(k: float) -> void:
+	g.dread = k
+	g._apply_mood()
+
+# 문 안쪽에 바짝 붙어 선 두 발의 그림자
+func feet_in(on: bool) -> void:
+	for i in 2:
+		shade[i].visible = on
+		shade[i].position.x = 5.80 + (0.10 if i else -0.10)
+
+func see_note() -> void:
+	await read(note_text(1))
+
+func n2_ledger(first: bool) -> void:
+	if first:
+		past_rows(2)
+		await after_four(2)
+		things(3)
+	await take_book()
+	await go_inside()
+	var it := []
+	for q in ITEMS:
+		var p := put_at(q[0])
+		if q[0] == "photo":
+			it.append({"id": "photo", "at": p[0], "label": "가족사진 보기", "say": ["n2_me4"], "opts": [["아빠 적기", "아빠", "dad"]]})
+		else:
+			it.append({"id": q[0], "at": p[0], "label": "%s 보기" % (p[1] if q[0] == "cups" else q[1]), "say": ["n2_me3"], "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
+	plan = ["it:plant", "it:note", "it:photo"]
+	after = "n2_me5"
+	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
+	await finish_night(v, "dad")

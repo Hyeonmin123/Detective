@@ -7,9 +7,17 @@ const DEF := {
 	"bus": {"parts": [["bus", Vector3.ZERO, 1]]},
 	"alley": {"parts": [["alley_night", Vector3.ZERO, 1]]},
 	"villa": {"parts": [["villa", Vector3.ZERO, 1], ["room402", Vector3(3.45, 8.22, -7.1), 4]]},
+	"alley_day": {"parts": [["alley_day", Vector3.ZERO, 1]]},
+	"alley_morning": {"parts": [["alley_morning", Vector3.ZERO, 1]]},
+	"roof_sunset": {"parts": [["roof_sunset", Vector3.ZERO, 1]]},
+	"roof_dawn": {"parts": [["roof_dawn", Vector3.ZERO, 1]]},
+	"basement": {"parts": [["basement", Vector3.ZERO, 1]]},
+	"home": {"parts": [["home", Vector3.ZERO, 1]]},
 }
+# 빌라에 나중에 붙이는 방: 이름 → [자리, 겹]. 부품과 재질 이름 앞에 "401:"처럼 호수가 붙는다
+const ROOMS := {"401": [Vector3(0, 8.22, -7.1), 64], "403": [Vector3(6.9, 8.22, -7.1), 256], "302": [Vector3(3.45, 5.52, -7.1), 1024]}
 # 겹(layer): 1 바깥과 복도, 4 402호 안. 벽 너머로 빛이 새지 않게 나눈다. 사람은 8(복도) 또는 16(방)
-const PEOPLE := {1: 8, 4: 16}
+const PEOPLE := {1: 8, 4: 16, 64: 128, 256: 512, 1024: 2048}
 
 var key := ""
 var parts := {}                  # 이름 → Node3D
@@ -84,44 +92,59 @@ func build(k: String, models: Array) -> void:
 	name = k
 	var ps: Array = DEF[k]["parts"]
 	for i in ps.size():
-		var nm: String = ps[i][0]
-		var n: Node3D = models[i]
-		n.position = ps[i][1]
-		n.name = nm
-		add_child(n)
-		parts[nm] = n
-		for x in n.find_children("*", "", true, false):
-			_names[String(x.name)] = x
-			if x is MeshInstance3D:
-				(x as MeshInstance3D).layers = ps[i][2]
-				for s in (x as MeshInstance3D).mesh.get_surface_count():
-					var m := (x as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
-					if m and m.resource_name != "":
-						if not _mats.has(m.resource_name):
-							_mats[m.resource_name] = []
-						if not m in _mats[m.resource_name]:
-							_mats[m.resource_name].append(m)
-		var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://se/place/%s.json" % nm))
-		info[nm] = j
-		var mood := Mood.of(nm)
-		var hs := []
-		for d0 in j["lights"]:
-			var d := Mood.light(mood, d0)
-			if d["type"] == "hemi":
-				d = d.duplicate()
-				d["energy"] = float(d["energy"]) * float(mood["hemi"])
-				if mood.has("sky"):
-					d["color"] = mood["sky"]
-					d["ground"] = mood["ground"]
-				hs.append(d)
-				continue
-			var l := Lamps.make(d)
-			l.position += ps[i][1]
-			l.light_cull_mask = int(ps[i][2]) | int(PEOPLE[ps[i][2]])
-			add_child(l)
-			lamps.append({"l": l, "tag": d["tag"], "part": nm, "base": l.light_energy, "sh": l.shadow_enabled, "k": 1.0})
-		hemis[nm] = Lamps.hemi(hs)
+		_part(ps[i][0], models[i], ps[i][1], ps[i][2], "")
 	_floor()
+
+func _part(nm: String, n: Node3D, pos: Vector3, layer: int, pre: String) -> void:
+	n.position = pos
+	n.name = nm
+	add_child(n)
+	parts[nm] = n
+	for x in n.find_children("*", "", true, false):
+		_names[pre + String(x.name)] = x
+		if x is MeshInstance3D:
+			(x as MeshInstance3D).layers = layer
+			for s in (x as MeshInstance3D).mesh.get_surface_count():
+				var m := (x as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
+				if m and m.resource_name != "":
+					var mn := pre + m.resource_name
+					if not _mats.has(mn):
+						_mats[mn] = []
+					if not m in _mats[mn]:
+						_mats[mn].append(m)
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://se/place/%s.json" % nm))
+	info[nm] = j
+	var mood := Mood.of(nm)
+	var hs := []
+	for d0 in j["lights"]:
+		var d := Mood.light(mood, d0)
+		if d["type"] == "hemi":
+			d = d.duplicate()
+			d["energy"] = float(d["energy"]) * float(mood["hemi"])
+			if mood.has("sky"):
+				d["color"] = mood["sky"]
+				d["ground"] = mood["ground"]
+			hs.append(d)
+			continue
+		var l := Lamps.make(d)
+		l.position += pos
+		l.light_cull_mask = layer | int(PEOPLE[layer])
+		add_child(l)
+		lamps.append({"l": l, "tag": d["tag"], "part": nm, "base": l.light_energy, "sh": l.shadow_enabled, "k": 1.0})
+	hemis[nm] = Lamps.hemi(hs)
+
+# 빌라에 방 하나를 붙인다. n은 room401.glb처럼 읽어 둔 모델
+func join(no: String, n: Node3D) -> void:
+	if not parts.has("room" + no):
+		_part("room" + no, n, ROOMS[no][0], ROOMS[no][1], no + ":")
+
+var floor_name := ""
+
+# 걷는 바닥을 바꾼다 (방을 붙인 빌라는 villa_all)
+func use_floor(n: String) -> void:
+	floor_name = n
+	NavigationServer3D.region_set_navigation_mesh(region, load("res://data/walk/%s.res" % n))
+	NavigationServer3D.map_force_update(map)
 
 func _floor() -> void:
 	map = NavigationServer3D.map_create()
@@ -131,7 +154,7 @@ func _floor() -> void:
 	NavigationServer3D.map_set_active(map, true)
 	region = NavigationServer3D.region_create()
 	NavigationServer3D.region_set_map(region, map)
-	NavigationServer3D.region_set_navigation_mesh(region, load("res://data/walk/%s.res" % key))
+	NavigationServer3D.region_set_navigation_mesh(region, load("res://data/walk/%s.res" % (floor_name if floor_name != "" else key)))
 	NavigationServer3D.map_force_update(map)
 
 # 떠났다가 다시 오면 바닥을 새로 깐다
@@ -159,6 +182,25 @@ func mats(prefix: String) -> Array:
 			out.append_array(_mats[k])
 	return out
 
+# 창밖 그림을 밤, 낮, 저녁으로 바꾼다. high면 1층에서도 4층 높이에서 내려다본 그림이다
+const SKY := {"day": "res://game/art/out_day.png", "dusk": "res://game/art/out_dusk.png", "high": "res://game/art/out_high.png"}
+func windows(k: float, pre := "", what := "") -> void:
+	var w := what if what != "" else ("" if k <= 0.0 else ("day" if k > 0.6 else "dusk"))
+	for n in ["WINDOW", "OUTVIEW", "SKYLIGHT"]:
+		for m: ShaderMaterial in mats(pre + n):
+			for p in ["albedo_tex", "albedo_color"]:
+				if not m.has_meta(p):
+					m.set_meta(p, m.get_shader_parameter(p))
+			if w == "":
+				m.set_shader_parameter("albedo_tex", m.get_meta("albedo_tex"))
+				m.set_shader_parameter("albedo_color", m.get_meta("albedo_color"))
+			elif n == "SKYLIGHT":
+				m.set_shader_parameter("albedo_tex", null)
+				m.set_shader_parameter("albedo_color", Color("#c8d4d8") if w != "dusk" else Color("#c08a70"))
+			else:
+				m.set_shader_parameter("albedo_tex", load(SKY[w]))
+				m.set_shader_parameter("albedo_color", Color.WHITE)
+
 # 꼬리표가 같은 빛의 세기 (1 = 원래대로)
 func dim(tag: String, k: float, part := "") -> void:
 	for q in lamps:
@@ -172,8 +214,8 @@ func near(p: Vector3) -> void:
 	for q in lamps:
 		var l: Light3D = q["l"]
 		var d := l.global_position.distance_to(p)
-		var r := (l as SpotLight3D).spot_range if l is SpotLight3D else (l as OmniLight3D).omni_range
-		l.visible = q["k"] > 0.001 and (key in ["alley", "bus"] or (d < 9.0 + minf(r, 5.0) and absf(l.global_position.y - p.y - 1.0) < 5.6))
+		var r := (l as SpotLight3D).spot_range if l is SpotLight3D else ((l as OmniLight3D).omni_range if l is OmniLight3D else 5.0)
+		l.visible = q["k"] > 0.001 and (not key in ["villa", "basement"] or l is DirectionalLight3D or (d < 9.0 + minf(r, 5.0) and absf(l.global_position.y - p.y - 1.0) < 5.6))
 		l.shadow_enabled = q["sh"] and d < 12.0
 
 # ---------- 계단 ----------
