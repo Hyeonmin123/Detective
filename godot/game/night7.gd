@@ -518,8 +518,9 @@ func _fall() -> void:
 	hear("코트가 의자 위로 무너지는 소리", 2.8)
 	var y := it_.at.y
 	await slide(0.0, 1.0, 3.0, func(k):
-		it_.scale = Vector3(lerpf(BIG, 1.12, k), lerpf(BIG, 0.25, k), lerpf(BIG, 0.95, k))
-		it_.at.y = lerpf(y, 8.665, k))
+		it_.scale = Vector3(lerpf(BIG, 1.05, k), lerpf(BIG, 0.44, k), lerpf(BIG, 0.80, k))
+		it_.at.y = lerpf(y, 8.665, k)
+		it_.at.z = lerpf(LORD_AT.z, LORD_AT.z + 0.06, k))
 	sfx.play("cloth", -9.0, LORD_AT + Vector3(0, 0.5, 0))
 	await wait(2.4)
 

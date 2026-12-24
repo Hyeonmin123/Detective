@@ -24,6 +24,7 @@ func n4(_first: bool) -> void:
 	await wait(6.0)
 	# 문에 내가 비친다. 그 뒤에 그것이 서 있다
 	var mine_: Person = await ghost("clerk#2", g.place.sole(STAND), 0.0)
+	Mirror.mark(mine_)
 	var its: Person = await ghost("lord#2", g.place.sole(Vector3(5.72, 8.1, 1.62)), 0.0)
 	its.scale = Vector3.ONE * 1.12
 	shine()

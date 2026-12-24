@@ -376,7 +376,10 @@ func _draw_note() -> void:
 	var a: float = paper["a"]
 	var st: Array = STYLE[paper["style"]]
 	var ls: Array = paper["lines"]
+	var f: Font = PEN if st[6] == "pen" else MJ
 	var w: float = st[0]
+	for l in ls:                                                    # 글이 길면 종이도 넓어진다
+		w = maxf(w, fw(f, l if l is String else l[0], st[4]) + (34.0 if paper["style"] == "tag" else 28.0))
 	var h: float = maxf(st[1], ls.size() * float(st[5]) + 34.0)
 	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
 	var o := Vector2(160 - w / 2, 108 - h / 2 + (1.0 - a) * 46.0)
@@ -390,7 +393,6 @@ func _draw_note() -> void:
 	if paper["style"] == "book":
 		for i in 9:
 			dr(Rect2(o.x + 12, o.y + 31 + i * float(st[5]), w - 24, 0.5), Color(0.40, 0.25, 0.20, 0.35 * a))
-	var f: Font = PEN if st[6] == "pen" else MJ
 	var y := o.y + (h - ls.size() * float(st[5])) / 2 + float(st[5]) * 0.74
 	if paper["style"] in ["book", "wall", "page"]:
 		y = o.y + 12.0 + float(st[5]) * 0.74

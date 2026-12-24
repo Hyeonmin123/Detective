@@ -15,6 +15,11 @@ cd art && npm install && node export_se.mjs
 | `game/day0.gd` | 이사 오는 날. 차례는 `STEPS`에 있고, 차례가 바뀔 때마다 저장한다 |
 | `game/home.gd` | 빌라에서 벌어지는 장면이 함께 쓰는 것. 402호 문, 방 불, 센서등, 이삿짐 자리 |
 | `game/night1.gd` | 첫째 밤. `--at=hour.3`처럼 점을 찍으면 복도의 한 시간을 셋째 토막부터 시작한다 |
+| `game/night.gd` | 둘째 날부터 함께 쓰는 바탕. 앞의 밤들에 낸 것(`paid`), 방 안의 물건, 장부, 문이 벽이 되는 것, 흑백 |
+| `game/day2.gd` … `day7.gd`, `night2.gd` … `night7.gd` | 둘째 날부터 일곱째 밤까지 [초안] |
+| `game/deep.gd` | 다섯째 날의 지하 보관실 [초안] |
+| `game/ending.gd` | 결말 1~3(`end1`, `end2`, `end3`)과 '그리고, 오후'(`pm`) [초안]. 네 번째 결말은 `night7.gd`의 `e4`부터다 |
+| `game/mirror.gd` | 철문과 유리에 비치는 모습 |
 | `game/lord.gd` | 집주인. 걸음마다 신발이 바뀌고, 몸은 까맣게 보인다 |
 | `game/bus.gd` | 막차. 흐르는 길, 흔들리는 손잡이, 벨, 뒷문 |
 | `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
@@ -39,8 +44,11 @@ cd art && npm install && node export_se.mjs
 | `game/dev/see.sh 일감.json` | 정한 자리에서 한 장 찍는다 |
 | `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=빈폴더` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
 | 위 명령에서 `--keys=ledger` | 저장한 것을 이어 해서 장부 단추를 진짜 마우스로 눌러 본다 |
+| 위 명령에서 `--keys=own` | 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다 |
 
-앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다.
+앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다.
+
+목소리와 효과음을 한꺼번에 들어 보려면 `python art/sound_se/bundle.py 폴더`로 묶는다. `들어보기.html` 하나로 모두 들을 수 있다.
 
 아래는 모델을 뽑는 법과 옛 이야기(`main.tscn`)의 설명이다.
 

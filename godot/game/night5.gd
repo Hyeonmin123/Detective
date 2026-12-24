@@ -114,6 +114,7 @@ func _chase() -> void:
 # 철문에 흐리게 비친 이설을 큰 코트가 천천히 덮는다. 이설은 소리를 내지 않는다
 func _covered() -> void:
 	var a: Person = await ghost("isul#2", g.place.sole(Vector3(5.21, 8.1, 1.00)), 0.0)
+	Mirror.mark(a)
 	var b: Person = await ghost("lord#2", g.place.sole(Vector3(3.10, 8.1, 1.45)), 0.0)
 	b.scale = Vector3.ONE * 1.12
 	a.reach("L", 1.0, Vector3(0.025, 0.95, 0.13))

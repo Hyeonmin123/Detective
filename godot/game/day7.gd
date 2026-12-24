@@ -24,13 +24,17 @@ func d7(_first: bool) -> void:
 	room_door()
 	await go_out("복도에 나가 보기")
 	sfx.bed({"indoor": -5.0, "wind": -17.0}, 1.2)
-	cue = {"look": Vector3(2.35, 9.4, 0.4)}
-	g.spot("hall_", Vector3(4.6, 9.3, 0.8), "", 0.0, 0.1, 9.0)
+	# 문짝에 가리지 않는 데까지 나와서 복도를 둘러본다
+	g.spot("hall_", Vector3(7.9, 9.3, 1.1), "", 0.0, 0.1, 9.0)
 	g.goals = ["hall_"]
-	await until(func(): return g.feet.z > 0.55, 6.0)
+	await until(func(): return g.feet.z > 0.4 and g.feet.x > 6.5, 9.0)
 	g.unspot("hall_")
 	g.goals = []
-	await wait(1.4)
+	if g.feet.x > 6.4:
+		door402.shut()
+		await wait(0.8)
+	cue = {"look": Vector3(2.35, 9.2, 0.3)}
+	await wait(2.2)
 	await said("d7_me1" if paid("isul") else "d7_me2", 0.8)
 	cue = {}
 	# 창밖으로 골목이 보이는데 아무 소리도 나지 않는다

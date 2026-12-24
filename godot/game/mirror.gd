@@ -13,15 +13,19 @@ void vertex() { at = UV; }
 void fragment() {
 	vec2 uv = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y);
 	float a = 0.0;
+	float m = 0.0;                              // 나 (보라색으로 칠해 둔 사람)는 조금 밝게 비친다
 	for (int i = 0; i < 20; i++) {
 		float f = (float(i) + 0.5) / 20.0;
 		float r = float(i) * 2.399963;
-		a += texture(tex, uv + vec2(cos(r) * 0.75, sin(r)) * sqrt(f) * blur).a;
+		vec4 c = texture(tex, uv + vec2(cos(r) * 0.75, sin(r)) * sqrt(f) * blur);
+		a += c.a;
+		m += step(0.35, c.r - c.g) * c.a;
 	}
 	a /= 20.0;
+	m /= 20.0;
 	vec2 e = min(at, 1.0 - at) * vec2(0.88, 2.0);
 	float rim = smoothstep(0.0, 0.10, min(e.x, e.y));
-	ALBEDO = mix(vec3(0.105, 0.125, 0.150), vec3(0.004, 0.005, 0.008), a);
+	ALBEDO = mix(vec3(0.105, 0.125, 0.150), mix(vec3(0.004, 0.005, 0.008), vec3(0.052, 0.062, 0.078), m), a);
 	ALPHA = mix(0.30, 0.86, a) * k * rim;
 }
 """
@@ -65,6 +69,14 @@ func setup(game, mid: Vector3, size: Vector2) -> Mirror:
 	g.ticked.connect(_follow)
 	_follow()
 	return self
+
+# 비친 나. 빛을 받지 않는 보라색으로 칠해 두면 위의 그림자가 알아본다
+static func mark(p: Node) -> void:
+	var v := StandardMaterial3D.new()
+	v.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	v.albedo_color = Color(1, 0, 1)
+	for x in p.find_children("*", "MeshInstance3D", true, false):
+		(x as MeshInstance3D).material_override = v
 
 func strength(k: float) -> void:
 	mt.set_shader_parameter("k", k)
