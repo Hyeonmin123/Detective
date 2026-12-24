@@ -45,6 +45,7 @@ cd art && npm install && node export_se.mjs
 | `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=빈폴더` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
 | 위 명령에서 `--keys=ledger` | 저장한 것을 이어 해서 장부 단추를 진짜 마우스로 눌러 본다 |
 | 위 명령에서 `--keys=own` | 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다 |
+| `game/dev/resume.sh 빈폴더 --at=bus "--own=세 시"` 다음에 `game/dev/resume.sh --each 그폴더` | 저장되는 자리마다 '이어 하기'로 켜서 다음 저장까지 가 본다 |
 
 앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다.
 

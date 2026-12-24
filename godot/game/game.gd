@@ -272,6 +272,8 @@ func store(at: String) -> void:
 	save["at"] = at
 	save["name"] = player_name
 	Keep.write("auto", save)
+	if _args.has("keepall"):               # 점검용: 저장한 자리마다 따로 남긴다
+		Keep.write("s%02d_%s" % [logs.size(), at], save)
 
 func note(t: String) -> void:
 	if log_on:
