@@ -176,7 +176,7 @@ func _walk(p: Vector3, dt: float) -> void:
 
 func _try(id: String, dt: float) -> bool:
 	on_for = on_for + dt if g.hover == id else 0.0
-	if not g.act.mind.is_empty() or (g.hud.clock < g.act.voice_to and g.act.lines_on == 0):      # 하던 혼잣말은 다 듣고 누른다
+	if id != "store" and (not g.act.mind.is_empty() or (g.hud.clock < g.act.voice_to and g.act.lines_on == 0)):      # 하던 혼잣말은 다 듣고 누른다. 가게 문은 말하면서 연다
 		on_for = minf(on_for, 0.3)
 	if on_for > 0.55:
 		on_for = 0.0
@@ -191,7 +191,7 @@ func _listen(dt: float) -> bool:
 		var d: float = c.eye_pos().distance_to(g.eye())
 		if not c.visible or absf(c.at.y - g.feet.y) > 1.6:
 			continue
-		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and not g.act.met and d < 3.4 and g.feet.y > 5.2):
+		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and (not g.act.met or not c.walking()) and d < 3.4 and g.feet.y > 5.2):
 			on_for = 0.0
 			way = PackedVector3Array()
 			_look(c.eye_pos(), dt, 0.7)

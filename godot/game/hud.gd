@@ -293,10 +293,20 @@ func _draw_marks() -> void:
 		var kw := 11.0
 		var w := tw(label["text"]) * k + kw
 		var p := Vector2(clampf(160 - w / 2, 6, 314 - w), 131)
+		_strip(p.x, p.y + 5.0, w)
 		_keycap(p.x, p.y + 0.8, "E")
 		at(p + Vector2(kw, 0), k)
 		tx(0, 0, label["text"], Color.WHITE, 9, 1.3)
 		at()
+
+# 밝은 바닥 위에서도 읽히게 글씨 뒤에 깔리는, 양옆이 흐려지는 어두운 띠
+func _strip(x: float, y: float, w: float) -> void:
+	at()
+	var c := Color(0, 0, 0, 0.62)
+	var n := Color(0, 0, 0, 0)
+	grad(Rect2(x - 14, y - 6.5, 14, 13), n, c, true)
+	dr(Rect2(x, y - 6.5, w, 13), c)
+	grad(Rect2(x + w, y - 6.5, 14, 13), c, n, true)
 
 func _draw_prompt() -> void:
 	if prompt.is_empty():
@@ -305,6 +315,7 @@ func _draw_prompt() -> void:
 	for key in prompt["keys"]:
 		w += _keyw(key) + 2.5
 	var x := (160.0 if paper.is_empty() else 280.0) - w / 2      # 종이 위에 겹치지 않게 옆으로
+	_strip(x, 221.2, w)
 	for key in prompt["keys"]:
 		x += _keycap(x, 217.0, key) + 2.5
 	at(Vector2(x + 1, 217.0 - 0.2), 0.74)
