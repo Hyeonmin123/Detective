@@ -638,7 +638,24 @@ func _move(delta: float) -> void:
 		bob += d / 0.62
 		if int(walked / 0.62) != int((walked - d) / 0.62) and steps_on:
 			_footstep()
+	else:
+		_back_off(delta)
 	eye_y = lerpf(eye_y, feet.y, 1.0 - exp(-delta * 11.0))
+
+# 가만히 서 있어도, 바짝 다가오는 사람에게서는 물러선다 (gap을 넓혀 둔 사람만)
+func _back_off(delta: float) -> void:
+	for p in cast:
+		if p.gap > 0.5 and p.visible and absf(p.at.y - feet.y) < 1.0:
+			var d := Vector3(feet.x - p.at.x, 0, feet.z - p.at.z)
+			if d.length() < p.gap and d.length() > 0.001:
+				var from := feet
+				# 복도를 따라 물러선다
+				feet = place.step(feet, Vector3(signf(d.x) * minf(p.gap - d.length(), delta * 1.6), 0, (0.98 - feet.z) * minf(1.0, delta * 2.0)))
+				var w := Vector2(feet.x - from.x, feet.z - from.z).length()
+				walked += w
+				bob += w / 0.62
+				if int(walked / 0.62) != int((walked - w) / 0.62) and steps_on:
+					_footstep()
 
 # 앉아 있다가 걷는 키를 누르면 일어선다
 func _rise(inp: Vector2, delta: float) -> void:
@@ -661,8 +678,8 @@ func _apart() -> void:
 	for p in cast:
 		if p.solid and p.visible and absf(p.at.y - feet.y) < 1.0:
 			var d := Vector3(feet.x - p.at.x, 0, feet.z - p.at.z)
-			if d.length() < 0.42 and d.length() > 0.001:
-				feet = place.step(feet, d.normalized() * (0.42 - d.length()))
+			if d.length() < p.gap and d.length() > 0.001:
+				feet = place.step(feet, d.normalized() * (p.gap - d.length()))
 
 func _footstep() -> void:
 	match zone_at(feet):

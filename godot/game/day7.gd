@@ -108,7 +108,8 @@ func _talk() -> void:
 # 새 계약서를 문 씨의 의자 위에 두고 내려간다
 func _leave_paper() -> void:
 	bae.eyes_on = null
-	bae.solid = false
+	# 얼굴이 바짝 붙지 않게, 다가오면 내가 한 걸음 물러선다
+	bae.gap = 0.95
 	await bae.go(g.place.ground(Vector3(6.55, 8.1, 1.02)), 1.0, -0.35)
 	bae.eyes_on = ON_CHAIR
 	bae.reach("R", 1.0, Vector3(-0.10, 0.78, 0.46))
@@ -121,6 +122,8 @@ func _leave_paper() -> void:
 	bae.eyes_on = me
 	await wait(1.2)
 	bae.eyes_on = null
+	bae.gap = 0.42
+	bae.solid = g.feet.x > bae.at.x
 	bae.go(g.place.ground(Vector3(-2.3, 6.75, 4.2)), 1.05)
 	_gone()
 

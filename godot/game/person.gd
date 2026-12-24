@@ -37,6 +37,7 @@ var follow := true                   # 볼 것이 옆으로 가면 몸도 따라
 var step_snd := ""                   # 발소리
 var step_db := -12.0
 var solid := true
+var gap := 0.42          # 이보다 가까이 있으면 내가 비켜선다
 
 var phase := 0.0
 var wk := 0.0
