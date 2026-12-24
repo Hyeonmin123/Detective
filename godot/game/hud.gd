@@ -142,6 +142,33 @@ func _draw_big() -> void:
 	at()
 
 # ---------- 자막 ----------
+# 두 줄이 넘으면 줄 길이를 고르게 나눈다. 문장이 끝나는 데서 나눌 수 있으면 거기서 나눈다
+var _ev := {}
+func even(s: String, w: float, mj := false) -> Array:
+	var key := "%s|%d|%s" % [s, int(w), mj]
+	if _ev.has(key):
+		return _ev[key]
+	var f := func(t: String, v: float) -> Array: return fwrap(MJ, t, MIND, v) if mj else wrapt(t, v)
+	var ls: Array = f.call(s, w)
+	if ls.size() > 1:
+		var cut := -1
+		for i in s.length() - 1:
+			if s[i] in ".?!" and s[i + 1] == " " and absi(2 * i - s.length()) < absi(2 * cut - s.length()):
+				cut = i
+		var two: Array = f.call(s.left(cut + 1), w) + f.call(s.substr(cut + 2), w) if cut > 0 else []
+		if two.size() == ls.size() and cut > s.length() * 0.28 and cut < s.length() * 0.72:
+			ls = two
+		else:
+			var v := w * 0.5
+			while v < w:
+				var q: Array = f.call(s, v)
+				if q.size() == ls.size():
+					ls = q
+					break
+				v += 5.0
+	_ev[key] = ls
+	return ls
+
 func _on(c: Dictionary) -> bool:
 	return not c.is_empty() and clock < float(c["until"])
 
@@ -156,7 +183,7 @@ func _shade() -> void:
 	var dk := 0.0
 	for c in [say_c, line_c, hear_c]:
 		if _on(c):
-			h += mind_rows().size() * 14.0 + 4.0 if c == say_c else wrapt(c["t"], 270).size() * LH + 4.0
+			h += mind_rows().size() * 14.0 + 4.0 if c == say_c else even(c["t"], 270).size() * LH + 4.0
 			dk = maxf(dk, _fade_of(c))
 	dk *= ((0.64 if _on(say_c) else 0.5) if paper.is_empty() else 0.88) * (1.0 - black)          # 흰 종이 위에서는 더 어둡게 받친다
 	if dk <= 0.0:
@@ -172,7 +199,7 @@ func _draw_captions() -> void:
 		_draw_mind(y)
 		y -= mind_rows().size() * 14.0 + 4.0
 	if _on(line_c):
-		rows.append([line_c, wrapt(line_c["t"], 270), 0.92, H("e2e4e6"), line_c["who"]])
+		rows.append([line_c, even(line_c["t"], 270), 0.92, H("e2e4e6"), line_c["who"]])
 	if _on(hear_c):
 		rows.append([hear_c, wrapt(hear_c["t"], 330), 0.74, H("b4b6b2"), ""])
 	for q in rows:
@@ -197,7 +224,7 @@ func _draw_captions() -> void:
 const MIND := 10.4
 
 func mind_rows() -> Array:
-	return fwrap(MJ, say_c["t"], MIND, 262)
+	return even(say_c["t"], 262, true)
 
 func _draw_mind(base: float) -> void:
 	var ls := mind_rows()
