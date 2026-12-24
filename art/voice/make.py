@@ -7,6 +7,8 @@ from scipy.signal import butter, sosfilt
 here = os.path.dirname(os.path.abspath(__file__)); dst = os.path.normpath(f'{here}/../../godot/game/voice')
 # 말하는 동안의 평균 크기(dBFS)
 LEVEL = {'bae': -17.5, 'isul': -20.0, 'taeo': -19.0, 'clerk': -20.0, 'radio': -17.0, 'bus': -19.0, 'moon': -20.0, 'mom': -19.0, 'han': -19.0, 'new': -20.0}
+# 밤 복도에서 숨죽여 하는 말은 더 작게 (dB)
+QUIET = {'night1_i1': -3, 'n2_i1': -4, 'n3_t2': -2, 'n3_t3': -5, 'n5_i1': -5, 'n5_i2': -4, 'n7_i1': -4}
 def filt(x, sr, kind, f, n=2): return sosfilt(butter(n, f, kind, fs=sr, output='sos'), x)
 def frames(x, sr, s=0.02): n = int(sr * s); k = len(x) // n; return np.sqrt((x[:k * n].reshape(k, n) ** 2).mean(1) + 1e-12)
 def short(x, sr, most=0.5):          # 말 사이가 너무 길게 비면 줄인다. 이은 자리는 짧게 겹친다
@@ -34,7 +36,7 @@ for l in json.load(open(f'{here}/lines.json')):
     i, who = l['id'], l['who']; o = {'who': who, 't': l['t']}
     if i in was and i not in only and 'sec' in was[i]: o['sec'], o['env'] = was[i]['sec'], was[i]['env']
     elif who != 'me' and os.path.exists(f'{here}/take/{i}.flac') and '--text' not in only:
-        x, sr = sf.read(f'{here}/take/{i}.flac'); q = len(x) / sr; x = finish(x, sr, who)
+        x, sr = sf.read(f'{here}/take/{i}.flac'); q = len(x) / sr; x = finish(x, sr, who) * 10 ** (QUIET.get(i, 0) / 20)
         sf.write(f'{dst}/{i}.ogg', x, sr, format='OGG', subtype='VORBIS'); e = frames(x, sr, 0.05); e = np.clip(e / (np.percentile(e, 92) + 1e-9), 0, 1)
         o['sec'] = round(len(x) / sr, 2); o['env'] = [int(round(v * 9)) for v in e]; print(f'{i:12s} {q:5.2f} → {o["sec"]:5.2f}초  {l["t"]}', flush=True)
     out[i] = o

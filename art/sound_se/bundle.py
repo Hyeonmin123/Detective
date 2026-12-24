@@ -42,6 +42,11 @@ e = html.escape; h = ['''<!doctype html><html lang="ko"><meta charset="utf-8"><m
 for w in WHO.values():
     f = f'{out}/모아듣기/{w}.mp3'
     if os.path.exists(f): h.append(f'<div class="r"><b>{w}</b>{tag(open(f, "rb").read())}</div>')
+T = {l['id']: l['t'] for l in lines}; alt = []                  # 게임에 안 넣은 다른 목소리 후보 (art/voice/alt)
+for f in sorted(glob.glob(f'{root}/art/voice/alt/*.flac'), key=lambda f: re.search(r'alt(\d)', f)[1]):
+    i, k = re.match(r'(.+)_alt(\d)', os.path.basename(f)).groups(); x, sr = sf.read(f); n = f'태오후보{k}_{i}'; b = mp3(x, sr); alt.append((n, T[i], b))
+    os.makedirs(f'{out}/태오 다른 목소리', exist_ok=True); open(f'{out}/태오 다른 목소리/{n}.mp3', 'wb').write(b)
+if alt: h.append('<h2>태오의 다른 목소리 후보</h2><p>게임에는 들어 있지 않습니다. 지금 목소리보다 나으면 번호를 말씀해 주세요.</p>' + ''.join(f'<div class="r"><b>{n.split("_")[0]}</b> {e(t)}{tag(b)}</div>' for n, t, b in alt))
 h.append(f'<h2>목소리 {len(voice)}줄</h2>'); was = ''
 for n, w, who, t, b, *_ in voice:
     if w != was: h.append(f'<h3>{e(w)}</h3>'); was = w
