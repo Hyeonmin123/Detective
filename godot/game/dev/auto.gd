@@ -94,6 +94,13 @@ func _tick() -> void:
 		_look(g.spot_at("chair"), dt)
 		sat = _try("chair", dt)
 		return
+	if _beat() == "corridor" and not g.act.seen_out:      # 난간 앞에 가서 아래층을 내려다본다
+		var rail := Vector3(5.2, 8.1, 1.45)
+		if Vector2(g.feet.x - rail.x, g.feet.z - rail.z).length() > 0.3:
+			_walk(rail + Vector3(0, 1.0, 0), dt)
+		else:
+			_look(Vector3(5.6, 5.6, 6.0), dt, 0.9)
+		return
 	if (g.goals.is_empty() and _beat() != "search") or (g.still and g.seat == null):
 		_idle(dt)
 		return
