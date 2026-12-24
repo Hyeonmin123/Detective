@@ -93,19 +93,36 @@ func things(day: int) -> void:
 		food(day >= 5 and paid("mom"))
 		note_on(2 if day >= 5 and paid("mom") else (1 if day >= 3 else 0))
 
+# 의자에 앉힌다
+func sit_on(p: Person, at_: Vector3, yaw: float, lift: float, now := true) -> void:
+	p.pose = "sit"
+	p.lift = lift
+	if now:
+		p.put(at_, yaw)
+	else:
+		p.at = at_
+
 # 사진에 남은 사람 수
 func photo(n: int) -> void:
 	for x in g.place.find("IT_PHOTO").find_children("PHOTO_*", "", true, false):
 		x.visible = String(x.name).begins_with("PHOTO_%d" % n)
 
+# 엄마의 반찬. bare면 깨끗이 씻겨 싱크대 옆에 크기 순서로 쌓였고, 뚜껑의 글씨가 없다
+const STACK := Vector3(6.40, 9.093, -2.30)
 func food(bare: bool) -> void:
 	g.place.find("BANCHAN").visible = true
 	for i in 3:
 		var b: Node3D = g.place.find("BAN%d" % i)
 		b.visible = true
-		for x in b.find_children("*", "MeshInstance3D", true, false):
-			if String(x.name).contains("LABEL"):
+		if not b.has_meta("at0"):
+			b.set_meta("at0", b.global_transform)
+		b.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2 + 0.05 * i), STACK + Vector3(0, [0.0, 0.075, 0.144][i], 0)) if bare else b.get_meta("at0")
+		var ms := b.find_children("*", "MeshInstance3D", true, false)
+		for x: MeshInstance3D in ms:
+			if x.mesh.surface_get_array_len(0) <= 6:          # 뚜껑의 이름표
 				x.visible = not bare
+		if ms.size() > 3:                                     # 담긴 반찬
+			(ms[0] as MeshInstance3D).visible = not bare
 
 # 냉장고 문에 붙인 엄마의 쪽지. 0 처음, 1 아빠가 빠진 것, 2 백지
 const NOTE_AT := Vector3(6.146, 9.42, -1.32)

@@ -183,6 +183,7 @@ func mats(prefix: String) -> Array:
 	return out
 
 # 창밖 그림을 밤, 낮, 저녁으로 바꾼다. high면 1층에서도 4층 높이에서 내려다본 그림이다
+# 그림은 위아래를 뒤집어 담았다 (유리창의 그림 좌표가 아래부터다)
 const SKY := {"day": "res://game/art/out_day.png", "dusk": "res://game/art/out_dusk.png", "high": "res://game/art/out_high.png", "gate": "res://game/art/out_gate.png"}
 func windows(k: float, pre := "", what := "") -> void:
 	var w := what if what != "" else ("" if k <= 0.0 else ("day" if k > 0.6 else "dusk"))

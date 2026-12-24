@@ -1,0 +1,174 @@
+# 넷째 밤, 반찬. 발소리가 없다 → 문에 비친 내 뒤에 누가 서 있다 → 엄마 반찬을 먹는 소리 → 처음으로 고른다 [초안]
+extends Night
+
+const STEPS := ["n4", "n4_ledger"]
+
+func n4(_first: bool) -> void:
+	hud.black = 1.0
+	await card("line", "넷째 밤", 2.4)
+	await at_door(4)
+	past_rows(4)
+	await neighbours()
+	g.send_off(taeo)
+	g.free = true
+	beat = "isul"
+	await fade(0.0, 1.4)
+	await wait(4.0)
+	beat = "door"
+	await three()
+	# 오늘은 아무 소리도 올라오지 않는다
+	await wait(7.0)
+	say("n4_me1")
+	slide(LOOK, 0.42, 8.0, func(k): g.seat["lim"] = k)
+	cue = {"look": Vector3(5.80, 9.50, 0.0)}
+	await wait(6.0)
+	# 문에 내가 비친다. 그 뒤에 그것이 서 있다
+	var mine_: Person = await ghost("clerk#2", g.place.sole(STAND), 0.0)
+	var its: Person = await ghost("lord#2", g.place.sole(Vector3(5.72, 8.1, 1.62)), 0.0)
+	its.scale = Vector3.ONE * 1.12
+	shine()
+	mirror.strength(0.0)
+	its.visible = false
+	slide(0.0, 1.0, 7.0, func(k): _shine(k))
+	await wait(8.0)
+	its.visible = true
+	say("n4_me2")
+	slide(0.0, 0.5, 9.0, func(k): _dread(k))
+	# 내가 숨을 쉬면 그것도 숨을 쉰다
+	for i in 4:
+		sfx.play("breath0", -8.0)
+		_breathe(its, 1.0)
+		await wait(1.9)
+		sfx.play("breath1", -8.0)
+		if i > 0:
+			sfx.play("breath1", -19.0, Vector3(5.7, 10.4, 1.5), "Hall", 0.72)
+		await wait(2.6 + 0.5 * i)
+	slide(1.0, 0.0, 2.5, func(k): _shine(k))
+	slide(0.5, 0.15, 4.0, func(k): _dread(k))
+	await wait(2.0)
+	g.send_off(its)
+	cue = {}
+	lord.db = -11.0
+	lord.at = Vector3(5.7, 8.1, 1.6)
+	await go_into_mine()
+	g.send_off(mine_)
+	under(true)
+	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
+	beat = "listen"
+	lord.bus = "Wall"
+	lord.db = 0.0
+	lord.at = Vector3(5.9, 8.22, -0.7)
+	await lord.steps([Vector3(5.8, 8.22, -1.5)], 0.9)
+	await wait(1.0)
+	await _eat()
+	beat = "door"
+	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
+	under(false)
+	await wait(1.2)
+	_eaten()
+	await leave_mine()
+	await wait(1.6)
+	await four_([[isul, "401", 2.35, 0.0]])
+	slide(0.15, 0.0, 1.0, func(k): _dread(k))
+
+func _shine(k: float) -> void:
+	if is_instance_valid(mirror):
+		mirror.strength(k)
+
+func _dread(k: float) -> void:
+	g.dread = k
+	g._apply_mood()
+
+func _breathe(p: Person, k: float) -> void:
+	var s := p.scale.y
+	await slide(0.0, PI, 3.8, func(a):
+		if is_instance_valid(p):
+			p.scale.y = s * (1.0 + 0.016 * k * sin(a)))
+
+# 냉장고를 열고 반찬통을 하나씩 비운다. 천천히, 아껴서
+const FR := Vector3(6.3, 9.0, -1.4)
+const TB := Vector3(5.98, 9.0, -1.9)
+func _eat() -> void:
+	sfx.play("fridge_open", 1.0, FR, "Wall")
+	hear("냉장고 여는 소리", 2.4)
+	await wait(2.6)
+	for i in 3:
+		sfx.play("lid_open", 2.0, TB, "Wall")
+		if i == 0:
+			hear("반찬통 뚜껑이 열리는 소리", 2.4)
+		await wait(1.9)
+	for i in 5:
+		sfx.play("spoon", 6.0, TB, "Wall")
+		if i == 0:
+			hear("숟가락이 그릇에 닿는 소리", 2.6)
+		if i == 1:
+			say("n4_me3")
+		await wait([2.6, 3.2, 2.4, 3.8, 1.2][i])
+	# 먹다가 멈추고 한숨을 쉰다. 다시 먹는다
+	await wait(1.6)
+	sfx.play("breath1", 7.0, TB, "Wall", 0.72)
+	hear("한숨 소리", 2.4)
+	await wait(4.4)
+	for i in 3:
+		sfx.play("spoon", 6.0, TB, "Wall")
+		await wait([2.8, 3.4, 2.4][i])
+	sfx.play("tap_run", -1.0, Vector3(6.6, 9.1, -2.4), "Wall")
+	hear("설거지하는 소리", 2.6)
+	await wait(4.5)
+	for i in 3:
+		sfx.play("put_cup", 0.0, Vector3(6.5, 9.1, -2.3), "Wall")
+		await wait(0.8)
+	sfx.play("fridge_shut", 0.0, FR, "Wall")
+	await wait(1.6)
+
+func _eaten() -> void:
+	photo(1)
+	food(true)
+	note_on(2)
+
+func see_note() -> void:
+	await read(note_text(2))
+
+func n4_ledger(first: bool) -> void:
+	if first:
+		past_rows(4)
+		await after_four(4)
+		_eaten()
+	cue = {}
+	await take_book()
+	await go_inside()
+	var pick := [["엄마 적기", "엄마", "mom"], ["색깔 적기", "색깔", "color"]]
+	var it := []
+	for q in ITEMS:
+		var p := put_at(q[0])
+		if q[0] == "photo":
+			it.append({"id": "photo", "at": p[0], "label": "가족사진 보기", "say": ["n4_me5"], "opts": pick})
+		else:
+			it.append({"id": q[0], "at": p[0], "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
+	it.append({"id": "ban", "at": STACK + Vector3(0, 0.12, 0), "label": "반찬통 보기", "say": ["n4_me4", "n4_me5"], "opts": pick})
+	plan = ["it:note", "it:ban", "it:photo"]
+	after = ""
+	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
+	if v == "mom":
+		await said("n4_me6", 0.6)
+	elif v == "color":
+		await _color()
+	await finish_night(v, v if v != "none" else "")
+
+# 색깔을 냈다. 엄마가 돌아오고, 화면에서 색이 빠진다
+func _color() -> void:
+	g.save["color"] = true
+	await wait(0.5)
+	sfx.play("stamp", -14.0, KNOB, "Wall")
+	await slide(0.0, 1.0, 4.0, func(k):
+		g.gray_k = k
+		g._apply_mood())
+	g.gray = true
+	g._apply_mood()
+	photo(2)
+	food(false)
+	note_on(1)
+	await wait(1.0)
+	await do_("win", Vector3(5.10, 9.75, -7.0), "창밖 보기", "창밖 보기", "", 0.4, 2.4)
+	await said("n4_me7", 0.8)

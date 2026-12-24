@@ -222,6 +222,7 @@ func start(slot: String) -> void:
 		for k in String(_args["put"]).split(","):
 			save[k] = true
 	gray = save.get("color", false)
+	gray_k = 0.0
 	while _args.has("auto") and _todo.size():          # 찍을 때마다 때가 같게
 		await get_tree().process_frame
 	_play(from)
@@ -543,11 +544,12 @@ func _apply_mood() -> void:
 	Mood.apply(o, post.material)
 	var pm := post.material as ShaderMaterial
 	pm.set_shader_parameter("dread", dread)
-	if gray:                                 # 색깔을 냈다: 끝까지 흑백이다
-		pm.set_shader_parameter("film_sat", 0.0)
-		pm.set_shader_parameter("film_lo", Vector3.ONE * 0.96)
-		pm.set_shader_parameter("film_hi", Vector3.ONE)
-		pm.set_shader_parameter("gray", 1.0)
+	var gk := 1.0 if gray else gray_k
+	if gk > 0.0:                             # 색깔을 냈다: 끝까지 흑백이다
+		pm.set_shader_parameter("film_sat", lerpf(float(pm.get_shader_parameter("film_sat")), 0.0, gk))
+		pm.set_shader_parameter("film_lo", (pm.get_shader_parameter("film_lo") as Vector3).lerp(Vector3.ONE * 0.96, gk))
+		pm.set_shader_parameter("film_hi", (pm.get_shader_parameter("film_hi") as Vector3).lerp(Vector3.ONE, gk))
+		pm.set_shader_parameter("gray", 1.0 if gray else 0.0)
 	else:
 		pm.set_shader_parameter("gray", 0.0)
 	RenderingServer.global_shader_parameter_set("hemi_sky", o["_hemi"][0])
@@ -599,6 +601,7 @@ var room_dark := false
 var dark_zones: Array = []            # 불이 꺼진 방 (402호 말고)
 var sun := 0.0                        # 빌라에 드는 낮빛 (0 밤 ~ 1 한낮)
 var gray := false                     # 색깔을 낸 뒤
+var gray_k := 0.0                     # 색이 빠지는 동안
 var dread := 0.0                      # 가장자리가 어두워지는 정도
 var keep_color: Variant = null        # 흑백 화면에서 색이 남는 것 [자리, 반지름]
 var hall_dark := 0.0                  # 빌라의 불이 모두 꺼진 만큼
