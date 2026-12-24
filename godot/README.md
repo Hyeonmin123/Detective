@@ -11,16 +11,18 @@ cd art && npm install && node export_se.mjs
 | 파일 | 하는 일 |
 |---|---|
 | `game/game.gd` | 장소 불러오기, 걷기, 둘러보기, 가까이 간 것 누르기 |
-| `game/act.gd` | 장면의 바탕. 기다리기, 대사, 생각, 소리 자막, 할 일 |
+| `game/act.gd` | 장면의 바탕. 기다리기, 대사와 혼잣말(목소리와 자막), 소리 자막, 할 일 |
 | `game/day0.gd` | 이사 오는 날. 차례는 `STEPS`에 있고, 차례가 바뀔 때마다 저장한다 |
-| `game/bus.gd` | 막차 안 |
+| `game/bus.gd` | 막차. 흐르는 길, 흔들리는 손잡이, 벨, 뒷문 |
 | `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
 | `game/door.gd` | 여닫는 문 |
-| `game/person.gd` | 사람의 걸음, 고개, 입, 앉기, 손에 든 것 |
+| `game/person.gd` | 사람의 걸음(평지, 계단), 고개, 입, 앉기, 손에 든 것 |
 | `game/hud.gd` | 자막, 할 일, 처음 화면, 멈춤, 설정, 계약서 |
-| `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가 만든다 |
+| `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가, `game/voice/`의 목소리는 `art/voice/`가 만든다 |
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
 
+- 대사는 `art/voice/lines.json`에 적고 `say("bus_me1")`, `line("office_b1", bae)`처럼 이름으로 부른다. 글을 고치면 `make.py lines`로 그 줄만 다시 읽히고 `pack.py`로 담는다. 목소리가 없는 줄은 자막만 나온다.
+- 화면을 이끄는 것(`g.lead`)은 냉장고 앞 놀람 몇 초에만 쓴다. 나머지는 늘 `g.free = true`로 두고, 할 일과 혼잣말로 이끈다.
 - 장소 모델을 고치면 바닥도 다시 뽑는다: `godot --headless --path godot -s game/dev/walk.gd -- villa`
 - 「세」의 글꼴: 제목과 계약서는 Nanum Myeongjo, 손으로 쓴 이름은 Nanum Pen Script. 둘 다 SIL OFL 1.1이고 조건은 `game/fonts/`에 있다.
 

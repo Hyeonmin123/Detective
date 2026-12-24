@@ -501,12 +501,13 @@ func meet() -> void:
 	hear("위층에서 슬리퍼 끄는 소리", 2.4)
 	await until(func(): return g.feet.y > 4.55 or g.feet.x > -0.4 and g.feet.y > 4.4)
 	coming()
+	g.lit(isul, 0.5)
 	await until(func(): return absf(g.feet.y - isul.at.y) < 1.5 and me().distance_to(isul.eye_pos()) < 2.05 and isul.at.z > 3.6)
 	met = true
 	isul.stop()
 	isul.step_db = -8.0
 	isul.eyes_on = me
-	g.lit(isul, 0.6)
+	g.lit(isul, 0.85)
 	await wait(0.6)
 	await line("stairs_i1", isul, 0.4)
 	await line("stairs_n1")

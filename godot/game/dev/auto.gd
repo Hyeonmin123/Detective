@@ -198,9 +198,26 @@ func _listen(dt: float) -> bool:
 			return true
 	return false
 
-var _who := Vector3.INF
+# 막차에서는 창밖을 보다가 일어나서 걸어 본다
+var ride_t := 0.0
+func _ride(dt: float) -> void:
+	ride_t += dt
+	if g.seat != null:
+		_look(BusRide.RADIO if ride_t < 3.0 else Vector3(-2.4, 1.25, -1.3), dt, 1.5)
+		if g.hud.prompt.get("t", "").begins_with("일어나서") and ride_t > 7.0:
+			g.auto_in = Vector2(0, -1)
+		return
+	if g.feet.z > -2.3 and ride_t < 14.0:
+		_walk(Vector3(0.0, 1.1, -2.5), dt)
+		return
+	way = PackedVector3Array()
+	_look(Vector3(3.0, 1.2, -4.4) if ride_t < 17.5 else (Vector3(-3.0, 1.3, -3.4) if ride_t < 29.0 else Vector3(0.0, 1.95, -4.6)), dt, 1.5)
+
 func _idle(dt: float) -> void:
 	on_for = 0.0
+	if g.place and g.place.key == "bus" and g.free:
+		_ride(dt)
+		return
 	if g.free and not g.still:
 		# 가까운 사람을 본다
 		for p in g.cast:
