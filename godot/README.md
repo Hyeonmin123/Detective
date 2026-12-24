@@ -34,7 +34,7 @@ cd art && npm install && node export_se.mjs
 | `game/dev/look.sh 폴더 이름 초` | 놀면서 몇 초마다 사진을 남긴다 |
 | `game/dev/film.sh 폴더 이름` | 놀면서 영상으로 뽑는다 (소리 포함) |
 | `game/dev/see.sh 일감.json` | 정한 자리에서 한 장 찍는다 |
-| `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
+| `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=빈폴더` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
 
 앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다.
 

@@ -158,7 +158,7 @@ func _shade() -> void:
 		if _on(c):
 			h += mind_rows().size() * 14.0 + 4.0 if c == say_c else wrapt(c["t"], 270).size() * LH + 4.0
 			dk = maxf(dk, _fade_of(c))
-	dk *= 0.5 * (1.0 - black)
+	dk *= ((0.64 if _on(say_c) else 0.5) if paper.is_empty() else 0.88) * (1.0 - black)          # 흰 종이 위에서는 더 어둡게 받친다
 	if dk <= 0.0:
 		return
 	var top := _base() - h
@@ -206,7 +206,7 @@ func _draw_mind(base: float) -> void:
 	at()
 	for i in ls.size():
 		for o in [Vector2(0.5, 0.6), Vector2(-0.3, 0.6), Vector2(0.5, -0.3), Vector2(-0.3, -0.3)]:
-			tf(MJ, 160 + o.x, y + 10.6 + i * 14.0 + o.y, ls[i], MIND, Color(0, 0, 0, 0.55 * a), 1)
+			tf(MJ, 160 + o.x, y + 10.6 + i * 14.0 + o.y, ls[i], MIND, Color(0, 0, 0, 0.8 * a), 1)
 		tf(MJ, 160, y + 10.6 + i * 14.0, ls[i], MIND, Color(0.95, 0.93, 0.88, a), 1)
 	busy.append(Rect2(26, y, 268, ls.size() * 14.0))
 

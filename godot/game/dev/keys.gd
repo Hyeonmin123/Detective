@@ -64,7 +64,8 @@ func until(f: Callable, sec := 60.0) -> bool:
 	var n := int(sec * 30)
 	while n > 0 and not f.call():
 		await frames(1)
-		n -= 1
+		if g._todo.is_empty():          # 장소를 읽는 동안은 시간을 재지 않는다
+			n -= 1
 	return f.call()
 
 func run() -> void:

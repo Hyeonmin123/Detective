@@ -191,7 +191,7 @@ func _listen(dt: float) -> bool:
 		var d: float = c.eye_pos().distance_to(g.eye())
 		if not c.visible or absf(c.at.y - g.feet.y) > 1.6:
 			continue
-		if (g.act.lines_on > 0 and d < 2.7 and c.solid) or (c == g.act.isul and not g.act.met and c.walking() and d < 3.4 and g.feet.y > 5.2):
+		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and not g.act.met and c.walking() and d < 3.4 and g.feet.y > 5.2):
 			on_for = 0.0
 			way = PackedVector3Array()
 			_look(c.eye_pos(), dt, 0.7)
@@ -217,6 +217,9 @@ func _idle(dt: float) -> void:
 	on_for = 0.0
 	if g.place and g.place.key == "bus" and g.free:
 		_ride(dt)
+		return
+	if g.room_dark and g.goals.is_empty() and g.zone_at(g.feet) == "room402":
+		_look(Vector3(5.8, 9.35, 0.0), dt, 1.3)
 		return
 	if g.free and not g.still:
 		# 가까운 사람을 본다
