@@ -34,6 +34,8 @@ func _ready() -> void:
 			rv.dry = 0.96
 			rv.hipass = 0.12
 			AudioServer.add_bus_effect(i, rv)
+	_dull("Deep", 1500.0, 0.85, 0.34)          # 다른 층에서 올라오는 소리
+	_dull("Wall", 1050.0, 0.30, 0.10)          # 닫힌 문 너머의 소리
 	for f in DirAccess.get_files_at(DIR):
 		f = f.trim_suffix(".import").trim_suffix(".remap")
 		if f.ends_with(".ogg"):
@@ -56,6 +58,23 @@ func _ready() -> void:
 		var lm := AudioEffectHardLimiter.new()
 		lm.ceiling_db = -1.0
 		AudioServer.add_bus_effect(0, lm)
+
+func _dull(n: String, hz: float, size: float, wet: float) -> void:
+	if AudioServer.get_bus_index(n) >= 0:
+		return
+	AudioServer.add_bus()
+	var i := AudioServer.bus_count - 1
+	AudioServer.set_bus_name(i, n)
+	AudioServer.set_bus_send(i, "Master")
+	var lp := AudioEffectLowPassFilter.new()
+	lp.cutoff_hz = hz
+	AudioServer.add_bus_effect(i, lp)
+	var rv := AudioEffectReverb.new()
+	rv.room_size = size
+	rv.damping = 0.5
+	rv.wet = wet
+	rv.dry = 0.9
+	AudioServer.add_bus_effect(i, rv)
 
 func _p3() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()

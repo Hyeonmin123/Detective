@@ -30,7 +30,7 @@ var captions := true
 var soft := false                    # 놀라는 장면 줄이기
 var clock := 0.0
 var busy: Array[Rect2] = []
-var paper := {}                      # 계약서 {a, zoom, name, write}
+var paper := {}                      # 계약서 {a, zoom, name, write}, 장부 {kind: "ledger", a, rows, item, choose}
 var edit: LineEdit
 
 func setup(fr: Font, fm: Font, fb: Font) -> void:
@@ -54,6 +54,10 @@ func setup(fr: Font, fm: Font, fb: Font) -> void:
 	edit.add_theme_color_override("caret_color", INK)
 	add_child(edit)
 	edit.text_submitted.connect(func(_t): sign_it())
+
+# 마우스로 고르는 중인가
+func picking() -> bool:
+	return not paper.is_empty() and (paper.get("write", false) or paper.get("choose", false))
 
 func blocking() -> bool:
 	return title or pause or not paper.is_empty() or black > 0.5
@@ -344,6 +348,9 @@ const PH := 300.0
 const NAME_AT := Vector2(70, 258)         # 종이 안의 이름 칸
 
 func _draw_paper() -> void:
+	if paper.get("kind", "") == "ledger":
+		_draw_ledger()
+		return
 	var a: float = paper["a"]
 	var z: float = paper["zoom"]
 	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
@@ -431,6 +438,60 @@ func sign_it() -> void:
 	if t == "" or not paper.get("write", false):
 		return
 	signed.emit(t)
+
+# ---------- 장부 ----------
+signal chose(yes: bool)
+
+# rows: [{d 날, t 물건, k 쓴 만큼, s 도장, sk 도장이 찍힌 만큼}]. 맨 아래 '직접 쓰기'는 늘 비어 있다
+func _draw_ledger() -> void:
+	var a: float = paper["a"]
+	fill(FULL, Color(0.01, 0.01, 0.012, 0.62 * a))
+	var k := 0.755
+	var x0 := (160.0 if not paper.get("choose", false) and paper.get("item", "") == "" else 136.0) - PW * k / 2
+	at(Vector2(x0, 6.0 + (1.0 - a) * 60.0), k)
+	dr(Rect2(-1, 5, PW + 8, PH + 1), Color(0, 0, 0, 0.35 * a))
+	fill(Rect2(-6, -3, PW + 10, PH + 6), Color(0.16, 0.105, 0.09, a))
+	fill(Rect2(0, 0, PW, PH), Color(0.85, 0.81, 0.70, a))
+	grad(Rect2(0, 0, 26, PH), Color(0.22, 0.15, 0.08, 0.34 * a), Color(0.22, 0.15, 0.08, 0.0), true)
+	grad(Rect2(0, PH - 60, PW, 60), Color(0.35, 0.28, 0.16, 0.0), Color(0.35, 0.28, 0.16, 0.20 * a))
+	var rd := Color(0.36, 0.17, 0.14, 0.95 * a)
+	var ln := Color(0.47, 0.24, 0.20, 0.50 * a)
+	tf(MJB, PW / 2 + 4, 28, "없어진 것", 14.0, rd, 1)
+	tf(MJ, 38, 50, "날", 9.0, rd, 1)
+	tf(MJ, 134, 50, "물건", 9.0, rd, 1)
+	dr(Rect2(64, 40, 0.6, 214), ln)
+	for i in 8:
+		dr(Rect2(14, 57 + i * 28.0, PW - 28, 0.6), ln)
+	tf(MJ, 16, 281, "직접 쓰기", 9.0, Color(rd, 0.8 * a))
+	dr(Rect2(64, 284, PW - 80, 0.6), ln)
+	var rows: Array = paper["rows"]
+	for i in rows.size():
+		var r: Dictionary = rows[i]
+		var y := 78.0 + i * 28.0
+		var full: String = r["t"]
+		if r["d"] != "":
+			tf(PEN, 38, y, r["d"], 17.0, Color(INK, a), 1)
+		tf(PEN, 74, y, full.left(ceili(full.length() * float(r["k"]))), 18.0, Color(INK, a))
+		if float(r["sk"]) > 0.0:
+			_stamp(Vector2(171, y - 6.5), r["s"], a * float(r["sk"]), i)
+	at()
+	if paper.get("choose", false):
+		_btn(Rect2(222, 96, 90, 18), "%s 적기" % paper["item"], func(): chose.emit(true), true)
+		_btn(Rect2(222, 119, 90, 18), "그만두기", func(): chose.emit(false))
+
+func _stamp(p: Vector2, s: String, a: float, i: int) -> void:
+	var c := Color(0.69, 0.13, 0.11, 0.86 * a)
+	var rot := -0.16 + 0.05 * (i % 3)
+	var w := fw(MJB, s, 13.0) + 9.0
+	var ux := Vector2(cos(rot), sin(rot))
+	var uy := Vector2(-sin(rot), cos(rot))
+	var q := []
+	for e in [[-w / 2, -9.0], [w / 2, -9.0], [w / 2, 9.0], [-w / 2, 9.0], [-w / 2, -9.0]]:
+		q.append(p + ux * e[0] + uy * e[1])
+	for j in 4:
+		RenderingServer.canvas_item_add_line(G, q[j], q[j + 1], c, 1.5, true)
+	var o := p - ux * (w / 2 - 4.5) + uy * 4.6
+	tf(MJB, o.x, o.y, s, 13.0, c, 0, rot)
 
 # ---------- 눌러서 고르는 것 ----------
 func click(p: Vector2) -> bool:

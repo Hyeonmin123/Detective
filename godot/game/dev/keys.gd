@@ -1,13 +1,57 @@
 # 진짜 키와 마우스 신호를 넣어 처음 화면, 설정, 멈춤, 벨 누르기, 걷기, 저장을 확인한다
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
+#   --keys=ledger 는 첫째 밤 장부 앞에서 저장한 것을 '이어 하기'로 열어 장부 단추를 눌러 본다
 extends Node
 
 var g
 var bad := 0
 
-func setup(game, _a: Dictionary) -> void:
+func setup(game, a: Dictionary) -> void:
 	g = game
-	run()
+	if String(a.get("keys", "")) == "ledger":
+		Keep.write("auto", {"at": "ledger", "name": "나"})
+		run_ledger()
+	else:
+		run()
+
+# 사람처럼 걷고 누르는 것은 자동 놀이에 맡기고, 장부가 펴지면 손을 뗀다
+func walk_to_paper(au: Node) -> void:
+	g.ticked.connect(au._tick)
+	await until(func(): return g.hud.picking() and g.hud.paper.get("choose", false), 120.0)
+	g.ticked.disconnect(au._tick)
+	g.auto_in = Vector2.ZERO
+	await frames(4)
+
+func run_ledger() -> void:
+	g.hud.rec_on = true
+	await until(func(): return g.hud.title, 900.0)
+	await frames(80)
+	await click(button("이어 하기"))
+	await until(func(): return g.place != null and g.place.key == "villa" and g.spots.has("book") and g.hud.black < 0.1)
+	ok(g.spots.has("book"), "이어 하면 장부 앞에서 시작한다")
+	var au: Node = load("res://game/dev/auto.gd").new()
+	add_child(au)
+	au.setup(g, {})
+	g.ticked.disconnect(au._tick)
+	await walk_to_paper(au)
+	var first: String = g.hud.paper["item"]
+	ok(button("그만두기").x > 0.0 and button(first + " 적기").x > 0.0, "장부에 단추 둘이 보인다")
+	await click(button("그만두기"))
+	await until(func(): return g.hud.paper.is_empty(), 3.0)
+	ok(g.hud.paper.is_empty() and g.act.rows.is_empty(), "그만두면 아무것도 적히지 않는다")
+	await frames(20)
+	await tap(KEY_E)
+	await until(func(): return g.hud.picking(), 3.0)
+	await click(button(first + " 적기"))
+	await until(func(): return g.hud.paper.is_empty(), 8.0)
+	ok(g.act.rows.size() == 1 and g.act.rows[0]["sk"] == 1.0, "틀린 것을 적으면 도장이 찍힌다: " + first)
+	await walk_to_paper(au)
+	ok(g.hud.paper["item"] == "파란 컵", "컵을 보면 파란 컵을 적을 수 있다")
+	await click(button("파란 컵 적기"))
+	await until(func(): return g.hud.paper.is_empty() and g.spots.has("hang"), 12.0)
+	ok(g.spots.has("hang"), "맞게 적으면 장부를 걸러 간다")
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)
 
 func ok(c: bool, t: String) -> void:
 	print(("  됨  " if c else "  안됨 ") + t)

@@ -1,0 +1,93 @@
+# 집주인. 여섯째 밤까지 발만 보인다. 한 걸음마다 신발이 다르다
+#   steps  모습 없이 발소리만 옮겨 간다
+#   show_  모델을 세운다. 등이 닿지 않는 겹에 두어서 몸은 까만 덩어리로만 보이고, 신발에만 빛이 닿는다
+class_name Lord
+extends RefCounted
+
+# [소리, 모델 이름, 크기 더하기, 빠르기]
+const SHOES := [["step_dress", "DRESS", 0.0, 0.94], ["step_boot", "BOOT", 0.0, 0.92], ["step_bare", "BARE", 1.0, 0.95], ["step_sandal", "SANDAL", -1.0, 1.04], ["step_shoe", "KID", 0.0, 1.22]]
+
+var a: Home
+var at := Vector3.ZERO
+var n := 0
+var body: Person
+var bus := "Hall"
+var db := -16.0
+var _shoe := {}
+
+func _init(act: Home) -> void:
+	a = act
+
+# 지금 딛는 발의 신발 소리. 같은 신발이 이어서 나오지 않는다
+func step(p: Vector3) -> void:
+	at = p
+	var s: Array = SHOES[n % SHOES.size()]
+	n += 1
+	a.sfx.play(s[0], db + s[2], p + Vector3(0, 0.05, 0), bus, s[3])
+
+# 발소리만 간다. to: 지나는 자리들
+func steps(to: Array, gap := 0.74, stride := 0.55) -> void:
+	for p in to:
+		var from := at
+		var c := maxi(1, roundi(from.distance_to(p) / stride))
+		for i in c:
+			step(from.lerp(p, float(i + 1) / c))
+			await a.wait(gap * randf_range(0.93, 1.08))
+
+# 모델을 세운다. 얼굴 사진은 여섯째 밤까지 붙이지 않고, 옷은 까맣게만 보인다
+#   legs  고개 숙인 내 눈에 바짓단과 신발만 들어오게 한다 (긴 치마는 빼고, 양복바지와 잠옷 바지는 제 빛깔로)
+const LEGS := ["LORD_SUIT", "LORD_PAJAMA", "LORD_SOCK"]
+const SKIRT := ["LORD_GOWN", "LORD_APRON"]
+static var _black: StandardMaterial3D
+static var _none: StandardMaterial3D
+
+func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID") -> void:
+	var g = a.g
+	body = await g.bring("lord", g.place.sole(p), yaw)
+	body.solid = false
+	body.follow = false
+	body.set_layer(g.DARK)
+	if _black == null:
+		_black = StandardMaterial3D.new()
+		_black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_black.albedo_color = Color(0.004, 0.005, 0.007)
+		_none = StandardMaterial3D.new()
+		_none.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_none.albedo_color = Color(0, 0, 0, 0)
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var k := String(mi.name)
+		if k.contains("PAPER"):
+			mi.visible = false
+		elif k.contains("SHOE_"):
+			mi.layers = 8
+		elif k == "LORD_BODY":
+			mi.layers = 8
+			for i in mi.mesh.get_surface_count():
+				if not mi.has_meta("m%d" % i):
+					mi.set_meta("m%d" % i, mi.get_surface_override_material(i))
+				var m: Material = mi.get_meta("m%d" % i)
+				var nm: String = m.resource_name
+				mi.set_surface_override_material(i, m if legs and nm in LEGS else (_none if legs and nm in SKIRT else _black))
+	shoe("L", left)
+	shoe("R", right)
+	if not body.foot.is_connected(_foot):
+		body.foot.connect(_foot)
+
+func shoe(side: String, k: String) -> void:
+	_shoe[side] = k
+	for mi: MeshInstance3D in body.find_children("LORD_SHOE_" + side + "_*", "MeshInstance3D", true, false):
+		mi.visible = String(mi.name).ends_with("_" + k)
+
+# 발을 디딜 때마다 소리를 내고, 뒤에 남아 이제 뜰 발의 신발을 바꾼다
+var _side := "L"
+func _foot(p: Vector3) -> void:
+	step(p)
+	_side = "R" if _side == "L" else "L"
+	shoe(_side, SHOES[(n + 1) % SHOES.size()][1])
+
+func hide_() -> void:
+	if body and body in a.g.cast:
+		body.foot.disconnect(_foot)
+		a.g.send_off(body)
+	body = null

@@ -13,6 +13,9 @@ cd art && npm install && node export_se.mjs
 | `game/game.gd` | 장소 불러오기, 걷기, 둘러보기, 가까이 간 것 누르기 |
 | `game/act.gd` | 장면의 바탕. 기다리기, 대사(목소리와 자막)와 혼잣말(자막), 소리 자막, 할 일 |
 | `game/day0.gd` | 이사 오는 날. 차례는 `STEPS`에 있고, 차례가 바뀔 때마다 저장한다 |
+| `game/home.gd` | 빌라에서 벌어지는 장면이 함께 쓰는 것. 402호 문, 방 불, 센서등, 이삿짐 자리 |
+| `game/night1.gd` | 첫째 밤. `--at=hour.3`처럼 점을 찍으면 복도의 한 시간을 셋째 토막부터 시작한다 |
+| `game/lord.gd` | 집주인. 걸음마다 신발이 바뀌고, 몸은 까맣게 보인다 |
 | `game/bus.gd` | 막차. 흐르는 길, 흔들리는 손잡이, 벨, 뒷문 |
 | `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
 | `game/door.gd` | 여닫는 문 |
@@ -35,6 +38,7 @@ cd art && npm install && node export_se.mjs
 | `game/dev/film.sh 폴더 이름` | 놀면서 영상으로 뽑는다 (소리 포함) |
 | `game/dev/see.sh 일감.json` | 정한 자리에서 한 장 찍는다 |
 | `godot --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=빈폴더` | 진짜 키와 마우스 신호로 처음 화면, 멈춤, 걷기를 확인한다 |
+| 위 명령에서 `--keys=ledger` | 저장한 것을 이어 해서 장부 단추를 진짜 마우스로 눌러 본다 |
 
 앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다.
 

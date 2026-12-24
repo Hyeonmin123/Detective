@@ -175,6 +175,62 @@
   "frontdoor": [
    "Designers-Choice-Collection-Doors",
    "DOORS/WOOD/DOORWood-Samsung Galaxy Smartphone, CU_Front, Open, Close, Squeaks_Nicholas Judy_TDC.wav"
+  ],
+  "alarm_wind": [
+   "designers-choice-complete",
+   "ALARMS/CLOCK/ALRMClok-Blue Snowball Microphone, CU_Windup, Ringing_Nicholas Judy_TDC.wav"
+  ],
+  "faucet": [
+   "Red_Library_Water_2",
+   "R23-37-Water and Squeaky Faucet.wav"
+  ],
+  "pour2": [
+   "Red_Library_Water_1",
+   "R23-22-Water Poured from Bottle.wav"
+  ],
+  "boots": [
+   "Red_Library_Footsteps_3",
+   "R11-14-Walking Up Close with Boots.wav"
+  ],
+  "bare": [
+   "Red_Library_Footsteps_2",
+   "R10-42-Muffled Steps on Floor or Stairs.wav"
+  ],
+  "childq": [
+   "Red_Library_Footsteps_2",
+   "R10-48-Light but Quick Steps on Ground.wav"
+  ],
+  "confid": [
+   "Red_Library_Footsteps_2",
+   "R10-55-Slow Confident Footsteps.wav"
+  ],
+  "bellb": [
+   "Red_Library_Bells_Horns_Whistles",
+   "R04-35-Brass Bell.wav"
+  ],
+  "bedsq": [
+   "Red_Library_Machines_1",
+   "R10-13-Bouncing on Squeaky Bed.wav"
+  ],
+  "clothes": [
+   "Red_Library_Foley_Props_2",
+   "R18-13-Heavy Clothing Movement in Room.wav"
+  ],
+  "clothes2": [
+   "Red_Library_Foley_Props_2",
+   "R18-14-Heavy Clothing Movement in Room.wav"
+  ],
+  "switches": [
+   "SSE_Library_MECHANICAL",
+   "SWITCH/MECHSwtch_Footsteps; turning off several light switches_CS_USC.wav"
+  ],
+  "stamp": [
+   "designers-choice-complete",
+   "FOLEY/PROP/FOLYProp-Samsung Galaxy Smartphone, CU_Ink Stamp, Stamping_Nicholas Judy_TDC.wav"
+  ],
+  "doorlatch": [
+   "SSE_Library_DOORS",
+   "HARDWARE/DOORHdwr_Short door latch_CS_USC.wav"
   ]
  },
  "cut": {
@@ -1108,6 +1164,315 @@
     "db": -10,
     "out": 0.1,
     "hp": 150
+   }
+  ],
+  "alarm": [
+   "alarm_wind",
+   [
+    [
+     0.4,
+     6.4
+    ]
+   ],
+   "loop",
+   {
+    "db": -22,
+    "hp": 300
+   }
+  ],
+  "step_dress": [
+   "confid",
+   [
+    [
+     2.29,
+     2.62
+    ],
+    [
+     3.08,
+     3.45
+    ],
+    [
+     13.15,
+     13.55
+    ],
+    [
+     13.9,
+     14.27
+    ],
+    [
+     14.62,
+     14.99
+    ],
+    [
+     19.97,
+     20.35
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.12
+   }
+  ],
+  "step_boot": [
+   "boots",
+   [
+    [
+     7.14,
+     7.42
+    ],
+    [
+     13.8,
+     14.12
+    ],
+    [
+     14.28,
+     14.66
+    ],
+    [
+     14.8,
+     15.09
+    ],
+    [
+     9.75,
+     10.08
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.1,
+    "lp": 3200
+   }
+  ],
+  "step_bare": [
+   "bare",
+   [
+    [
+     8.43,
+     8.74
+    ],
+    [
+     9.09,
+     9.4
+    ],
+    [
+     9.98,
+     10.4
+    ],
+    [
+     13.11,
+     13.55
+    ],
+    [
+     14.61,
+     15.0
+    ],
+    [
+     16.3,
+     16.7
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 0.12,
+    "hp": 55,
+    "lp": 2400
+   }
+  ],
+  "step_sandal": [
+   "childq",
+   [
+    [
+     1.11,
+     1.34
+    ],
+    [
+     1.6,
+     1.92
+    ],
+    [
+     2.1,
+     2.35
+    ],
+    [
+     3.17,
+     3.45
+    ],
+    [
+     4.21,
+     4.6
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.08,
+    "hp": 140
+   }
+  ],
+  "tap_run": [
+   "faucet",
+   [
+    [
+     8.72,
+     15.95
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.25,
+    "hp": 90
+   }
+  ],
+  "pour": [
+   "pour2",
+   [
+    [
+     2.62,
+     4.25
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.2,
+    "hp": 120
+   }
+  ],
+  "bell": [
+   "bellb",
+   [
+    [
+     3.88,
+     9.75
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "out": 1.2,
+    "hp": 200
+   }
+  ],
+  "bed": [
+   "bedsq",
+   [
+    [
+     4.0,
+     4.85
+    ],
+    [
+     3.2,
+     3.63
+    ]
+   ],
+   "one",
+   {
+    "db": -8,
+    "out": 0.12,
+    "hp": 90
+   }
+  ],
+  "coats": [
+   "clothes2",
+   [
+    [
+     10.7,
+     12.1
+    ],
+    [
+     5.1,
+     6.0
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "in": 0.08,
+    "out": 0.3,
+    "hp": 110
+   }
+  ],
+  "coats_by": [
+   "clothes",
+   [
+    [
+     14.62,
+     16.0
+    ],
+    [
+     26.92,
+     29.0
+    ]
+   ],
+   "one",
+   {
+    "db": -6,
+    "in": 0.1,
+    "out": 0.35,
+    "hp": 110
+   }
+  ],
+  "lamp_off": [
+   "switches",
+   [
+    [
+     1.55,
+     1.95
+    ],
+    [
+     2.28,
+     2.7
+    ],
+    [
+     3.08,
+     3.5
+    ],
+    [
+     4.44,
+     4.9
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.15
+   }
+  ],
+  "stamp": [
+   "stamp",
+   [
+    [
+     1.83,
+     2.45
+    ],
+    [
+     13.01,
+     13.6
+    ]
+   ],
+   "one",
+   {
+    "db": -5,
+    "out": 0.12,
+    "hp": 50
+   }
+  ],
+  "latch": [
+   "doorlatch",
+   [
+    [
+     0.0,
+     0.6
+    ]
+   ],
+   "one",
+   {
+    "db": -7,
+    "out": 0.08
    }
   ]
  }

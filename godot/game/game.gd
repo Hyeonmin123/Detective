@@ -7,6 +7,7 @@ const SIT_EYE := 1.13
 const WALK_SPEED := 1.45
 const FOV := 62.0
 const REACH := 1.75
+const DARK := 32                      # 등이 닿지 않아 까맣게만 보이는 것의 겹
 
 signal ticked
 var dt := 0.0
@@ -102,6 +103,7 @@ func _ready() -> void:
 	eye_light.omni_range = 4.0
 	eye_light.omni_attenuation = 1.0
 	eye_light.light_specular = 0.0
+	eye_light.light_cull_mask = 0xFFFFF & ~DARK
 	add_child(eye_light)
 	key_light = OmniLight3D.new()
 	key_light.omni_range = 2.6
@@ -148,10 +150,7 @@ func _ready() -> void:
 	for p in ["clerk", "bae", "isul", "taeo"]:
 		_want(["res://se/people/%s.glb" % p])
 	_want(Place.files("villa"))
-	act = load("res://game/day0.gd").new()
-	act.process_mode = Node.PROCESS_MODE_PAUSABLE
-	add_child(act)
-	act.setup(self)
+	_act(0)
 	props = await fetch("res://se/place/props.glb")
 	if _args.has("auto"):
 		var au: Node = load("res://game/dev/auto.gd").new()
@@ -219,7 +218,35 @@ func start(slot: String) -> void:
 		save = {}
 	while _args.has("auto") and _todo.size():          # 찍을 때마다 때가 같게
 		await get_tree().process_frame
-	act.run(from)
+	_play(from)
+
+# 이야기의 차례. 저장한 자리(STEPS)가 있는 장면부터 끝까지 잇는다
+const ACTS := ["day0", "night1"]
+var _acts := {}
+
+func _act(i: int) -> void:
+	if not _acts.has(i):
+		var a: Act = load("res://game/%s.gd" % ACTS[i]).new()
+		a.process_mode = Node.PROCESS_MODE_PAUSABLE
+		a.name = ACTS[i]
+		add_child(a)
+		a.setup(self)
+		_acts[i] = a
+	act = _acts[i]
+
+func _play(from: String) -> void:
+	var i := 0
+	for k in ACTS.size():
+		if from.get_slice(".", 0) in load("res://game/%s.gd" % ACTS[k]).STEPS:
+			i = k
+	while i < ACTS.size():
+		_act(i)
+		await act.run(from)
+		from = ""
+		i += 1
+	await act.card("line", "둘째 날은 아직 만들고 있습니다", 3.6)
+	await act.wait(0.4)
+	finish()
 
 # 만들어 둔 데까지 끝났다
 func finish() -> void:
@@ -393,6 +420,9 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	q.eyes_on = null
 	q.solid = true
 	q.visible = true
+	q.follow = true
+	q.scale = Vector3.ONE
+	q.set_layer(8)
 	q.put(at, y)
 	return q
 
@@ -441,6 +471,9 @@ func _mood(now := false) -> void:
 		if z == "room402" and room_dark:
 			m["_hemi"] = [m["_hemi"][0] * 0.16, m["_hemi"][1] * 0.12]
 			m["eye"] = 0.10
+		if z == "villa" and hall_dark > 0.0:
+			m["_hemi"] = [(m["_hemi"][0] as Vector3).lerp(Vector3(0.095, 0.120, 0.160), hall_dark), (m["_hemi"][1] as Vector3).lerp(Vector3(0.040, 0.045, 0.055), hall_dark)]
+			m["eye"] = lerpf(float(m["eye"]), 0.11, hall_dark)
 		if z == "office":
 			m["_hemi"] = [m["_hemi"][0] * Vector3(1.5, 1.25, 0.95), m["_hemi"][1] * Vector3(1.5, 1.25, 0.95)]
 		mood_from = mood_now if not mood_now.is_empty() and not now else m
@@ -514,6 +547,7 @@ var speed_k := 1.0
 var keys_led := false                 # 고개는 장면이 돌리지만 누를 수는 있다
 var led_on := ""                    # 시선이 고정된 동안 누를 수 있는 단 하나
 var room_dark := false
+var hall_dark := 0.0                  # 빌라의 불이 모두 꺼진 만큼
 
 func can_walk() -> bool:
 	return free and not still and not hud.blocking() and not led
@@ -528,6 +562,8 @@ func _move(delta: float) -> void:
 	if led:
 		_steer(delta)
 	if seat != null:
+		if seat.get("hold", false) and not led:          # 고개가 도는 만큼이 서서히 좁아지는 때
+			_within()
 		_rise(inp, delta)
 	if seat != null or place == null:
 		vel = Vector2.ZERO
@@ -653,9 +689,16 @@ func turn(d: Vector2) -> void:
 	yaw = wrapf(yaw - d.x, -PI, PI)
 	pitch = clampf(pitch - d.y, -1.35, 1.25)
 	if seat != null and seat.has("lim"):
-		var c: float = seat["yaw"]
-		yaw = wrapf(c + clampf(wrapf(yaw - c, -PI, PI), -float(seat["lim"]), float(seat["lim"])), -PI, PI)
-		pitch = clampf(pitch, -1.0, 0.7)
+		var over := absf(wrapf(yaw - float(seat["yaw"]), -PI, PI)) - float(seat["lim"])
+		if over > 0.0:
+			seat["push"] = float(seat.get("push", 0.0)) + over
+		_within()
+
+# 앉거나 문 앞에 섰을 때 고개가 도는 만큼. lo와 hi는 아래와 위로 보는 끝
+func _within() -> void:
+	var c: float = seat["yaw"]
+	yaw = wrapf(c + clampf(wrapf(yaw - c, -PI, PI), -float(seat["lim"]), float(seat["lim"])), -PI, PI)
+	pitch = clampf(pitch, float(seat.get("lo", -1.0)), float(seat.get("hi", 0.7)))
 
 # ---------- 누를 것 ----------
 # at: 자리(Vector3), Node3D, 또는 Callable. far: 할 일일 때 보이는 거리
@@ -762,7 +805,7 @@ func _cast(n: Node3D, on: bool) -> void:
 func _mouse() -> void:
 	if _args.has("auto") or _args.has("shots"):
 		return
-	var want := Input.MOUSE_MODE_VISIBLE if hud.title or hud.pause or (not hud.paper.is_empty() and hud.paper.get("write", false)) else Input.MOUSE_MODE_CAPTURED
+	var want := Input.MOUSE_MODE_VISIBLE if hud.title or hud.pause or hud.picking() else Input.MOUSE_MODE_CAPTURED
 	if Input.mouse_mode != want:
 		Input.mouse_mode = want
 
@@ -786,7 +829,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if esc:
 		hud.pause = true
 		return
-	if not hud.paper.is_empty() and hud.paper.get("write", false):
+	if hud.picking():
 		if lmb:
 			hud.click(get_viewport().get_mouse_position())
 		return

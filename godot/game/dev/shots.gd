@@ -50,6 +50,8 @@ func setup(g, a: Dictionary) -> void:
 			p.sit_k = 1.0 if p.pose == "sit" else 0.0
 			if zone_layer(g, at) == 16:
 				p.set_layer(16)
+			if q.has("layer"):
+				p.set_layer(int(q["layer"]))
 			if q.get("look", false):
 				p.eyes_on = g.eye()
 			for s in q.get("arm", {}):

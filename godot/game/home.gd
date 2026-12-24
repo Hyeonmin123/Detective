@@ -1,0 +1,153 @@
+# 무상빌라의 살림: 402호의 불과 문, 방에 놓은 물건. 빌라에서 벌어지는 장면은 모두 이것을 바탕으로 한다
+class_name Home
+extends Act
+
+const LIT := 16                       # 402호 안의 사람과 물건 (place.gd의 겹)
+const CLOCKS := ["CLOCK0", "CLOCK1", "CLOCK2", "CLOCK3", "CLOCK4", "CLOCK5", "IT_CLOCK"]
+var taeo: Person
+var door402: Door
+
+# 이 장면이 벌어지는 시각 [시, 분]
+func time_now() -> Array:
+	return [23, 52]
+
+func me() -> Vector3:
+	return g.eye()
+
+func near(p: Vector3, d: float) -> bool:
+	return Vector2(g.feet.x - p.x, g.feet.z - p.z).length() < d and absf(g.feet.y - p.y) < 1.2
+
+# 누르면 열리고 지나가면 닫히는 문
+func _door_loop(d: Door, id: String) -> void:
+	while g.doors.has(d.id) and g.doors[d.id] == d:
+		if did.has(id):
+			did.erase(id)
+			d.open()
+		if g.spots.has(id):
+			g.spots[id]["on"] = d.want == 0.0
+		await tick()
+
+func villa_ready() -> void:
+	var t := time_now()
+	g.clocks(CLOCKS, t[0], t[1])
+	g.place.find("MINE").visible = false
+	g.place.find("BANCHAN").visible = false
+	g.place.find("MY_SHOES").visible = false
+	g.place.find("KEYRING").visible = true
+	room_light(false)
+	sensor(false)
+	sensor_loop()
+
+# 402호 문. 복도 쪽으로 열린다. ang을 바꾸면 안으로도 열린다
+func hang_door(ang := -1.5) -> void:
+	door402 = g.door("402", ["DOOR_402", "LEAF"], Vector3(5.36, 8.1, -0.03), Vector3(0.88, 0, 0), ang)
+	door402.auto = false
+	door402.snd_open = "steel_open"
+	door402.snd_shut = "steel_shut"
+	door402.bus = "Hall"
+	door402.sec = 1.3
+
+const ROOM := Vector3(3.45, 8.22, -7.1)
+const SWITCH := Vector3(4.88, 9.42, -0.24)
+
+func room_light(on: bool) -> void:
+	g.place.dim("room", 1.0 if on else 0.0, "room402")
+	for m in g.place.mats("GLOW_"):
+		var n: String = m.resource_name
+		if n.contains("PEEP") or n.contains("TUBE") or n.contains("STRIP") or not n.contains("CEIL") and not n.contains("ROOM"):
+			continue
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+	g.room_dark = not on
+	if g.place:
+		g._mood(true)
+
+# 현관 센서등: 신발 벗는 자리에 사람이 있으면 켜지고 잠시 뒤 꺼진다
+var sensor_is := true
+var sensor_auto := true
+
+func sensor(on: bool) -> void:
+	if on == sensor_is:
+		return
+	sensor_is = on
+	g.place.dim("sensor", 0.72 if on else 0.0, "room402")
+	for m in g.place.mats("GLOW_SENSOR"):
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+
+func sensor_loop() -> void:
+	var here: Place = g.place
+	var left := 0.0
+	while g.place == here:
+		var t := await tick()
+		if g.place != here or not sensor_auto:
+			continue
+		var on: bool = g.zone_at(g.feet) == "room402" and g.feet.z > -1.35
+		if taeo and taeo in g.cast and taeo.visible and taeo.at.y > 7.9 and taeo.at.z > -1.35 and taeo.at.z < 0.15:
+			on = true
+		left = 4.0 if on else left - t
+		sensor(left > 0.0)
+
+func fridge_near() -> void:
+	sfx.near("fridge", "cooler", Vector3(6.4, 8.6, -1.3), -6.0, 0.8)
+
+func in_room(first: bool) -> void:
+	if not first:
+		return
+	hud.black = 1.0
+	await g.enter("villa")
+	villa_ready()
+	g.feet = g.place.ground(Vector3(5.7, 8.22, -2.0))
+	g.eye_y = g.feet.y
+	g.yaw = 0.1
+	g.pitch = -0.1
+	room_light(true)
+	hang_door()
+	door402.open(true)
+	sfx.bed({"indoor": -3.0, "wind": -14.0}, 1.0)
+	fridge_near()
+	g.place.find("MY_SHOES").visible = true
+	place_all()
+
+# 물건: [이름, 부르는 이름, 노드들, 놓을 수 있는 곳, 놓는 소리]. 놓고 떠올리는 말이 있으면 lines.json의 item_*
+const ITEMS := [
+	["cups", "파란 컵 두 개", ["IT_CUP1", "IT_CUP2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "put_cup"],
+	["plant", "화분", ["IT_PLANT"], ["table1", "table2", "drawer1", "drawer2", "sink", "sill"], "put_pot"],
+	["clock", "탁상시계", ["IT_CLOCK"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "put_hard"],
+	["blanket", "담요", ["IT_BLANKET"], ["bed", "chair"], "cloth"],
+	["books", "책 세 권", ["IT_BOOK0", "IT_BOOK1", "IT_BOOK2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill", "bed"], "put_book"],
+	["photo", "가족사진", ["IT_PHOTO"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill"], "put_frame"],
+]
+# 놓을 곳: 이름 → [자리, 방향(도), 부르는 이름]
+const PUTS := {
+	"table1": [Vector3(5.98, 8.942, -5.08), -50.0, "탁자 앞쪽"], "table2": [Vector3(6.14, 8.942, -5.54), -60.0, "탁자 안쪽"],
+	"drawer1": [Vector3(6.55, 8.942, -3.73), -90.0, "서랍장 왼쪽"], "drawer2": [Vector3(6.55, 8.942, -3.42), -90.0, "서랍장 오른쪽"],
+	"shelf1": [Vector3(6.64, 9.764, -3.80), -90.0, "선반 왼쪽"], "shelf2": [Vector3(6.64, 9.764, -3.32), -90.0, "선반 오른쪽"],
+	"sink": [Vector3(6.60, 9.10, -2.62), -90.0, "싱크대 옆"], "sill": [Vector3(5.12, 9.172, -7.0), 0.0, "창가"],
+	"bed": [Vector3(4.02, 8.765, -5.55), 95.0, "침대 위"], "chair": [Vector3(6.05, 8.68, -4.50), 180.0, "의자 위"],
+}
+const SPREAD := {"cups": [Vector3(-0.075, 0, 0.0), Vector3(0.075, 0, 0.02)], "books": [Vector3.ZERO, Vector3(0, 0.028, 0), Vector3(0, 0.056, 0)]}
+const TILT := {"cups": [25.0, 150.0], "books": [90.0, 97.0, 104.0], "blanket": [0.0]}
+
+func nodes_of(it: Array) -> Array:
+	return (it[2] as Array).map(func(n): return g.place.find(n))
+
+func rest_at(it: Array, i: int, spot: String) -> Transform3D:
+	var p: Array = PUTS[spot]
+	var b := Basis(Vector3.UP, deg_to_rad(float(p[1])))
+	var o: Vector3 = SPREAD[it[0]][i] if SPREAD.has(it[0]) else Vector3.ZERO
+	var t: float = TILT[it[0]][i] if TILT.has(it[0]) else 0.0
+	return Transform3D(b * Basis(Vector3.UP, deg_to_rad(t)), p[0] + b * o)
+
+func place_all() -> void:
+	var put: Dictionary = g.save.get("put", {})
+	var def := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
+	g.place.find("MINE").visible = true
+	(g.place.find("MOMNOTE") as Node3D).visible = false
+	for it in ITEMS:
+		var ns := nodes_of(it)
+		for i in ns.size():
+			(ns[i] as Node3D).visible = true
+			(ns[i] as Node3D).global_transform = rest_at(it, i, put.get(it[0], def[it[0]]))

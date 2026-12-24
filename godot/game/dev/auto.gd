@@ -72,7 +72,7 @@ func _tick() -> void:
 	var now := "%s|%s|%s" % [g.logs.size(), g.feet.snapped(Vector3.ONE * 0.5), g.hud.paper.size()]
 	stuck = stuck + dt if now == last else 0.0
 	last = now
-	if stuck > 25.0:
+	if stuck > (60.0 if _beat() != "" else 25.0):
 		_end("막힘: 할 일 %s, 자리 %s, 볼 것 %s, 누를 것 %s" % [g.hud.task.get("t", ""), g.feet, g.goals, g.hover])
 		return
 	var h: Hud = g.hud
@@ -94,7 +94,7 @@ func _tick() -> void:
 		_look(g.spot_at("chair"), dt)
 		sat = _try("chair", dt)
 		return
-	if g.goals.is_empty() or (g.still and g.seat == null):
+	if (g.goals.is_empty() and _beat() != "search") or (g.still and g.seat == null):
 		_idle(dt)
 		return
 	var id := _goal()
@@ -131,7 +131,33 @@ func _tick() -> void:
 	on_for = 0.0
 	_walk(p, dt)
 
+# 첫째 밤에서 지금 벌어지는 일 (night1.gd)
+func _beat() -> String:
+	return g.act.beat if "beat" in g.act else ""
+
+# 문 앞에 서 있는 동안 볼 곳
+var beat_t := 0.0
+var beat_was := ""
+func _night(dt: float) -> bool:
+	var b := _beat()
+	if b != beat_was:
+		beat_was = b
+		beat_t = 0.0
+	beat_t += dt
+	var a: Act = g.act
+	var see := {"isul": Vector3(2.35, 9.45, 0.64), "taeo": Vector3(9.25, 9.6, 0.64), "door": Vector3(5.8, 9.45, 0.0), "climb": Vector3(5.8, 9.3, 0.0), "enter": Vector3(6.05, 9.2, -0.4),
+		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "feet": Vector3(5.6, 8.1, 0.2), "bell": Vector3(5.8, 9.2, 0.0),
+		"below": Vector3(2.35, 9.4, 0.64) if fmod(beat_t, 14.0) < 6.0 else Vector3(5.8, 9.3, 0.0), "home": Vector3(2.35, 9.4, 0.3) if beat_t < 4.5 else Vector3(9.25, 9.4, 0.3)}
+	if not see.has(b):
+		return false
+	if b == "down" and beat_t < 1.5:
+		return true
+	_look(see[b], dt, 0.8)
+	return true
+
 func _goal() -> String:
+	if _beat() == "search":            # 한 번은 틀리게 적어 본다
+		return "it:plant" if (g.act.rows as Array).is_empty() else "it:cup"
 	for q in g.goals:
 		if String(q).begins_with("put:"):
 			for k in PICK:
@@ -200,7 +226,7 @@ func _listen(dt: float) -> bool:
 		var d: float = c.eye_pos().distance_to(g.eye())
 		if not c.visible or absf(c.at.y - g.feet.y) > 1.6:
 			continue
-		if (g.act.lines_on > 0 and d < 2.7) or (c == g.act.isul and (not g.act.met or not c.walking()) and d < 3.4 and g.feet.y > 5.2):
+		if (g.act.lines_on > 0 and d < 2.7) or ("met" in g.act and c == g.act.isul and (not g.act.met or not c.walking()) and d < 3.4 and g.feet.y > 5.2):
 			on_for = 0.0
 			way = PackedVector3Array()
 			_look(c.eye_pos(), dt, 0.7)
@@ -227,6 +253,8 @@ func _idle(dt: float) -> void:
 	if g.place and g.place.key == "bus" and g.free:
 		_ride(dt)
 		return
+	if _night(dt):
+		return
 	if g.room_dark and g.goals.is_empty() and g.zone_at(g.feet) == "room402":
 		_look(Vector3(5.8, 9.35, 0.0), dt, 1.3)
 		return
@@ -243,6 +271,12 @@ func _idle(dt: float) -> void:
 func _paper(dt: float) -> void:
 	var h: Hud = g.hud
 	paper_t += dt
+	if h.paper.get("kind", "") == "ledger":
+		if h.paper["choose"] and paper_t > 2.0:
+			h.chose.emit(true)
+		elif not h.paper["choose"]:
+			paper_t = 0.0
+		return
 	if h.paper.get("write", false):
 		if typed == 0 and paper_t < 1.2:
 			return
