@@ -66,6 +66,8 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 		if g.place.parts.has("room" + no):
 			(g.place.parts["room" + no] as Node3D).visible = no in rooms
 	g.place.use_floor("villa_all")
+	for q in ["down", "parcel"]:             # 앞 장면에서 막아 둔 길을 튼다
+		g.place.gate(q, false)
 	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4]]:
 		g.place.gate(q[0], true, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
 	g.hall_dark = 0.0

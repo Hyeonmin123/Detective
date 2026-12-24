@@ -73,6 +73,7 @@ func _tick() -> void:
 	stuck = stuck + dt if now == last else 0.0
 	last = now
 	if stuck > (60.0 if _beat() != "" else 25.0):
+		print("   사람: ", g.cast.filter(func(c): return c.visible).map(func(c): return [c.name, c.at.snapped(Vector3.ONE * 0.1), c.solid]), " 길: ", Array(way).slice(0, 4), " 앉음: ", g.seat, " 자유: ", g.free, " 멈춤: ", g.still)
 		_end("막힘: 할 일 %s, 자리 %s, 볼 것 %s, 누를 것 %s" % [g.hud.task.get("t", ""), g.feet, g.goals, g.hover])
 		return
 	var h: Hud = g.hud

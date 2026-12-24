@@ -88,7 +88,7 @@ func _talk() -> void:
 	bae.feel({"smile": 0.45})
 	cue = {"look": func(): return bae.eye_pos()}
 	await wait(0.5)
-	await line("d7_b1", bae, 0.5)
+	await line("d7_b1b" if paid("color") else "d7_b1", bae, 0.5)
 	await line("d7_b2", bae, 0.4)
 	await line("d7_n1", null, 0.9)
 	await line("d7_b3", bae, 0.5)
