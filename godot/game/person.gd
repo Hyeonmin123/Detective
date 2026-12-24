@@ -56,6 +56,7 @@ var blink_in := 2.0
 # 팔: 오른손 또는 왼손을 자리로 뻗는다
 var arm := {"L": [0.0, 0.0, Vector3.ZERO], "R": [0.0, 0.0, Vector3.ZERO]}   # [지금, 목표, 자리(몸 기준)]
 var wave := 0.0
+var palm := 0.0                 # 1이면 손끝을 위로 세우고 손바닥을 앞으로 편다 (유리 짚기)
 var held: Node3D                     # 손에 든 것
 # 계단 걸음: 발마다 디딜 단을 정해 거기에 붙여 두고, 골반은 디딘 발을 따라 오르내린다
 var st_k := 0.0                      # 0 평지 걸음 1 계단 걸음
@@ -443,6 +444,20 @@ func _arm(s: String, k: float, p: Vector3) -> void:
 	var hb := sk.get_bone_global_pose(hn).origin
 	var mid := sk.get_bone_global_pose(bone[B + s + "_Middle1"]).origin
 	_turn(hn, Quaternion().slerp(Quaternion((mid - hb).normalized(), (hb - e).normalized().lerp(Vector3(0, 1, 0) if wave > 0.0 and s == "R" else (hb - e).normalized(), 0.6).normalized()), k))
+	if palm > 0.0:
+		var sg := 1.0 if s == "L" else -1.0
+		var up_ := Vector3(sg * 0.22, 1.0, 0.0).normalized()
+		_turn(hn, Quaternion().slerp(Quaternion(_hand_dir(s, hn), up_), palm * k))
+		var i1 := sk.get_bone_global_pose(bone[B + s + "_Index1"]).origin
+		var l1_ := sk.get_bone_global_pose(bone[B + s + "_Little1"]).origin
+		var side := (i1 - l1_)
+		side = (side - up_ * side.dot(up_)).normalized()
+		var want := Vector3(-sg, 0, 0)          # 손바닥이 앞을 보면 검지는 몸 안쪽
+		want = (want - up_ * want.dot(up_)).normalized()
+		_turn(hn, Quaternion(up_, side.signed_angle_to(want, up_) * palm * k))
+
+func _hand_dir(s: String, hn: int) -> Vector3:
+	return (sk.get_bone_global_pose(bone[B + s + "_Middle1"]).origin - sk.get_bone_global_pose(hn).origin).normalized()
 
 # ---------- 계단 ----------
 const SWING := 0.42                   # 한 바퀴에서 발이 떠 있는 동안

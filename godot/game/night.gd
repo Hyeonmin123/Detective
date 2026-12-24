@@ -335,9 +335,68 @@ func choose(t: Array) -> int:
 	g.note("[고름] " + String(t[i]))
 	return i
 
+# 나를 따라다닌다. 멈추게 하려면 tailing에서 뺀다
+var tailing := {}
+var tail_fast := 1.7
+func tail(p: Person, gap := 1.35) -> void:
+	tailing[p] = true
+	p.solid = true
+	p.follow = true
+	p.auto_layer = true
+	while tailing.has(p) and p in g.cast and g.place:
+		var d: float = Vector2(p.at.x - g.feet.x, p.at.z - g.feet.z).length() + absf(p.at.y - g.feet.y)
+		if d > gap + 0.55 or (p.walking() and d > gap):
+			p.eyes_on = null
+			p.go(g.feet, clampf(0.75 + (d - gap) * 0.7, 0.8, tail_fast))
+		else:
+			if p.walking():
+				p.stop()
+			p.eyes_on = me
+		await wait(0.3)
+
+func untail(p: Person) -> void:
+	tailing.erase(p)
+	if p in g.cast and p.walking():
+		p.stop()
+
+# 벽시계 소품의 바늘을 맞춘다
+func set_clock(n: Node3D, h: int, m: int) -> void:
+	var s := h * 3600.0 + m * 60.0
+	for e in [["HAND_H*", 43200.0], ["HAND_M*", 3600.0], ["HAND_S*", 60.0]]:
+		for o: Node3D in n.find_children(e[0], "", true, false):
+			o.rotation = Vector3(0, 0, -fmod(s, e[1]) / e[1] * TAU)
+
 # ================= 이름 =================
 func my_name() -> String:
 	return "" if paid("noname") else (g.player_name if g.player_name != "" else "(이름)")
+
+# ================= 401호의 벽 =================
+const TIMES := ["201호", "304호", "203호", "101호", "206호", "301호", "204호", "305호", "202호"]    # 앞선 아홉 주에 내가 살던 방
+const NAMES := Vector3(3.28, 9.52, -4.90)      # 401호 벽에서 내 이름이 있는 데
+
+# 벽의 이름 자리에 플레이어가 쓴 이름을 써 넣는다
+func my_rows() -> void:
+	for i in 10:
+		var l := Label3D.new()
+		l.text = my_name() + "." if my_name() != "" else ""
+		l.font = hud.PEN
+		l.font_size = 44
+		l.outline_size = 0
+		l.pixel_size = 0.00264
+		l.modulate = Color("#1a1a22") if i < 9 else Color("#3a2ab0")
+		l.layers = 64
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		g.place.find("401:WRITING").add_child(l)
+		var v := 262.0 + 48.0 * i if i < 9 else 712.0
+		l.global_transform = Transform3D(Basis(Vector3.UP, -PI / 2), Vector3(3.286, 8.22 + 1.15 + (0.5 - v / 768.0) * 2.26, -7.1 + 2.32 + (652.0 / 1536.0 - 0.5) * 4.6))
+		made.append(l)
+
+func wall_lines() -> Array:
+	var out := []
+	for t in TIMES:
+		out.append("%s. %s. 첫날 컵. 둘째 날 아빠." % [t, my_name() if my_name() != "" else "        "])
+	out.append(["402호. %s. 첫날 컵." % (my_name() if my_name() != "" else "        "), Color("#3a2ab0")])
+	return out
 
 # ================= 밤: 문 앞의 한 시간 =================
 # 두 시 오십팔 분, 문 앞에 서 있는 데서 시작한다
@@ -355,9 +414,9 @@ func at_door(day: int, rooms := []) -> void:
 	door402.open_a = 1.42
 
 # 세 시. 아래층부터 불이 꺼진다
-func three(gap := 0.9) -> void:
+func three(gap := 0.9, from := 1) -> void:
 	_push_loop()
-	for n in [1, 2, 3, 4]:
+	for n in range(from, 5):
 		await floor_off(n)
 		await wait(gap if n < 4 and skip == 0 else 0.0)
 	set_room(false)
@@ -624,7 +683,7 @@ func load_rows() -> void:
 # 확인하려고 중간부터 시작하면 앞날의 줄을 채워 둔다
 func past_rows(day: int) -> void:
 	load_rows()
-	var t := ["파란 컵", "아빠", "403호", "색깔" if paid("color") else "엄마", "내 이름" if paid("noname") else "이설", "문정훈"]
+	var t := ["파란 컵", "아빠", "403호", "색깔" if paid("color") else "엄마", "" if paid("noname") else "이설", "문정훈"]
 	for i in range(rows.filter(func(q): return q["d"] != "").size(), day - 1):
 		rows.append({"d": DAYS[i], "t": t[i], "k": 1.0, "s": "감사합니다." if i == 5 else "영수함.", "sk": 1.0})
 	g.save["ledger"] = rows.map(func(q): return q.duplicate())
@@ -760,19 +819,19 @@ func in_view(p: Vector3, a: float) -> bool:
 	return (-g.cam.global_basis.z).angle_to(p - g.cam.global_position) < a
 
 # 자리에 선다. 고개는 돌릴 수 있어도 뒤로 돌아설 수는 없다
-func stand() -> void:
+func stand(at_ := STAND) -> void:
 	var from := me()
-	var to: Vector3 = g.place.ground(STAND) + Vector3(0, g.EYE, 0)
+	var to: Vector3 = g.place.ground(at_) + Vector3(0, g.EYE, 0)
 	g.seat = {"at": from}
 	g.lead(DOOR, 0.6)
 	sfx.play("step_shoe", -21.0, null, "Hall")
 	await slide(0.0, 1.0, 1.1, func(k): g.seat["at"] = from.lerp(to, k))
-	set_stand()
+	set_stand(at_)
 	await wait(0.4)
 	g.unlead()
 
-func set_stand() -> void:
-	g.feet = g.place.ground(STAND)
+func set_stand(at_ := STAND) -> void:
+	g.feet = g.place.ground(at_)
 	g.eye_y = g.feet.y
 	g.seat = {"at": g.feet + Vector3(0, g.EYE, 0), "yaw": 0.0, "lim": LOOK, "lo": -1.25, "hi": 0.6, "hold": true}
 
