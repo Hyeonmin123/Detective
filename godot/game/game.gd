@@ -440,6 +440,8 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	for sd in ["L", "R"]:
 		q.arm[sd] = [0.0, 0.0, Vector3.ZERO]
 	q.wave = 0.0
+	q.palm = 0.0
+	q.stoop = 0.0
 	q.talk = 0.0
 	q.set_layer(8)
 	q.put(at, y)

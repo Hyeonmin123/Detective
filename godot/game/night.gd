@@ -193,8 +193,11 @@ func _sun(l: Light3D, k: float) -> void:
 
 # ================= 문 =================
 # 집의 문(401, 302 …). 안으로 열린다. label이 있으면 눌러서 연다
+func leaf(no: String) -> Array:                # 바깥에서 보이는 문짝과 방 안에서 보이는 문짝
+	return ["DOOR_" + no] + ([no + ":LEAF"] if g.place.has(no + ":LEAF") else [])
+
 func unit_door(no: String, x: float, y: float, label := "") -> Door:
-	var d: Door = g.door(no, ["DOOR_" + no], Vector3(x - 0.44, y, -0.03), Vector3(0.88, 0, 0), -1.35)
+	var d: Door = g.door(no, leaf(no), Vector3(x - 0.44, y, -0.03), Vector3(0.88, 0, 0), -1.35)
 	d.auto = false
 	d.sec = 1.1
 	d.snd_open = "steel_open"
@@ -640,6 +643,9 @@ func write_(opts: Array) -> String:
 	if i is int and i >= 0:
 		v = opts[i][2]
 		await put_down(opts[i][1], v != "")
+		if v != "" and after_do.is_valid():
+			await after_do.call(v)
+			after_do = Callable()
 		if v != "" and hud.paper.has("rows") and after != "":
 			await said(after, 0.3)
 			after = ""
@@ -649,6 +655,7 @@ func write_(opts: Array) -> String:
 	return v
 
 var after := ""                                # 적고 나서 드는 생각
+var after_do := Callable()                     # 적은 장부가 펼쳐져 있는 동안 벌어지는 일. 적은 값을 받는다
 
 func put_down(t: String, right: bool, stamp := "모자람.") -> void:
 	var today: String = DAYS[day_ - 1]
@@ -934,7 +941,7 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 		p.reach(s, 0.0)
 	p.eyes_on = null
 	p.solid = false
-	var d: Door = g.door(no, ["DOOR_" + no], Vector3(hinge, 8.1, -0.03), Vector3(0.88, 0, 0), -1.35)
+	var d: Door = g.door(no, leaf(no), Vector3(hinge, 8.1, -0.03), Vector3(0.88, 0, 0), -1.35)
 	d.auto = false
 	d.sec = 1.1
 	d.snd_open = "steel_open"
@@ -1007,6 +1014,8 @@ func ending() -> void:
 	await wait(0.8)
 
 func clear_made() -> void:
+	for p in g.cast:
+		p.held = null
 	for n in made:
 		if is_instance_valid(n):
 			n.queue_free()

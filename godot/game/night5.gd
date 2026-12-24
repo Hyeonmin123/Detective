@@ -164,6 +164,7 @@ func n5_ledger(first: bool) -> void:
 		it.append({"id": q[0], "at": p[0], "in": "room402", "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
 	plan = ["it:white"]
 	after = ""
+	after_do = _rub
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
 	if v == "isul":
 		await said("n5_me3", 0.5)
@@ -175,19 +176,17 @@ func n5_ledger(first: bool) -> void:
 	await finish_night(v, "" if v == "none" else v)
 
 # 내 이름을 냈다. 장부에 쓴 이름이 지워지고, 벽 글씨와 이설이 돌아온다
-func _noname(wr: Node3D, d1: Door) -> void:
+func _rub(v: String) -> void:
+	if v != "noname":
+		return
 	var r: Dictionary = rows[-1]
-	sfx.play("paper", -6.0)
-	hud.paper = {"kind": "ledger", "a": 0.0, "rows": rows, "opts": [], "choose": false}
-	await slide(0.0, 1.0, 0.4, func(k): hud.paper["a"] = k)
 	await wait(0.6)
 	await slide(1.0, 0.0, 2.6, func(k): r["k"] = k)
 	r["t"] = ""
 	r["k"] = 1.0
 	await wait(1.4)
-	sfx.play("paper", -8.0)
-	await slide(1.0, 0.0, 0.3, func(k): hud.paper["a"] = k)
-	hud.paper = {}
+
+func _noname(wr: Node3D, d1: Door) -> void:
 	g.save["noname"] = true
 	for l in wr.get_children():
 		if l is Label3D:

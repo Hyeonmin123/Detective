@@ -57,6 +57,7 @@ var blink_in := 2.0
 var arm := {"L": [0.0, 0.0, Vector3.ZERO], "R": [0.0, 0.0, Vector3.ZERO]}   # [지금, 목표, 자리(몸 기준)]
 var wave := 0.0
 var palm := 0.0                 # 1이면 손끝을 위로 세우고 손바닥을 앞으로 편다 (유리 짚기)
+var stoop := 0.0                     # 허리를 앞으로 굽힌 각도
 var held: Node3D                     # 손에 든 것
 # 계단 걸음: 발마다 디딜 단을 정해 거기에 붙여 두고, 골반은 디딘 발을 따라 오르내린다
 var st_k := 0.0                      # 0 평지 걸음 1 계단 걸음
@@ -306,6 +307,9 @@ func tick(delta: float) -> void:
 			g.sfx.play(step_snd, step_db, at, "Hall" if g.place.key == "villa" else "Out")
 	_place()
 	_pose()
+	if stoop != 0.0:
+		for q in [["C_Spine", 0.45], ["C_Chest", 0.35], ["C_UpperChest", 0.20]]:
+			_turn(bone[B + q[0]], Quaternion(Vector3.RIGHT, stoop * q[1]))
 	if st_k > 0.001:
 		_climb(delta)
 	# 고개
@@ -334,6 +338,8 @@ func tick(delta: float) -> void:
 			_arm(s, smoothstep(0.0, 1.0, q[0]), p)
 	_hair(delta)
 	_face(delta)
+	if held != null and not is_instance_valid(held):
+		held = null
 	if held:
 		# 팔을 옆으로 편 기본 자세의 축으로 잡은 자리
 		var hb: int = bone[B + held_side + "_Hand"]

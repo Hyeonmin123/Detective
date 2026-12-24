@@ -87,6 +87,44 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 	if not body.foot.is_connected(_foot):
 		body.foot.connect(_foot)
 
+# 옷과 얼굴 사진까지 다 보이게 세운다 (여섯째 밤부터)
+func seen(p: Vector3, yaw: float, layer: int) -> void:
+	var g = a.g
+	body = await g.bring("lord", g.place.sole(p), yaw)
+	body.solid = false
+	body.follow = false
+	body.set_layer(layer)
+	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+		var k := String(mi.name)
+		if k.contains("PAPER"):
+			mi.visible = true
+			mi.transform = Transform3D()
+		elif k == "LORD_BODY":
+			for i in mi.mesh.get_surface_count():
+				if mi.has_meta("m%d" % i):
+					mi.set_surface_override_material(i, mi.get_meta("m%d" % i))
+	shoe("L", "DRESS")
+	shoe("R", "KID")
+	if not body.foot.is_connected(_foot):
+		body.foot.connect(_foot)
+
+# 얼굴에 겹쳐 붙은 사진이 숨에 들썩인다. k: 세기
+var paper_k := 0.0
+var _pt := 0.0
+func papers(dt: float) -> void:
+	if body == null or not body in a.g.cast:
+		return
+	_pt += dt
+	var h: Transform3D = body.sk.get_bone_global_pose(body.bone[Person.B + "C_Head"])
+	var fw := body._head_fwd()
+	var side := Vector3.UP.cross(fw).normalized()
+	var piv := h.origin + Vector3(0, 0.20, 0) + fw * 0.10
+	for i in 9:
+		var n: Node3D = body.find_child("LORD_PAPER%d" % i, true, false)
+		if n:
+			var b := maxf(0.0, sin(_pt * 1.65 - i * 0.16)) * (0.020 + 0.010 * (8 - i) / 8.0) * paper_k + 0.004 * sin(_pt * 7.3 + i) * paper_k
+			n.transform = Transform3D(Basis(), piv) * Transform3D(Basis(side, -b * 3.0), fw * b * 0.4) * Transform3D(Basis(), -piv)
+
 func shoe(side: String, k: String) -> void:
 	_shoe[side] = k
 	for mi: MeshInstance3D in body.find_children("LORD_SHOE_" + side + "_*", "MeshInstance3D", true, false):
