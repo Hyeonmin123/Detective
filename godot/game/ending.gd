@@ -71,7 +71,7 @@ func end1(_first: bool) -> void:
 	await house(1, 23, 54, 0.0)
 	g._mood(true)
 	isul_ = await g.bring("isul", g.place.sole(Vector3(-2.75, 1.35, 2.3)), PI)
-	isul_.step_snd = "step_slip"
+	isul_.step_snd = "step_floor"
 	isul_.step_db = -9.0
 	isul_.rail = true
 	isul_.solid = true
@@ -85,7 +85,7 @@ func end1(_first: bool) -> void:
 	g.spot("up", Vector3(-2.6, 1.95, 4.2), "", 0.0, 0.1, 20.0)
 	task("203호로 올라가기", ["up"])
 	await wait(0.5)
-	hear("위층에서 슬리퍼 끄는 소리", 2.4)
+	hear("위층에서 내려오는 발소리", 2.4)
 	var met := [false]
 	var come := func():
 		await isul_.go(g.place.ground(Vector3(-2.72, 1.35, 3.98)), 0.8)

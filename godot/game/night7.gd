@@ -35,7 +35,7 @@ func n7(_first: bool) -> void:
 		isul = await g.bring("isul", g.place.sole(Vector3(4.42, 8.1, 0.74)), 0.0)
 		isul.follow = false
 		isul.eyes_on = Vector3(4.60, 9.45, 0.0)
-		isul.step_snd = "step_slip"
+		isul.step_snd = "step_floor"
 		isul.step_db = -14.0
 		isul.reach("L", 1.0, Vector3(0.025, 0.95, 0.13))
 		isul.reach("R", 1.0, Vector3(-0.030, 0.97, 0.155))
@@ -597,7 +597,7 @@ func e4(first: bool) -> void:
 		isul.reach("R", 0.0)
 	else:
 		isul = await g.bring("isul", g.place.sole(Vector3(2.77, 8.1, 0.95)), -PI / 2)
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -14.0
 	isul.eyes_on = me
 	await go_out("복도에 나가 보기")

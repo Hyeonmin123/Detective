@@ -1,4 +1,4 @@
-# 다섯째 밤, 이설. 지하에서 뛰어 올라온다 → 문에 비친 이설을 코트가 덮는다 → 슬리퍼 소리가 섞여 멀어진다 → 401호 벽이 하얗다 [초안]
+# 다섯째 밤, 이설. 지하에서 뛰어 올라온다 → 문에 비친 이설을 코트가 덮는다 → 이설의 발소리가 섞여 멀어진다 → 401호 벽이 하얗다 [초안]
 extends Night
 
 const STEPS := ["n5", "n5_ledger"]
@@ -47,7 +47,7 @@ func n5(_first: bool) -> void:
 	await lord.steps([Vector3(2.4, 8.1, 1.25)], 0.84)
 	await wait(2.6)
 	await _covered()
-	# 다시 걷기 시작한다. 걸음마다 신발이 다르고, 이제 슬리퍼가 섞인다
+	# 다시 걷기 시작한다. 걸음마다 신발이 다르고, 이제 이설의 걸음이 섞인다
 	lord.day = 6
 	lord.n = 0
 	lord.db = -9.0
@@ -71,7 +71,7 @@ func _run_up() -> void:
 	isul.put(g.place.sole(Vector3(0.75, 0, 2.75)), 0.0)
 	isul.eyes_on = null
 	isul.solid = false
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -12.0
 	isul.stair_speed = 1.5
 	sfx.bed({"indoor": -3.0, "wind": -16.0}, 0.6)

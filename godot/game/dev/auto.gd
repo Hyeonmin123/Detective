@@ -358,7 +358,7 @@ func _paper(dt: float) -> void:
 			paper_t = 0.0
 			typed = 0
 			h.sign_it()
-	elif not h.prompt.is_empty() and paper_t > float(args.get("read", "7" if h.paper.has("zoom") else "2.5")):
+	elif not h.prompt.is_empty() and paper_t > float(args.get("read", "3" if h.paper.has("zoom") else "2.5")):
 		paper_t = 0.0
 		g.act.act("paper")
 

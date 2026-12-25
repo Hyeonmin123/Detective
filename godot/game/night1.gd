@@ -2,6 +2,7 @@
 extends Night
 
 const STEPS := ["night1", "hour", "ledger"]
+const TAEO_DOOR := Vector3(9.25, 9.45, 0.0)
 
 func time_now() -> Array:
 	return [2, 50] if g.save.get("at", "") != "ledger" else [4, 0]
@@ -65,8 +66,13 @@ func corridor() -> void:
 	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.2)
 	_all_out()
 	await until(func(): return seen_out or did.has("stand"), 6.0)
-	await wait(2.5 if seen_out else 0.0)
+	if seen_out:                                     # 태오는 제 문을 보고 섰다가 내가 나오면 한 번 돌아보고 만다
+		taeo.eyes_on = me
+		await wait(1.8)
+		taeo.eyes_on = TAEO_DOOR
+		await wait(0.7)
 	g.spot("stand", DOOR, "문 앞에 서기", 1.7, 0.2, 12.0)
+	g.spots["stand"]["in"] = "villa"
 	task("402호 문 앞에 서기", ["stand"])
 	var told := false
 	did.erase("stand")
@@ -102,12 +108,13 @@ func hour(first: bool) -> void:
 		beat = "isul"
 		await wait(1.4)
 		await line("night1_i1", isul, 0.3)
+		await line("night1_i2", isul, 0.3)
 		beat = "door"
-		await wait(4.5)
+		await wait(2.6)
 	# 세 시. 아래층부터 불이 꺼진다
 	for n in [1, 2, 3, 4]:
 		await floor_off(n)
-		await wait(1.5 if n < 4 and skip == 0 else 0.0)
+		await wait(1.2 if n < 4 and skip == 0 else 0.0)
 	set_room(false)
 	sensor_auto = false
 	sensor(false)
@@ -115,7 +122,7 @@ func hour(first: bool) -> void:
 	slide(0.0, 1.0, 5.0, func(k):
 		for q in night_lamps:
 			q[0].light_energy = q[1] * k)
-	await wait(4.0)
+	await wait(3.0)
 	var parts := [below, climb, my_room, come_out, four]
 	if skip > 2:
 		g.seat["lim"] = NARROW
@@ -130,7 +137,7 @@ func below() -> void:
 	lord.at = Vector3(8.9, 0.0, 0.8)
 	sfx.play("steel_open", -1.0, Vector3(9.25, 1.0, 0.0), "Deep")
 	hear("아래층에서 문이 열리는 소리", 2.2)
-	await wait(2.6)
+	await wait(2.2)
 	shut_door(Vector3(9.25, 1.0, 0.0), "Deep", -2.0)
 	await wait(1.2)
 	hear("발소리", 1.8)
@@ -138,7 +145,7 @@ func below() -> void:
 	say("hour_me1")
 	await lord.steps([Vector3(2.4, 0.0, 0.8)])
 	sfx.play("steel_open", -1.0, Vector3(2.35, 1.0, 0.0), "Deep")
-	await wait(2.4)
+	await wait(1.9)
 	shut_door(Vector3(2.35, 1.0, 0.0), "Deep", -2.0)
 	await wait(0.8)
 	lord.at = Vector3(-0.4, 0.4, 4.3)
@@ -146,14 +153,14 @@ func below() -> void:
 	# 2층
 	sfx.play("steel_open", -1.0, Vector3(5.8, 3.7, 6.6), "Deep")
 	hear("2층에서 문이 열리는 소리", 2.2)
-	await wait(2.8)
+	await wait(2.2)
 	shut_door(Vector3(5.8, 3.7, 6.6), "Deep", -2.0)
 	await wait(0.6)
 	lord.at = Vector3(1.0, 2.7, 4.0)
 	await lord.steps([Vector3(-2.4, 4.05, 4.2), Vector3(-0.2, 5.4, 2.3)], 0.80, 0.62)
 	# 3층
 	beat = "taeo"
-	taeo.eyes_on = Vector3(9.25, 9.45, 0.0)
+	taeo.eyes_on = TAEO_DOOR
 	taeo.feel({"brow_sad": 0.45, "wide": 0.35, "mouth_down": 0.3})
 	lord.db = -2.0
 	hear("바로 아래층에서 나는 발소리", 2.4)
@@ -178,7 +185,7 @@ func climb() -> void:
 	lord.db = -11.0
 	await lord.steps([Vector3(5.1, 8.1, HALL)], 0.86)
 	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
-	await wait(2.4)
+	await wait(2.1)
 	sfx.play("keys", -19.0, Vector3(5.4, 9.0, HALL), "Hall")
 	await wait(1.4)
 	await lord.steps([Vector3(7.4, 8.1, HALL)], 0.86)
@@ -189,11 +196,11 @@ func climb() -> void:
 	await wait(1.7)
 	shut_door(Vector3(2.35, 9.1, 0.0), "Hall", -10.0)
 	beat = "door"
-	await wait(1.8)
+	await wait(1.4)
 	sfx.play("paper", -8.0, Vector3(2.35, 9.1, -2.0), "Wall")
-	await wait(1.8)
+	await wait(1.4)
 	sfx.play("wood_open", -8.0, Vector3(2.0, 9.1, -3.0), "Wall")
-	await wait(1.8)
+	await wait(1.5)
 	sfx.play("steel_open", -11.0, Vector3(2.35, 9.1, 0.0), "Hall")
 	await wait(1.5)
 	shut_door(Vector3(2.35, 9.1, 0.0), "Hall", -10.0)
@@ -222,7 +229,8 @@ func my_room() -> void:
 	door402.sec = 1.5
 	door402.shut()
 	await until(func(): return door402.k == 0.0)
-	await wait(1.6)
+	say("hour_me6")
+	await wait(1.8)
 	# 안에서 불이 켜진다. 문 밑으로 빛이 새고, 발 그림자가 지나간다
 	beat = "listen"
 	under(true)
@@ -237,7 +245,7 @@ func my_room() -> void:
 	hear("방 안에서 수도꼭지를 트는 소리", 2.6)
 	await wait(2.4)
 	say("hour_me3")
-	await wait(3.4)
+	await wait(2.7)
 	sfx.play("pour", -3.0, Vector3(6.4, 9.1, -2.6), "Wall")
 	hear("컵에 물을 따르는 소리", 2.4)
 	await wait(2.8)
@@ -246,11 +254,11 @@ func my_room() -> void:
 	await lord.steps([Vector3(5.6, 8.22, -5.0)], 0.82)
 	sfx.play("chair", 0.0, Vector3(6.0, 8.3, -6.0), "Wall")
 	hear("의자를 끄는 소리", 2.2)
-	await wait(3.2)
+	await wait(2.6)
 	await lord.steps([Vector3(4.7, 8.22, -5.6)], 0.86)
 	sfx.play("bed", -1.0, Vector3(4.2, 8.7, -5.6), "Wall")
 	hear("침대가 눌리는 소리", 2.4)
-	await wait(4.0)
+	await wait(3.0)
 	sfx.play("bed", -4.0, Vector3(4.2, 8.7, -5.6), "Wall")
 	await wait(1.8)
 	await lord.steps([Vector3(5.7, 8.22, -1.0)], 0.70, 0.72)
@@ -292,9 +300,9 @@ func come_out() -> void:
 	lord.body.turn_to = PI
 	g.note("발 앞에 멈춤")
 	sfx.play("coats", -20.0, Vector3(5.5, 9.2, 0.4), "Hall")
-	await wait(4.2)
+	await wait(3.6)
 	sfx.play("keys", -24.0, Vector3(5.5, 9.0, 0.35), "Hall")
-	await wait(4.6)
+	await wait(3.8)
 	# 403호로 간다
 	lord.body.turn_to = null
 	march([Vector3(5.95, 8.06, 0.52), Vector3(6.9, 8.06, 0.85), Vector3(9.05, 8.06, 0.95)], 0.72)
@@ -308,6 +316,7 @@ func come_out() -> void:
 	hear("403호 문이 열리는 소리", 2.2)
 	g.fov_to = g.FOV
 	slide(-1.02, 0.5, 2.5, func(k): g.seat["hi"] = k)
+	say("hour_me7")
 	await wait(1.6)
 	shut_door(Vector3(9.25, 9.1, 0.0), "Hall", -11.0)
 	beat = "door"
@@ -323,7 +332,7 @@ func come_out() -> void:
 	await lord.steps([Vector3(-2.3, 6.75, 2.3)], 0.66, 0.66)
 
 func four() -> void:
-	await wait(2.4)
+	await wait(1.8)
 	add("Ledger", LEDGER_ON, 1)
 	made[-1].name = "LedgerProp"
 	ledger_book = made[-1]

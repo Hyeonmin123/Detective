@@ -601,6 +601,7 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	var t0: float = hud.clock
 	var asked := false
 	var out := ""
+	var miss := rows.size()
 	while out == "":
 		await tick()
 		if g.goals.is_empty() and hud.clock - t0 > 45.0:          # 한참 못 찾으면 볼 곳을 알려 준다
@@ -628,6 +629,10 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 						await said(s, 0.15)
 			if not q.get("opts", []).is_empty():
 				out = await write_(q["opts"])
+				if out == "" and rows.size() > miss and g.zone_at(g.feet) == "room402":            # 틀린 것을 적었다
+					miss = rows.size()
+					if miss >= 2:
+						outside(miss)
 			break
 	for q in it:
 		g.unspot("it:" + q["id"])
@@ -636,6 +641,32 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	done()
 	g.note("[적음] " + out)
 	return out
+
+# 틀린 것을 자꾸 적으면 문밖에 누가 와서 섰다가 간다. 겁만 준다. 적을수록 가까이 온다
+var _out_on := false
+func outside(n: int) -> void:
+	if _out_on:
+		return
+	_out_on = true
+	await wait(1.6)
+	hear("복도에서 나는 발소리", 2.4)
+	var to := 5.8 if n >= 3 else 4.2
+	var x := 0.2
+	while x < to:
+		sfx.play("step_shoe", -8.0 + 3.0 * x / to, Vector3(x, 8.1, 1.1), "Wall")
+		x += 0.62
+		await wait(0.74)
+	if n >= 3:
+		await wait(1.2)
+		hear("문밖에서 멈춘 발소리", 2.4)
+		if n >= 4:
+			sfx.play("steel_lock", -13.0, KNOB, "Wall")          # 문고리를 한 번 건드린다
+	await wait(3.4)
+	while x > 0.2:
+		sfx.play("step_shoe", -8.0 + 3.0 * x / to, Vector3(x, 8.1, 1.1), "Wall")
+		x -= 0.62
+		await wait(0.70)
+	_out_on = false
 
 # 장부를 펴서 고른 것을 적는다
 func write_(opts: Array) -> String:
@@ -778,7 +809,7 @@ func neighbours() -> void:
 	isul.reach("R", 1.0, Vector3(-0.030, 0.97, 0.155))
 	taeo = await g.bring("taeo", g.place.sole(Vector3(9.25, 8.1, 0.64)), 0.45)
 	taeo.follow = false
-	taeo.eyes_on = me
+	taeo.eyes_on = Vector3(9.25, 9.45, 0.0)      # 저마다 제 문을 본다
 	taeo.reach("L", 0.0)
 	taeo.reach("R", 0.0)
 	taeo.held = null

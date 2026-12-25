@@ -60,8 +60,8 @@ func setup(fr: Font, fm: Font, fb: Font) -> void:
 	for s in ["normal", "focus", "read_only"]:
 		edit.add_theme_stylebox_override(s, StyleBoxEmpty.new())
 	edit.add_theme_font_override("font", PEN)
-	edit.add_theme_color_override("font_color", INK)
-	edit.add_theme_color_override("caret_color", INK)
+	edit.add_theme_color_override("font_color", Color(INK, 0.0))
+	edit.add_theme_color_override("caret_color", Color(INK, 0.0))
 	add_child(edit)
 	edit.text_submitted.connect(func(_t): sign_it())
 
@@ -128,7 +128,7 @@ func _draw() -> void:
 # 아무 글꼴로나 쓴다. size: 글자 크기(화면 좌표), al: 0 왼쪽 1 가운데
 func tf(f: Font, x: float, y: float, s: String, size: float, c: Color, al := 0, rot := 0.0) -> float:
 	var want := size * K
-	var n := maxf(1.0, roundf(want * WS))
+	var n := maxf(1.0, roundf((size * RK if RK > 0.0 else want) * WS))
 	var t := want / n
 	var w := f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, REF).x * size / REF
 	var p := O + Vector2(x - (w / 2.0 if al == 1 else 0.0), y) * K
@@ -138,6 +138,8 @@ func tf(f: Font, x: float, y: float, s: String, size: float, c: Color, al := 0, 
 	if rec_on:
 		_rec(Rect2(x - (w / 2.0 if al == 1 else 0.0), y - size * 0.8, w, size), s)
 	return w
+
+var RK := 0.0                          # 0이 아니면 글자를 이 배율로 만들어 두고 줄여 쓴다
 
 func fw(f: Font, s: String, size: float) -> float:
 	return f.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, REF).x * size / REF
@@ -364,7 +366,7 @@ func _draw_prompt() -> void:
 	var w := tw(prompt["t"]) * 0.74 + 3
 	for key in prompt["keys"]:
 		w += _keyw(key) + 2.5
-	var x := (160.0 if paper.is_empty() else 280.0) - w / 2      # 종이 위에 겹치지 않게 옆으로
+	var x := (160.0 if paper.is_empty() or paper.get("near", 0.0) > 0.5 else 280.0) - w / 2      # 종이 위에 겹치지 않게 옆으로
 	_strip(x, 221.2, w)
 	for key in prompt["keys"]:
 		x += _keycap(x, 217.0, key) + 2.5
@@ -446,11 +448,49 @@ func _draw_note() -> void:
 
 # ---------- 계약서 ----------
 const TERMS := ["하나. 임차인은 새벽 세 시부터 네 시까지의 시간을 임대인에게 빌려준다.",
-	"둘. 그동안 임차인은 자기 문 앞에 서서 문을 본다. 돌아보지 않는다.",
+	"둘. 그동안 임대인이 방을 드나든다. 임차인은 문 앞에 서서 문을 보고, 돌아보지 않는다.",
 	"셋. 네 시에 돌아와 없어진 것 하나를 장부에 적어 문고리에 건다."]
+const STRONG := ["새벽 세 시부터 네 시까지", "임대인에게 빌려준다", "임대인이 방을 드나든다", "돌아보지 않는다", "없어진 것 하나를 장부에 적어"]      # 굵게 쓰고 밑줄을 그은 말
+const TERM_K := 1.22                      # 한 조항씩 읽을 때 종이의 크기
 const PW := 214.0
 const PH := 300.0
 const NAME_AT := Vector2(70, 258)         # 종이 안의 이름 칸
+
+# 한 줄을 보통 글씨와 굵은 글씨로 나눈다: [[글, 굵은지], ...]
+func _parts(t: String, from: int, n: int) -> Array:
+	var out := []
+	for i in range(from, from + n):
+		var b := false
+		for s in STRONG:
+			var p := t.find(s)
+			b = b or (p >= 0 and i >= p and i < p + String(s).length())
+		if out.is_empty() or out[-1][1] != b:
+			out.append(["", b])
+		out[-1][0] += t[i]
+	return out
+
+# 계약서에 쓸 글자를 미리 만들어 둔다. 종이를 들거나 확대할 때 끊기지 않게
+func warm_paper() -> void:
+	var ts := TextServerManager.get_primary_interface()
+	var all := "임대차계약서소재지무상빌라보증금없음월세금오만원특약사항위내용에동의합니다인이름을쓰세요고있는다썼0123456789호. ,"
+	for t in TERMS:
+		all += t
+	var seen := {}
+	for c in all:
+		seen[c] = true
+	var n := 0
+	for k in [0.755, TERM_K, 1.55]:
+		for q in [[MJ, 9.4], [MJB, 9.4], [MJ, 8.4], [MJB, 15.0], [MJB, 9.0], [MJB, 9.6], [PEN, 19.0]]:
+			var f: Font = q[0]
+			if k == 1.55 and f == PEN:
+				continue
+			for r in f.get_rids().slice(0, 1):
+				for c in seen:
+					var u: int = String(c).unicode_at(0)
+					ts.font_render_range(r, Vector2i(int(roundf(float(q[1]) * k * WS)), 0), u, u)
+					n += 1
+					if n % 24 == 0:
+						await get_tree().process_frame
 
 func _draw_paper() -> void:
 	if paper.get("kind", "") == "ledger":
@@ -466,7 +506,14 @@ func _draw_paper() -> void:
 	var k := lerpf(0.755, 1.55, z)
 	var o0 := Vector2(160 - PW * 0.755 / 2, 6.0 + (1.0 - a) * 60.0)
 	var o1 := Vector2(160, 122) - (NAME_AT + Vector2(38, -6)) * 1.55
-	at(o0.lerp(o1, z), k)
+	var o := o0.lerp(o1, z)
+	var fz: float = paper.get("near", 0.0)                 # 특약을 한 줄씩 가까이 본다
+	k = lerpf(k, TERM_K, fz)
+	o = o.lerp(Vector2(160, 112) - Vector2(PW / 2, 168) * TERM_K, fz)
+	at(o, k)
+	RK = 0.0
+	if (z > 0.0 and z < 1.0) or (fz > 0.0 and fz < 1.0):   # 움직이는 동안은 글자를 한 크기로만 그려 끊기지 않게 한다
+		RK = 1.55 if z > 0.0 else TERM_K
 	var sh := Color(0, 0, 0, 0.35 * a)
 	dr(Rect2(3, 4, PW, PH), sh)
 	fill(Rect2(0, 0, PW, PH), Color(0.83, 0.80, 0.71, a))
@@ -486,15 +533,27 @@ func _draw_paper() -> void:
 		dr(Rect2(x0, 59.5 + i * 14.5, PW - 40, 0.35), Color(ik, 0.45 * a))
 	tf(MJB, x0 + 2, 110, "특약 사항", 9.6, ik)
 	var y2 := 126.0
-	for t in paper.get("terms", TERMS):
-		for l in fwrap(MJ, t, 9.6, PW - 46):
-			tf(MJ, x0 + 3, y2, l, 9.6, ik)
-			var mk: String = paper.get("mark", "")
-			if mk != "" and l.contains(mk):                       # 다시 읽으니 눈에 들어오는 말
-				dr(Rect2(x0 + 3 + fw(MJ, l.left(l.find(mk)), 9.6), y2 + 3.0, fw(MJ, mk, 9.6), 0.9), Color(0.69, 0.13, 0.11, 0.85 * a * float(paper.get("mark_k", 1.0))))
-			y2 += 14.2
-		y2 += 5.0
-	tf(MJ, x0 + 2, 238, "위 내용에 동의합니다.", 8.4, Color(ik, 0.85 * a))
+	var mk: String = paper.get("mark", "")
+	var ts: Array = paper.get("terms", TERMS)
+	for n in ts.size():
+		var t: String = ts[n]
+		var dim := 1.0 - 0.72 * fz * clampf(absf(float(paper.get("focus", 0.0)) - n), 0.0, 1.0)      # 읽는 조항만 또렷하다
+		var from := 0
+		for l in fwrap(MJB, t, 9.4, PW - 45):
+			var x := x0 + 3
+			for p in _parts(t, from, String(l).length()):
+				var c := Color(ik, ik.a * dim)
+				var w := tf(MJB if p[1] else MJ, x, y2, p[0], 9.4, c)
+				if p[1] and mk == "":
+					dr(Rect2(x, y2 + 2.6, w, 0.7), Color(INK, 0.8 * a * dim))
+				if mk != "" and String(p[0]).contains(mk):              # 다시 읽으니 눈에 들어오는 말
+					var b: String = String(p[0]).left(String(p[0]).find(mk))
+					dr(Rect2(x + fw(MJB, b, 9.4), y2 + 3.0, fw(MJB, mk, 9.4), 0.9), Color(0.69, 0.13, 0.11, 0.85 * a * float(paper.get("mark_k", 1.0))))
+				x += w
+			from += String(l).length() + 1
+			y2 += 14.0
+		y2 += 4.0
+	tf(MJ, x0 + 2, 240, "위 내용에 동의합니다.", 8.4, Color(ik, 0.85 * a))
 	tf(MJB, x0 + 2, NAME_AT.y, "임차인", 9.4, ik)
 	dr(Rect2(NAME_AT.x - 6, NAME_AT.y + 4, 110, 0.5), Color(ik, 0.7 * a))
 	tf(MJB, x0 + 2, NAME_AT.y + 21, "임대인", 9.4, ik)
@@ -502,6 +561,7 @@ func _draw_paper() -> void:
 	_pressed(a * smoothstep(0.35, 1.0, z), paper.get("press", ""))
 	if paper["name"] != "":
 		tf(PEN, NAME_AT.x, NAME_AT.y + 1.0, paper["name"], 19.0, Color(INK, a))
+	RK = 0.0
 	at()
 	if paper["write"]:
 		# 글 쓰는 칸은 창 해상도로 그린다
@@ -515,10 +575,22 @@ func _draw_paper() -> void:
 		edit.add_theme_constant_override("caret_width", int(maxf(1.0, WS * 0.5)))
 		if not edit.has_focus():
 			edit.grab_focus()
-		tf(FR, 46, 186, "이름을 쓰세요", 8.4, Color(0.13, 0.12, 0.11, 0.62 * a))
-		_nib(p + Vector2(7.0 * k + fw(PEN, edit.text, 19.0) * k, 20.0 * k), PW * k / 0.21, 0.0)
+		var ime := DisplayServer.ime_get_text()                # 아직 다 치지 않은 글자
+		var now := edit.text + ime
+		if now == "":
+			tf(FR, 46, 186, "이름을 쓰세요", 8.4, Color(0.13, 0.12, 0.11, 0.62 * a))
+		_ink(p + Vector2(4.0, 20.5) * k, now, sz, a)
+		_nib(p + Vector2(15.0 * k + fw(PEN, now, 19.0) * k, 22.0 * k), PW * k / 0.21, 0.0)
 		if edit.text.strip_edges() != "":
 			_btn(Rect2(46, 194, 54, 17), "다 썼다", sign_it, true)
+
+# 쓰고 있는 글씨와 깜박이는 자리표. 글 쓰는 칸은 치는 것만 받고, 글씨는 여기서 종이 위에 바로 쓴다
+func _ink(p: Vector2, s: String, size: float, a := 1.0) -> void:
+	var w := 0.0
+	if s != "":
+		w = tf(PEN, p.x, p.y, s, size, Color(INK, a))
+	if fmod(clock - _typed, 1.0) < 0.55:
+		dr(Rect2(p.x + w + 1.2, p.y - size * 0.72, 0.9, size * 0.86), Color(INK, 0.75 * a))
 
 # 앞 장에 눌러쓴 글씨 자국: 같은 자리에 겹겹이 나 있어 읽을 수 없다
 const PRESS := ["ㄴㅣㅇㅅ", "ㅎㅓㄴ", "ㅇㅣㄱㅜ", "ㅈㅡㅎ", "ㅅㅜㅇㅁ", "ㄱㅣㄹㅇ", "ㅁㅏㅈ", "ㅇㅗㄴㅣ", "ㄷㅏㅎ"]
@@ -631,7 +703,9 @@ func _draw_ledger() -> void:
 				edit.add_theme_font_size_override("font_size", int(roundf(18.0 * k * WS)))
 				if not edit.has_focus():
 					edit.grab_focus()
-				_nib(edit.position + Vector2(5.0 + fw(PEN, edit.text, 18.0) * k, 18.0 * k), PW * k / 0.16, 0.0)
+				var now := edit.text + DisplayServer.ime_get_text()
+				_ink(edit.position + Vector2(4.0, 19.0) * k, now, 18.0 * k)
+				_nib(edit.position + Vector2(13.0 * k + fw(PEN, now, 18.0) * k, 20.0 * k), PW * k / 0.16, 0.0)
 				if edit.text.strip_edges() != "":
 					_btn(Rect2(222, 150, 90, 18), "다 썼다", sign_it, true)
 

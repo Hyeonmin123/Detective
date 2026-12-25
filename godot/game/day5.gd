@@ -30,7 +30,7 @@ func d5(_first: bool) -> void:
 	g.lit(null)
 	d1.open()
 	isul.solid = false
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -14.0
 	isul.eyes_on = null
 	isul.speed = 1.0
@@ -99,7 +99,7 @@ func d5_office(first: bool) -> void:
 		await fade(0.0, 1.0)
 	else:
 		room_door()
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -15.0
 	isul.stair_speed = 1.05
 	tail(isul)

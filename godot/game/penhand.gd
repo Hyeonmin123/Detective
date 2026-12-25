@@ -23,7 +23,8 @@ func setup(game) -> PenHand:
 
 func _build() -> void:
 	vp = SubViewport.new()
-	vp.size = Vector2i(720, 720)
+	vp.size = Vector2i(1440, 1440)
+	vp.msaa_3d = Viewport.MSAA_4X
 	vp.own_world_3d = true
 	vp.transparent_bg = true
 	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -56,7 +57,19 @@ func _build() -> void:
 	var up := Vector3(0, 1, 0)
 	pen.transform = Transform3D(Basis(-d, (up - d * up.dot(d)).normalized() * 0.72, -d.cross(up - d * up.dot(d)).normalized() * 0.72), nib + d * 0.075)
 	var q := cam.unproject_position(nib)
-	tip = q / 720.0
+	tip = q / Vector2(vp.size)
+
+# 화면이 어두운 동안 미리 만들고 한 번 그려 둔다. 처음 쓸 때 멈칫하지 않게
+func warm() -> void:
+	if vp == null:
+		_build()
+	vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+# 창에 보일 크기에 맞춰 또렷하게 그린다
+func _sharp() -> void:
+	var px := clampi(int(SIDE * size_k * g.hud.WS), 720, 1800)
+	if absi(vp.size.x - px) > 8:
+		vp.size = Vector2i(px, px)
 
 func _process(delta: float) -> void:
 	var on: bool = g.hud.nib != null and not g.hud.pause and not g.hud.title
@@ -75,6 +88,7 @@ func _process(delta: float) -> void:
 	tt += delta
 	if on:
 		size_k = g.hud.nib_k
+		_sharp()
 		var to: Vector2 = g.hud.nib
 		var mv: float = g.hud.nib_move                         # 글씨를 쓰는 동안은 펜 끝이 잘게 돈다
 		to += Vector2(sin(tt * 23.0) * 0.9, sin(tt * 31.0 + 0.7) * 2.4) * mv * size_k / 900.0

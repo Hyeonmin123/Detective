@@ -72,7 +72,7 @@ func bus(_first: bool) -> void:
 	sfx.bed({"bus_run": -12.0, "radio": -24.0}, 3.0)
 	sfx.play("bus_halt", -5.0)
 	await ride.halt(5.0)
-	sfx.bed({"bus_run": -16.0, "radio": -24.0}, 0.6)
+	sfx.bed({"radio": -22.0, "night": -20.0}, 0.35)          # 멈추면 엔진 소리도 멎는다
 	await wait(0.5)
 	sfx.play("bus_door", -4.0, BusRide.DOOR)
 	await ride.open_doors()
@@ -216,6 +216,8 @@ func office(_first: bool) -> void:
 	g.yaw = PI / 2 - 0.15
 	g.pitch = 0.02
 	villa_ready()
+	hud.pen_hand.warm()
+	hud.warm_paper()
 	sfx.bed({"indoor": -2.0, "wind": -16.0}, 1.0)
 	sfx.near("clock", "clock", Vector3(8.6, 2.0, -3.4), -10.0, 1.2)
 	bae = await g.bring("bae", Vector3(8.15, 0, 2.55), -PI / 2 - 0.3)
@@ -317,6 +319,22 @@ func paper_down() -> void:
 	await slide(1.0, 0.0, 0.3, func(k): hud.paper["a"] = k)
 	hud.paper = {}
 
+# 특약을 한 조항씩 가까이 본다. 읽고 누르면 다음 조항으로 넘어간다
+func read_terms() -> void:
+	hud.paper["near"] = 0.0
+	hud.paper["focus"] = 0.0
+	await wait(0.9)
+	await slide(0.0, 1.0, 0.55, func(k): hud.paper["near"] = k)
+	for i in 3:
+		if i > 0:
+			sfx.play("paper", -20.0)
+			await slide(i - 1.0, float(i), 0.3, func(k): hud.paper["focus"] = k)
+		await wait(0.7)
+		ask(["클릭"], "다음 줄" if i < 2 else "내려놓기")
+		did.erase("paper")
+		await until(func(): return did.has("paper"))
+		unask()
+
 func contract() -> void:
 	await line("office_b3", bae)
 	await line("office_n1")
@@ -327,11 +345,7 @@ func contract() -> void:
 	g.unspot("paper_")
 	done()
 	await paper_up()
-	await wait(2.0)
-	ask(["E"], "내려놓기")
-	did.erase("paper")
-	await until(func(): return did.has("paper"))
-	unask()
+	await read_terms()
 	await paper_down()
 	await wait(0.3)
 	await line("office_n2")
@@ -410,7 +424,7 @@ func stairs(first: bool) -> void:
 	task("402호로 올라가기", ["up", "402"])
 	isul = await g.bring("isul", Vector3(-3.0, 6.75, 2.2), -PI / 2)
 	isul.visible = false
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -13.0                  # 위층 바닥 너머에서는 희미하게
 	await until(func(): return g.feet.y > 1.5)
 	g.unspot("up")
@@ -447,14 +461,15 @@ func lift_box() -> void:
 	g.box = box
 	box = null
 
-# 3층에 올라설 즈음 위에서 슬리퍼 끄는 소리가 들리고, 이설이 난간을 짚으며 내려온다. 나는 마음대로 움직인다
+# 3층에 올라설 즈음 위에서 발소리가 들리고, 이설이 난간을 짚으며 내려온다. 나는 마음대로 움직인다
 func meet() -> void:
+	g.place.gate("up4", true, Vector3(-0.08, 5.4, 3.25), Vector3(-0.08, 5.4, 5.3))      # 말이 끝나기 전에는 4층으로 못 올라간다
 	isul.put(g.place.sole(Vector3(-2.75, 6.75, 2.3)), PI)
 	isul.visible = true
 	isul.solid = true
 	isul.rail = true
 	isul.eyes_on = null
-	hear("위층에서 슬리퍼 끄는 소리", 2.4)
+	hear("위층에서 내려오는 발소리", 2.4)
 	await until(func(): return g.feet.y > 4.55 or g.feet.x > -0.4 and g.feet.y > 4.4)
 	coming()
 	g.lit(isul, 0.5)
@@ -489,13 +504,53 @@ func leave_isul() -> void:
 		await isul.go(g.place.ground(Vector3(0.45, 5.4, 4.02)), 0.8)
 	g.lit(null)
 	await isul.go(g.place.ground(Vector3(0.55, 5.4, 2.9)), 0.85)
+	g.place.gate("up4", false)
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 2.5)), 0.85)
 	isul.step_db = -13.0
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 4.0)), 0.85)
-	await isul.go(g.place.ground(Vector3(0.6, 2.7, 4.0)), 0.85)
-	await isul.go(g.place.ground(Vector3(8.0, 2.7, 0.8)), 0.95)
-	if isul in g.cast:
+	for p in [Vector3(0.55, 2.7, 4.0), Vector3(0.55, 2.7, 2.9), Vector3(-2.72, 1.35, 2.5), Vector3(-2.72, 1.35, 4.0), Vector3(0.6, 0.0, 4.0), Vector3(9.55, 0.0, 3.3)]:
+		await isul.go(g.place.ground(p), 0.95)
+		if not isul in g.cast:
+			return
+	isul.reach("R", 1.0, Vector3(-0.12, 1.08, 0.40))
+	await wait(0.35)
+	isul_gone = true
+	_glass(0.0, 1.0, 0.7)
+	sfx.play("glass_open", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	await wait(0.6)
+	isul.reach("R", 0.0)
+	await isul.walk([Vector3(10.95, 0.0, 3.3)], 0.95)
+	g.send_off(isul)
+	_glass(1.0, 0.0, 0.8)
+	await wait(0.6)
+	sfx.play("glass_shut", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
+
+var isul_gone := false
+
+# 1층 유리문 한 짝을 밖으로 여닫는다
+func _glass(a: float, b: float, sec: float) -> void:
+	var l: Node3D = g.place.find("GLASS_L")
+	if l == null:
+		return
+	if not l.has_meta("b0"):
+		l.set_meta("b0", l.transform.basis)
+	var b0: Basis = l.get_meta("b0")
+	await slide(a, b, sec, func(k):
+		if is_instance_valid(l):
+			l.transform.basis = b0 * Basis(Vector3.UP, 1.3 * k))
+
+# 이설이 돌아온다. 이삿짐을 푸는 동안 복도를 지나 401호로 들어가는 소리가 난다
+func isul_back() -> void:
+	if isul != null and isul in g.cast:          # 아직 내려가는 중이면 못 본 사이에 나간 것으로 한다
 		g.send_off(isul)
+	hear("복도에서 나는 발소리", 2.2)
+	for i in 9:
+		sfx.play("step_floor", -7.0, Vector3(-0.2 + i * 0.29, 8.1, 1.4), "Wall")
+		await wait(0.56)
+	sfx.play("steel_open", -6.0, Vector3(2.35, 9.1, 0.0), "Wall")
+	hear("옆집 문이 열렸다 닫히는 소리", 2.4)
+	await wait(1.7)
+	sfx.play("steel_shut", -7.0, Vector3(2.35, 9.1, 0.0), "Wall")
 
 # ================= 402호 =================
 func room(first: bool) -> void:
@@ -597,6 +652,8 @@ func unpack(floor_at: Vector3) -> void:
 			g.unspot("put:" + s)
 		done()
 		used.append(got[0])
+		if used.size() == 2:
+			isul_back()
 		put[id] = got[0]
 		g.drop()
 		var mine: Node3D = g.place.find("MINE")

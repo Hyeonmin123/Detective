@@ -30,7 +30,7 @@ func down(at_: Vector3, yaw: float, isul_at: Vector3) -> void:
 	g.pitch = -0.05
 	g._mood(true)
 	isul = await g.bring("isul", g.place.sole(isul_at), yaw)
-	isul.step_snd = "step_slip"
+	isul.step_snd = "step_floor"
 	isul.step_db = -15.0
 	sfx.bed({"wind": -13.0}, 1.5)
 
