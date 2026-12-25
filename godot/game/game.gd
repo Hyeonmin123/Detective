@@ -175,7 +175,7 @@ func _ready() -> void:
 	_want(["res://se/place/props.glb"] + Place.files("alley") + Place.files("bus"))
 	for p in ["clerk", "bae", "isul", "taeo"]:
 		_want(["res://se/people/%s.glb" % p])
-	_want(Place.files("villa"))
+	_want(Place.files("villa") + [Outside.file("night")])
 	_act(0)
 	props = await fetch("res://se/place/props.glb")
 	if _args.has("auto"):
@@ -395,6 +395,9 @@ func enter(k: String) -> void:
 		var pl := Place.new()
 		pl.build(k, ms)
 		places[k] = pl
+		if pl.outside:
+			pl.outside.add("night", await fetch(Outside.file("night")))
+			pl.outside.set_time("night")
 	place = places[k]
 	add_child(place)
 	air.enter(place)
@@ -423,6 +426,8 @@ func leave() -> void:
 		remove_child(p)
 	cast.clear()
 	spots.clear()
+	for d in doors.values():
+		d.reset()
 	doors.clear()
 	goals = []
 	crouch = 0.0
@@ -623,6 +628,8 @@ func _process(delta: float) -> void:
 			mood_k = minf(1.0, mood_k + dt / 0.7)
 			_apply_mood()
 		place.near(feet + Vector3(0, EYE, 0))
+		if place.outside:
+			place.outside.peek(cam, place)
 		for d in doors.values():
 			d.tick(dt)
 		for p in cast:
@@ -665,7 +672,7 @@ func _move(delta: float) -> void:
 	var inp := Vector2.ZERO
 	if can_walk():
 		inp.x = float(_held(KEY_D, KEY_RIGHT)) - float(_held(KEY_A, KEY_LEFT))
-		inp.y = float(_held(KEY_S, KEY_DOWN)) - float(_held(KEY_W, KEY_UP))
+		inp.y = float(_held(KEY_S, KEY_DOWN if hud.picks.is_empty() else KEY_S)) - float(_held(KEY_W, KEY_UP if hud.picks.is_empty() else KEY_W))
 		inp += auto_in
 	running = (Input.is_physical_key_pressed(KEY_SHIFT) or auto_run) and inp.length() > 0.1
 	var sp := RUN_SPEED if running else WALK_SPEED
@@ -1009,10 +1016,21 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if esc:
 		hud.pause = true
 		return
-	if key and hud.picks.size() and hud.paper.is_empty():
-		var n: int = ev.keycode - KEY_1 if ev.keycode < KEY_KP_0 else ev.keycode - KEY_KP_1
-		if n >= 0 and n < hud.picks.size():
-			hud.picked.emit(n)
+	if hud.picks.size() and hud.paper.is_empty() and not act.waiting():
+		if key:
+			var n: int = ev.keycode - KEY_1 if ev.keycode < KEY_KP_0 else ev.keycode - KEY_KP_1
+			if n >= 0 and n < hud.picks.size():
+				hud.picked.emit(n)
+				return
+			if ev.keycode in [KEY_UP, KEY_DOWN]:
+				hud.move_pick(-1 if ev.keycode == KEY_UP else 1)
+				return
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			hud.move_pick(-1 if ev.button_index == MOUSE_BUTTON_WHEEL_UP else 1)
+			return
+		if lmb or (key and (ev.physical_keycode == KEY_E or ev.keycode in [KEY_E, KEY_ENTER, KEY_KP_ENTER, KEY_SPACE])):
+			if hud.can_pick():
+				hud.picked.emit(hud.pick_i)
 			return
 	if hud.picking():
 		if lmb:
@@ -1027,7 +1045,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if lmb or (key and (ev.physical_keycode == KEY_E or ev.keycode == KEY_E)):
 		if act.next():                  # 하던 말을 넘긴다
 			return
-		if not hud.paper.is_empty():
+		if not hud.paper.is_empty() or hud.holding:
 			act.act("paper")
 		else:
 			press()

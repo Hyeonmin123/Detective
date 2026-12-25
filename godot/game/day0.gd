@@ -4,7 +4,6 @@ extends Home
 const STEPS := ["bus", "alley", "office", "stairs", "room", "water", "beer"]
 
 var bae: Person
-var clerk: Person
 var isul: Person
 var box: Node3D
 var bottle: Node3D
@@ -98,26 +97,18 @@ func alley(_first: bool) -> void:
 	g.pitch = 0.0
 	sfx.bed({"night": 0.0, "city": -3.0, "wind": -8.0}, 1.0)
 	sfx.play("bus_leave", -7.0, Vector3(2.5, 0.6, 25.0), "Out")
-	clerk = await g.bring("clerk", Vector3(-5.95, 0.05, 9.35), PI)
-	clerk.solid = false
-	clerk.eyes_on = func(): return me() if me().distance_to(clerk.position) < 5.0 else clerk.position + Vector3(-0.1, 0.9, 1.0)
+	to_store = true
+	street = {"night": 0.0, "city": -5.0, "wind": -6.0}
+	await shops()
+	var d: Door = g.doors["store"]
 	bae = await g.bring("bae", Vector3(0.62, 2.12, -16.2), PI)
 	bae.solid = false
 	bae.eyes_on = me
 	bae.reach("R", 0.0, Vector3(-0.28, 1.62, 0.24))
-	var d: Door = g.door("store", ["DOOR_STORE"], Vector3(-2.97, 0.0, 11.79), Vector3(0, 0, -0.94), -1.45)
-	d.snd_open = "store_bell"
-	d.snd_shut = "glass_shut"
-	d.db = -8.0
-	d.sec = 0.7
-	g.place.gate("counter", true, Vector3(-7.9, 0, 10.55), Vector3(-6.9, 0, 10.55))      # 계산대 안쪽은 점원 자리
 	g.free = true
 	fade(0.0, 1.8)
-	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 14.0)
 	g.spot("water", Vector3(-8.32, 1.25, 12.35), "물 꺼내기", 1.9, 0.2)
 	task("편의점에서 물 사기", ["store"], "alley_me2")
-	_door_loop(d, "store")
-	air_loop(d)
 	await until(func(): return d.want > 0.0 or in_store())
 	g.goals = ["water"]
 	await until(in_store)
@@ -161,18 +152,6 @@ func alley(_first: bool) -> void:
 	sfx.bed({"indoor": -2.0}, 1.5)
 
 static var IN_HAND := Transform3D(Basis.from_euler(Vector3(0.15, 0.5, -0.12)), Vector3(0.20, -0.33, -0.48))
-
-# 편의점을 드나들면 들리는 공기가 바뀐다
-func air_loop(d: Door) -> void:
-	var was := false
-	while g.doors.get("store") == d:
-		if in_store() != was:
-			was = in_store()
-			if was:
-				sfx.bed({"night": -14.0, "indoor": 0.0}, 1.2)
-			else:
-				sfx.bed({"night": 0.0, "city": -5.0, "wind": -6.0}, 1.2)
-		await tick()
 
 const COUNTER := Vector3(-5.99, 0.97, 10.04)
 
@@ -556,18 +535,6 @@ func leave_isul() -> void:
 
 var isul_gone := false
 
-# 1층 유리문 한 짝을 밖으로 여닫는다
-func _glass(a: float, b: float, sec: float) -> void:
-	var l: Node3D = g.place.find("GLASS_L")
-	if l == null:
-		return
-	if not l.has_meta("b0"):
-		l.set_meta("b0", l.transform.basis)
-	var b0: Basis = l.get_meta("b0")
-	await slide(a, b, sec, func(k):
-		if is_instance_valid(l):
-			l.transform.basis = b0 * Basis(Vector3.UP, 1.3 * k))
-
 # 이설이 돌아온다. 이삿짐을 푸는 동안 복도를 지나 401호로 들어가는 소리가 난다
 func isul_back() -> void:
 	if isul != null and isul in g.cast:          # 아직 내려가는 중이면 못 본 사이에 나간 것으로 한다
@@ -594,7 +561,6 @@ func room(first: bool) -> void:
 		g.eye_y = g.feet.y
 		await fade(0.0, 1.0)
 		g.free = true
-	fridge_near()
 	g.spot("light", SWITCH, "불 켜기", 1.5, 0.1, 5.0)
 	g.spots["light"]["in"] = "room402"
 	task("불 켜기", ["light"])
@@ -858,12 +824,7 @@ func go_home() -> void:
 	await taeo.go(g.place.ground(Vector3(5.8, 8.1, 0.35)), 1.05)
 	taeo.set_layer(8)
 	shut402()
-	await taeo.go(g.place.ground(Vector3(9.25, 8.1, 0.55)), 1.15)
-	sfx.play("steel_open", -14.0, Vector3(9.25, 9.0, 0.0), "Hall")
-	await wait(1.4)
-	sfx.play("steel_shut", -12.0, Vector3(9.25, 9.0, 0.0), "Hall")
-	if taeo in g.cast:
-		g.send_off(taeo)
+	await go_in(taeo, "403", 8.81, 9.25, 0.0)
 
 # 내가 방 안에 있을 때 문이 닫힌다
 func shut402() -> void:

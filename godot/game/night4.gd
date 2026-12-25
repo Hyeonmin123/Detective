@@ -6,14 +6,9 @@ const STEPS := ["n4", "n4_ledger"]
 func n4(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "넷째 밤", 2.4)
-	await at_door(4)
-	past_rows(4)
-	await neighbours()
-	g.send_off(taeo)
-	g.free = true
-	beat = "isul"
-	await fade(0.0, 1.4)
-	await wait(4.0)
+	await wake(4)
+	await to_stand()
+	await wait(2.0)
 	beat = "door"
 	await three()
 	# 오늘은 아무 소리도 올라오지 않는다
@@ -132,6 +127,9 @@ func _eaten() -> void:
 func see_note() -> void:
 	await read(note_text(2))
 
+func see_photo() -> void:
+	await hold_photo(["n4_me8"])
+
 func n4_ledger(first: bool) -> void:
 	if first:
 		past_rows(4)
@@ -141,19 +139,15 @@ func n4_ledger(first: bool) -> void:
 	await take_book()
 	await go_inside()
 	var pick := [["엄마 적기", "엄마", "mom"], ["색깔 적기", "색깔", "color"]]
-	var it := []
-	for q in ITEMS:
-		var p := put_at(q[0])
-		if q[0] == "photo":
-			it.append({"id": "photo", "at": p[0], "label": "가족사진 보기", "say": ["n4_me5"], "opts": pick})
-		else:
-			it.append({"id": q[0], "at": p[0], "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	var it := same_items(["photo"])
+	it.append({"id": "photo", "at": put_at("photo")[0], "label": "가족사진 보기", "say": ["@see_photo", "n4_me5"], "opts": pick})
 	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
 	it.append({"id": "ban", "at": STACK + Vector3(0, 0.12, 0), "label": "반찬통 보기", "say": ["n4_me4", "n4_me5"], "opts": pick})
 	plan = ["it:note", "it:ban", "it:photo"]
-	after = ""
+	after = []
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
 	if v == "mom":
+		await said("n4_me9", 0.3)
 		await said("n4_me6", 0.6)
 	elif v == "color":
 		await _color()

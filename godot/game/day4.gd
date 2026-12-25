@@ -5,6 +5,7 @@ const STEPS := ["d4", "d4_302", "d4_roof", "d4_back"]
 const CHAIR_AT := Vector3(9.35, 0.0, 3.55)
 const SEAT302 := Vector3(5.10, 5.52, -4.75)
 const MOON_LIFT := -0.40
+const HIGH := 8.1
 var moon_: Person
 
 func d4(_first: bool) -> void:
@@ -26,8 +27,14 @@ func d4(_first: bool) -> void:
 	sfx.bed({"indoor": -4.0, "wind": -14.0}, 1.2)
 	roll_a_bit(bat)
 	await do_("bat", func(): return bat.global_position + Vector3(0, 0.05, 0), "방망이 보기", "복도에 굴러다니는 방망이 보기", "", 0.3, 2.1)
-	await said("d4_me1", 0.4)
-	say("d4_me2")
+	await said("d4_me1", 0.3)
+	await do_("crate", Vector3(8.2, 8.42, 0.46), "상자 보기", "옆에 놓인 상자 보기", "", 0.28, 2.1)
+	await read(["403호", "강태오"], "tag", 1.0)
+	await said("d4_me5", 0.3)
+	# 장부에 내 글씨로 403호가 적혀 있다. 그 위에는 아빠라고 적혀 있다. 그래서 떠나기로 한다
+	await do_("book", func(): return ledger_book.global_position, "장부 보기", "문고리에 걸린 장부 보기", "", 0.14, 1.7)
+	await see_ledger(["d4_me6", "d4_me7"], 0.4)
+	await said("d4_me2", 0.3)
 	await go_home_("방에 가서 짐 싸기")
 	await pack()
 	await go_out("상자를 들고 건물 밖으로 나가기")
@@ -48,7 +55,7 @@ func d4(_first: bool) -> void:
 	await do_("win", Vector3(10.3, 1.45, 0.75), "창문 열기", "옆 창문 열어 보기", "", 0.3, 2.1)
 	sfx.play("window_up", -5.0, Vector3(10.3, 1.4, 0.75), "Hall")
 	await wait(0.7)
-	g.place.windows(1.0, "", "high")
+	g.place.outside.sink(HIGH)                     # 1층 창밖의 골목이 4층 높이만큼 아래에 있다
 	sfx.bed({"indoor": -8.0, "wind": -3.0}, 0.8)
 	await wait(0.8)
 	cue = {"look": Vector3(10.3, 1.35, 0.75)}
@@ -113,7 +120,7 @@ func d4_302(first: bool) -> void:
 		await house(4, 16, 55, 0.8, ["302"])
 		past_rows(4)
 		g.place.find("MINE").visible = false
-		g.place.windows(1.0, "", "high")
+		g.place.outside.sink(HIGH)
 		add("BoxClosed", Transform3D(Basis(Vector3.UP, 0.2), Vector3(9.55, 0.0, 1.0)), 1)
 		await _moon_down()
 		g.feet = g.place.ground(Vector3(7.6, 0, 3.2))
@@ -137,11 +144,11 @@ func d4_302(first: bool) -> void:
 	g.spot("m_", func(): return m.at + Vector3(0, 1.2, 0), "", 0.0, 0.1, 14.0)
 	task("문 씨 따라가기", ["m_"])
 	_wait_for_me(m)
-	await m.go(g.place.ground(Vector3(6.35, 5.4, 0.95)), 1.05)
+	await m.go(g.place.ground(Vector3(6.35, 5.4, 0.95)), PACE)
 	c.open()
 	await wait(1.1)
 	m.solid = false
-	m.speed = 0.85
+	m.speed = 1.15
 	m.way = PackedVector3Array([m.at, Vector3(5.85, 5.42, 0.35), Vector3(5.80, 5.52, -0.70), Vector3(5.45, 5.52, -2.4), SEAT302 + Vector3(0.05, 0, 0.62)])
 	await until(func(): return not m.walking(), 14.0)
 	m.turn_to = PI
@@ -169,25 +176,19 @@ func d4_302(first: bool) -> void:
 	await line("d4_m6", m, 0.3)
 	g.lit(null)
 	m.eyes_on = Vector3(5.1, 5.6, -3.4)
-	g.spot("roof", Vector3(-0.05, 9.0, 2.05), "옥상으로 올라가기", 2.0, 0.5, 12.0)
-	task("계단을 올라 옥상에 가 보기", ["roof"])
-	await press("roof")
-	g.unspot("roof")
-	done()
-	g.free = false
-	sfx.play("step_stair", -12.0)
-	await fade(1.0, 1.0)
-	sfx.play("steel_open", -10.0)
-	await wait(1.0)
+	g._want(Place.files("roof_sunset"))
+	await to_roof("계단을 끝까지 올라가 옥상 문 열기")
 	await minded()
 	clear_made()
+
+const PACE := 1.65                             # 문 씨의 걸음
 
 # 따라오는 사람을 기다리며 앞서 걷는다
 func _wait_for_me(p: Person) -> void:
 	await tick()
 	while p in g.cast and p.walking():
 		var d: float = g.feet.distance_to(p.at)
-		p.speed = 1.05 if d < 5.0 else (0.45 if d < 8.0 else 0.0001)
+		p.speed = PACE if d < 6.0 else (0.8 if d < 9.0 else 0.0001)
 		await tick()
 
 # ================= 옥상 =================
@@ -196,17 +197,15 @@ const RAIL := Vector3(-0.6, 0, -0.62)
 func d4_roof(_first: bool) -> void:
 	hud.black = 1.0
 	await g.enter("roof_sunset")
-	g.feet = g.place.ground(Vector3(-2.9, 0, -6.0))
-	g.eye_y = g.feet.y
-	g.yaw = PI - 0.25
-	g.pitch = 0.02
+	on_roof()
 	isul = await g.bring("isul", g.place.sole(RAIL), PI)
 	isul.follow = false
 	isul.eyes_on = Vector3(-1.5, 3.2, 30.0)
 	isul.feel({"mouth_down": 0.1})
 	sfx.bed({"city": -10.0, "wind": -2.0}, 1.2)
 	g.free = true
-	await fade(0.0, 1.6)
+	sfx.play("steel_shut", -14.0, Vector3(-3.4, 1.0, -5.97))
+	await fade(0.0, 0.9)
 	await reach_to("i_", RAIL + Vector3(0, 1.2, 0), func(): return near(isul.at, 2.3), "난간에 선 이설에게 가기")
 	g.lit(isul, 0.18, Color(1.0, 0.72, 0.52))
 	await wait(0.8)
@@ -234,7 +233,7 @@ func d4_roof(_first: bool) -> void:
 	await line("d4_i6", isul, 1.4)
 	# 있고 싶은 만큼 있는다
 	g.spot("sit", Vector3(2.6, 0.45, -1.55), "평상에 앉기", 2.0, 0.4, 9.0)
-	g.spot("hut", Vector3(-3.45, 1.0, -5.95), "내려가기", 1.9, 0.35, 14.0)
+	g.spot("hut", Vector3(-3.45, 1.0, -5.95), "문 열기", 1.9, 0.35, 14.0)
 	task("충분히 보고 내려가기", ["hut"])
 	while not did.has("hut"):
 		if did.has("sit"):
@@ -248,25 +247,64 @@ func d4_roof(_first: bool) -> void:
 	done()
 	g.free = false
 	sfx.play("steel_open", -10.0)
-	await fade(1.0, 1.2)
+	await fade(1.0, 0.7)
 	clear_made()
 
+# 옥상에서 제 발로 내려온다. 1층에 두고 온 상자가 문 앞에 올라와 있다
 func d4_back(_first: bool) -> void:
-	await house(4, 22, 30, 0.0)
+	await house(4, 19, 40, 0.0)
 	past_rows(4)
-	g.feet = g.place.ground(Vector3(5.25, 8.22, -3.0))
-	g.eye_y = g.feet.y
-	g.yaw = 0.25
-	g.pitch = -0.12
-	g._mood(true)
+	g.place.find("MINE").visible = false
+	on_top()
+	g.unspot("roof")
 	room_door()
+	free_book()
 	_light_loop()
-	set_room(true)
-	var b := add("BoxOpen", Transform3D(Basis(Vector3.UP, 0.3), PACK + Vector3(-0.35, 0, 0.75)), 4)
-	b.name = "BoxEmpty"
-	sfx.bed({"indoor": -8.0, "wind": -16.0}, 1.0)
+	set_room(false)
+	var b := add("BoxClosed", Transform3D(Basis(Vector3.UP, 0.15), Vector3(5.02, 8.1, 0.66)), 1)
+	sfx.bed({"indoor": -4.0, "wind": -14.0}, 1.0)
 	g.free = true
-	await fade(0.0, 1.0)
-	await said("n4_me0", 0.4)
+	await fade(0.0, 0.9)
+	await do_("lift", Vector3(5.02, 8.32, 0.70), "상자 들기", "402호로 돌아가기", "", 0.3, 2.0)
+	say("d4_me8")
+	await heave(b, 0.55)
+	await go_home_("상자를 들고 방으로 들어가기")
+	g.layers(b, 4 | 1)
+	if not room_on:
+		task("불 켜기", ["light"])
+		await until(func(): return room_on)
+		done()
+	await unpack(b)
+	await said("d4_me9", 0.3)
 	await lie_down()
 	await minded()
+
+# 담았던 것을 도로 꺼내 제자리에 놓는다
+func unpack(b: Node3D) -> void:
+	await do_("down", PACK + Vector3(0, 0.1, 0), "상자 내려놓기", "상자 내려놓기", "", 0.35, 2.0)
+	g.box = null
+	await glide(b, Transform3D(Basis(Vector3.UP, 0.3), PACK), 0.5)
+	sfx.play("put_hard", -11.0, PACK)
+	await do_("open", PACK + Vector3(0, 0.25, 0), "짐 풀기", "짐 도로 풀기", "", 0.3, 2.0)
+	sfx.play("tape", -5.0, PACK)
+	hear("테이프 뜯는 소리", 1.6)
+	await wait(0.9)
+	b.visible = false
+	var op := add("BoxOpen", Transform3D(Basis(Vector3.UP, 0.3), PACK), 4)
+	op.name = "BoxEmpty"
+	g.place.find("MINE").visible = true
+	var all := []
+	for it in ITEMS:
+		for n: Node3D in nodes_of(it):
+			if n.visible:
+				all.append([n, n.global_transform, it[4]])
+				n.global_transform = Transform3D(n.global_basis, PACK + Vector3(0, 0.14, 0))
+	for q in all:
+		var n: Node3D = q[0]
+		var to: Transform3D = q[1]
+		var from := n.global_transform
+		slide(0.0, 1.0, 0.46, func(k):
+			n.global_transform = from.interpolate_with(to, k).translated(Vector3(0, 0.30 * sin(k * PI), 0)) if k < 1.0 else to)
+		await wait(0.40)
+		sfx.play(q[2], -13.0, to.origin)
+	await wait(0.3)

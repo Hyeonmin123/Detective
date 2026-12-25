@@ -104,14 +104,6 @@
    "Red_Library_Animals_Dogs",
    "R01-62-Single Dog Barks.wav"
   ],
-  "roomfan": [
-   "designers-choice-complete",
-   "AMBIENCES/ROOM TONE/AMBRoom-Samsung Galaxy Smartphone, CU_Tone, Faint Fan Running_The Designer's Choice_GNRL2.wav"
-  ],
-  "minifr": [
-   "designers-choice-complete",
-   "MACHINES/APPLIANCE/MACHAppl-Blue Snowball Microphone_Frigidaire Mini Fridge Or Cooler, Turn On, Run, Off_Nicholas Judy_TDC.wav"
-  ],
   "clock1": [
    "Red_Library_Machines_2",
    "R28-22-Small Clock Ticking.wav"
@@ -291,10 +283,6 @@
   "breathd": [
    "designers-choice-complete",
    "HMNBrth-Blue Snowball Microphone_Breathing, Deep, Inhale, Exhale_Nicholas Judy_TDC.wav"
-  ],
-  "ballast": [
-   "designers-choice-complete",
-   "ELECTRICITY/BUZZ & HUM/ELECBuzz-Samsung Galaxy Smartphone, CU_Ballast, Hum_Nicholas Judy_TDC.wav"
   ],
   "drain": [
    "designers-choice-complete",
@@ -804,8 +792,9 @@
    ],
    "loop",
    {
-    "db": -24,
-    "hp": 45
+    "db": -27,
+    "hp": 45,
+    "flat": 1
    }
   ],
   "bus_halt": [
@@ -911,8 +900,9 @@
    ],
    "loop",
    {
-    "db": -34,
-    "hp": 60
+    "db": -38,
+    "hp": 110,
+    "flat": 1
    }
   ],
   "wind": [
@@ -925,9 +915,10 @@
    ],
    "loop",
    {
-    "db": -34,
-    "hp": 80,
-    "lp": 1500
+    "db": -38,
+    "hp": 120,
+    "lp": 1500,
+    "flat": 1
    }
   ],
   "dog": [
@@ -947,32 +938,19 @@
    }
   ],
   "indoor": [
-   "roomfan",
+   "nightair",
    [
     [
-     3,
-     38
+     4,
+     44
     ]
    ],
    "loop",
    {
-    "db": -38,
-    "hp": 70,
-    "lp": 5000
-   }
-  ],
-  "cooler": [
-   "minifr",
-   [
-    [
-     10,
-     19
-    ]
-   ],
-   "loop",
-   {
-    "db": -34,
-    "hp": 70
+    "db": -44,
+    "hp": 160,
+    "lp": 1400,
+    "flat": 1
    }
   ],
   "clock": [
@@ -1696,7 +1674,8 @@
    ],
    "loop",
    {
-    "db": -34
+    "db": -34,
+    "flat": 1
    }
   ],
   "kids": [
@@ -1819,8 +1798,10 @@
    ],
    "loop",
    {
-    "db": -36,
-    "lp": 2600
+    "db": -40,
+    "lp": 2600,
+    "flat": 1,
+    "hp": 160
    }
   ],
   "breath": [
@@ -1840,22 +1821,6 @@
     "db": -20,
     "in": 0.12,
     "out": 0.35
-   }
-  ],
-  "tube": [
-   "ballast",
-   [
-    [
-     2.0,
-     19.0
-    ]
-   ],
-   "loop",
-   {
-    "db": -33,
-    "hp": 330,
-    "lp": 850,
-    "tone": 26
    }
   ],
   "pipe": [

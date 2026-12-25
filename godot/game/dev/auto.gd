@@ -87,7 +87,7 @@ func _tick() -> void:
 		_end("막힘: 할 일 %s, 자리 %s, 볼 것 %s, 누를 것 %s" % [g.hud.task.get("t", ""), g.feet, g.goals, g.hover])
 		return
 	var h: Hud = g.hud
-	if not h.paper.is_empty():
+	if not h.paper.is_empty() or h.holding:
 		_paper(dt)
 		return
 	if h.black > 0.5:
@@ -176,7 +176,7 @@ func _night(dt: float) -> bool:
 	beat_t += dt
 	var a: Act = g.act
 	var see := {"isul": Vector3(2.35, 9.45, 0.64), "taeo": Vector3(9.25, 9.6, 0.64), "door": Vector3(5.8, 9.45, 0.0), "climb": Vector3(5.8, 9.3, 0.0), "enter": Vector3(6.05, 9.2, -0.4),
-		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "feet": Vector3(5.6, 8.1, 0.2), "bell": Vector3(5.8, 9.2, 0.0),
+		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "out": Vector3(5.6, 8.1, 0.25), "feet": Vector3(5.6, 8.1, 0.2), "bell": Vector3(5.8, 9.2, 0.0),
 		"below": Vector3(2.35, 9.4, 0.64) if fmod(beat_t, 14.0) < 6.0 else Vector3(5.8, 9.3, 0.0), "home": Vector3(2.35, 9.4, 0.3) if beat_t < 4.5 else Vector3(9.25, 9.4, 0.3)}
 	if g.act.get("cue") is Dictionary and g.act.cue.has("look"):
 		var c: Variant = g.act.cue["look"]

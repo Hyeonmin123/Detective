@@ -26,9 +26,29 @@ func setup(game, name: String, nodes: Array, h: Vector3, width: Vector3, ang: fl
 	open_a = ang
 	for n in nodes:
 		var x: Node3D = g.place.find(n)
+		if not x.has_meta("shut"):
+			x.set_meta("shut", x.transform)
+		x.transform = x.get_meta("shut")       # 앞 장면에서 열어 둔 채여도 닫힌 자리는 하나뿐이다
 		leaves.append([x, x.global_transform])
-	g.place.gate(id, true, a0, b0)
+	var old: Door = g.doors.get(id)
+	if old and old.want > 0.0:                 # 열려 있는 문을 다시 달았으면 열린 채로 이어진다
+		k = old.k
+		want = 1.0
+		_turn()
+	g.place.gate(id, want == 0.0, a0, b0)
 	return self
+
+# 문짝을 닫힌 자리로 돌려놓는다 (장소를 떠날 때)
+func reset() -> void:
+	k = 0.0
+	want = 0.0
+	for l in leaves:
+		if is_instance_valid(l[0]) and (l[0] as Node3D).has_meta("shut"):      # 문고리에 건 장부는 문짝이 아니다
+			(l[0] as Node3D).transform = (l[0] as Node3D).get_meta("shut")
+	g.place.gate(id, false)
+
+static func is_shut(x: Node3D) -> bool:
+	return x == null or not x.has_meta("shut") or x.transform.is_equal_approx(x.get_meta("shut"))
 
 func mid() -> Vector3:
 	return (a0 + b0) * 0.5

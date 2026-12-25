@@ -6,14 +6,12 @@ const STEPS := ["n2", "n2_ledger"]
 func n2(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "둘째 밤", 2.4)
-	await at_door(2)
-	past_rows(2)
-	await neighbours()
+	await wake(2)
 	taeo.feel({"mouth_down": 0.2, "brow_sad": 0.2})
-	g.free = true
+	_missing()
+	await to_stand()
+	await wait(0.6)
 	beat = "isul"
-	await fade(0.0, 1.4)
-	await wait(1.2)
 	await line("n2_i1", isul, 0.3)
 	beat = "door"
 	await wait(2.6)
@@ -61,6 +59,16 @@ func n2(_first: bool) -> void:
 	things(3)
 	await four_([[isul, "401", 2.35, 0.0], [taeo, "403", 9.25, 0.7]])
 
+# 난간에서 내려다보면 어제 서 있던 사람과 그 문이 없다
+func _missing() -> void:
+	var on := 0.0
+	while beat == "hall":
+		on = on + g.dt if g.feet.z > 1.15 and in_view(Vector3(5.8, 3.7, 6.3), 0.30) else 0.0
+		if on > 0.7:
+			say("n2_me6")
+			return
+		await tick()
+
 const PEEP := Vector3(5.80, 9.60, 0.02)
 
 func _dread(k: float) -> void:
@@ -75,6 +83,10 @@ func feet_in(on: bool) -> void:
 
 func see_note() -> void:
 	await read(note_text(1))
+	await said("n2_me8", 0.2)
+
+func see_photo() -> void:
+	await hold_photo(["n2_me4", "n2_me9"])
 
 func n2_ledger(first: bool) -> void:
 	if first:
@@ -83,15 +95,10 @@ func n2_ledger(first: bool) -> void:
 		things(3)
 	await take_book()
 	await go_inside()
-	var it := []
-	for q in ITEMS:
-		var p := put_at(q[0])
-		if q[0] == "photo":
-			it.append({"id": "photo", "at": p[0], "label": "가족사진 보기", "say": ["n2_me4"], "opts": [["아빠 적기", "아빠", "dad"]]})
-		else:
-			it.append({"id": q[0], "at": p[0], "label": "%s 보기" % (p[1] if q[0] == "cups" else q[1]), "say": ["n2_me3"], "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	var it := same_items(["photo"])
+	it.append({"id": "photo", "at": put_at("photo")[0], "label": "가족사진 보기", "say": ["@see_photo"], "opts": [["사진의 빈자리 적기", "아빠", "dad"]]})
 	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
 	plan = ["it:plant", "it:note", "it:photo"]
-	after = "n2_me5"
-	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
+	after = ["n2_me5", "n2_me7"]
+	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it, "n2_me3")
 	await finish_night(v, "dad")

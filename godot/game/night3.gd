@@ -10,19 +10,11 @@ var lamp3: Light3D
 func n3(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "셋째 밤", 2.4)
-	await at_door(3)
-	past_rows(3)
-	await neighbours()
-	g.send_off(taeo)
-	line3 = _slab(Vector3(X3, 8.117, 0.012), Vector2(0.84, 0.05), Color(1.0, 0.80, 0.50))
-	lamp3 = lamp({"type": "omni", "color": "#ffcf96", "energy": 1.1, "pos": [X3, 8.17, 0.14], "shadow": false, "range": 1.3, "decay": 1.1}, 1 | 8)
-	g.free = true
-	cue = {"look": Vector3(X3, 8.6, 0.0)}
-	await fade(0.0, 1.4)
-	await wait(1.4)
-	say("n3_me1")
-	await wait(4.2)
-	cue = {}
+	await wake(3, _others3)
+	_knock()
+	await to_stand()
+	g.unspot("knock")
+	await wait(2.0)
 	beat = "door"
 	await three()
 	await up_stairs(true)
@@ -39,17 +31,9 @@ func n3(_first: bool) -> void:
 	await lord.steps([Vector3(5.7, 8.22, -3.0)], 0.85)
 	await wait(3.6)
 	# 내 방에서 나와 옆으로 간다
-	beat = "door"
-	door402.sec = 1.8
-	door402.open()
-	await wait(1.6)
-	lord.bus = "Hall"
-	lord.db = -13.0
-	lord.at = Vector3(5.9, 8.2, -0.8)
-	await lord.steps([Vector3(6.1, 8.1, 1.0)], 0.8)
-	door402.sec = 1.4
-	door402.shut()
-	await lord.steps([Vector3(9.1, 8.1, 1.05)], 0.86, 0.60)
+	lord.hide_()
+	await walk_out([Vector3(6.30, 8.06, 0.90), Vector3(8.95, 8.06, 0.98)])
+	await until(func(): return not lord.body.walking(), 9.0)
 	await wait(2.6)
 	var in_ := Vector3(X3, 9.6, -0.9)
 	# 문이 열린 만큼 방의 불빛이 복도 바닥으로 새어 나온다
@@ -62,10 +46,9 @@ func n3(_first: bool) -> void:
 	cue = {"look": Vector3(9.0, 8.3, 1.2)}
 	slide(float(g.seat["lim"]), 1.12, 2.0, func(k): g.seat["lim"] = k)
 	await wait(2.4)
-	lord.bus = "Hall"
-	lord.db = -13.0
-	await lord.steps([Vector3(X3, 8.2, -0.3)], 0.9)
-	await wait(0.8)
+	await march([Vector3(9.18, 8.06, 0.35), Vector3(X3, 8.12, -0.75)], 0.6)      # 불이 켜진 403호 안으로 걸어 들어간다
+	lord.hide_()
+	await wait(1.2)
 	await line("n3_t1", in_, 1.6)
 	await line("n3_t2", in_, 0.7)
 	sfx.play("bat_fall", -7.0, Vector3(9.0, 8.2, -0.5), "Hall")
@@ -98,6 +81,32 @@ func n3(_first: bool) -> void:
 	lord.hide_()
 	wall("403")
 	await four_([[isul, "401", 2.35, 0.0]])
+
+# 태오는 복도에 없다. 문 밑으로 불빛이 샌다
+func _others3() -> void:
+	line3 = _slab(Vector3(X3, 8.117, 0.012), Vector2(0.84, 0.05), Color(1.0, 0.80, 0.50))
+	lamp3 = lamp({"type": "omni", "color": "#ffcf96", "energy": 1.1, "pos": [X3, 8.17, 0.14], "shadow": false, "range": 1.3, "decay": 1.1}, 1 | 8)
+
+# 문 앞에 서기 전에 태오의 문을 두드려 볼 수 있다
+func _knock() -> void:
+	g.spot("knock", Vector3(X3, 9.35, 0.0), "문 두드리기", 1.7, 0.22, 9.0)
+	var on := 0.0
+	var told := false
+	while beat == "hall" and g.spots.has("knock"):
+		on = on + g.dt if g.zone_at(g.feet) == "villa" and in_view(Vector3(X3, 8.6, 0.0), 0.36) else 0.0
+		if on > 0.6 and not told:
+			told = true
+			say("n3_me1")
+		if did.has("knock"):
+			g.unspot("knock")
+			told = true
+			for db in [-11.0, -12.0]:
+				sfx.play("put_hard", db, Vector3(X3, 9.3, 0.0), "Hall")
+				await wait(0.32)
+			await wait(1.1)
+			await line("n3_t0", Vector3(X3, 9.6, -0.6), 0.4)
+			return
+		await tick()
 
 func _dread(k: float) -> void:
 	g.dread = k
@@ -162,13 +171,10 @@ func n3_ledger(first: bool) -> void:
 	room_door()
 	set_room(false)
 	_light_loop()
-	fridge_near()
-	var it := [{"id": "wall", "at": Vector3(9.05, 9.35, 0.0), "label": "403호 자리의 벽 보기", "reach": 1.9, "in": "villa", "opts": [["403호 적기", "403호", "x"]]}]
-	for q in ITEMS:
-		var p := put_at(q[0])
-		it.append({"id": q[0], "at": p[0], "in": "room402", "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "say": ["n3_me2"], "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	var it := [{"id": "wall", "at": Vector3(9.05, 9.35, 0.0), "label": "403호 자리의 벽 보기", "reach": 1.9, "in": "villa", "say": ["n3_me5"], "opts": [["403호 적기", "403호", "x"]]}]
+	it.append_array(same_items([], "room402"))
 	plan = ["it:wall"]
-	after = "n3_me3"
+	after = ["n3_me3", "n3_me6"]
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
 	if v != "none":
 		if g.zone_at(g.feet) != "room402":

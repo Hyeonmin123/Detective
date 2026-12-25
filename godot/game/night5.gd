@@ -14,7 +14,6 @@ func n5(_first: bool) -> void:
 	g._want(["res://se/people/lord.glb"])
 	lord = Lord.new(self)
 	lord.day = 5
-	sfx.hush_near("fridge")
 	g.feet = g.place.ground(Vector3(-0.15, 0, 2.35))
 	g.eye_y = g.feet.y
 	g.yaw = -PI / 2
@@ -153,18 +152,15 @@ func n5_ledger(first: bool) -> void:
 	room_door()
 	set_room(false)
 	_light_loop()
-	fridge_near()
 	var d1 := unit_door("401", 2.35, 8.1, "문 열기")
 	await enter_by("401", Vector3(2.2, 9.4, -2.6), "room401", "401호 문 열어 보기")
 	sfx.bed({"indoor": -12.0, "wind": -14.0}, 1.0)
 	await wait(1.2)
 	await said("n5_me2", 0.4)
 	var it := [{"id": "white", "at": NAMES, "label": "하얀 벽 보기", "reach": 2.2, "in": "room401", "opts": [["이설 적기", "이설", "isul"], ["내 이름 적기", my_name(), "noname"]]}]
-	for q in ITEMS:
-		var p := put_at(q[0])
-		it.append({"id": q[0], "at": p[0], "in": "room402", "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	it.append_array(same_items([], "room402"))
 	plan = ["it:white"]
-	after = ""
+	after = []
 	after_do = _rub
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
 	if v == "isul":

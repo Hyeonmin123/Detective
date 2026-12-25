@@ -16,37 +16,11 @@ func set_up() -> void:
 	var beer: Node3D = add("Beer", Transform3D(Basis(Vector3.UP, 0.7), Vector3(5.86, 8.942, -5.42)), 4)
 	beer.name = "BeerLeft"
 	moon()
-	fridge_near()
 
 func night1(_first: bool) -> void:
 	await set_up()
 	await neighbours()
-	g.place.find("MY_SHOES").visible = true
-	var ck: Node3D = g.place.find("IT_CLOCK")
-	var at := ck.global_position + Vector3(0, 0.07, 0)
-	g.sit(BED, Vector3(5.05, 8.22, -5.0), -PI / 2, 2.2)
-	g.feet = g.place.ground(Vector3(5.05, 8.22, -5.0))
-	g.eye_y = g.feet.y
-	g.yaw = -PI / 2 + 0.25
-	g.pitch = -0.12
-	g._mood(true)
-	sfx.bed({"indoor": -12.0, "wind": -16.0}, 1.5)
-	sfx.near("alarm", "alarm", at, 0.0, 1.4)
-	hear("알람 소리", 2.6)
-	g.free = true
-	beat = "alarm"
-	_light_loop()
-	await wait(0.9)
-	fade(0.0, 1.4)
-	await wait(0.6)
-	g.spot("alarm", at, "알람 끄기", 1.7, 0.12)
-	task("알람 끄기", ["alarm"])
-	await press("alarm")
-	g.unspot("alarm")
-	done()
-	sfx.hush_near("alarm")
-	sfx.play("put_hard", -14.0, at)
-	await wait(0.9)
+	await alarm_()
 	_door_loop(door402, "402")
 	g.spot("402", Vector3(6.17, 9.1, -0.02), "문 열기", 1.6, 0.16, 9.0)
 	task("복도로 나가기", ["402"], "night1_me1")
@@ -62,7 +36,6 @@ func night1(_first: bool) -> void:
 func corridor() -> void:
 	beat = "corridor"
 	g.place.find("MY_SHOES").visible = false          # 신고 나왔다
-	g.place.gate("down", true, Vector3(-0.08, 8.1, 1.3), Vector3(-0.08, 8.1, 5.3))
 	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.2)
 	_all_out()
 	await until(func(): return seen_out or did.has("stand"), 6.0)
@@ -71,22 +44,7 @@ func corridor() -> void:
 		await wait(1.8)
 		taeo.eyes_on = TAEO_DOOR
 		await wait(0.7)
-	g.spot("stand", DOOR, "문 앞에 서기", 1.7, 0.2, 12.0)
-	g.spots["stand"]["in"] = "villa"
-	task("402호 문 앞에 서기", ["stand"])
-	var told := false
-	did.erase("stand")
-	while not did.has("stand"):
-		if not told and g.feet.x < 0.45 and g.feet.y > 7.9:
-			told = true
-			say("night1_me3")
-		await tick()
-	done()
-	g.unspot("stand")
-	g.unspot("402")
-	g.unspot("light")
-	door402.shut()
-	await stand()
+	await to_stand()
 
 func hour(first: bool) -> void:
 	if first:
@@ -100,9 +58,9 @@ func hour(first: bool) -> void:
 		await fade(0.0, 1.0)
 	g.free = true
 	g._want(["res://se/people/lord.glb"])
-	sfx.hush_near("fridge")
-	lord = Lord.new(self)
-	door402.open_a = 1.42                          # 이 한 시간 동안은 안으로 열린다
+	if first:
+		lord = Lord.new(self)
+		door402.open_a = 1.42                          # 이 한 시간 동안은 안으로 열린다
 	_push_loop()
 	if skip == 0:
 		beat = "isul"
@@ -223,12 +181,7 @@ func my_room() -> void:
 	sfx.play("coats_by", -13.0, Vector3(6.0, 9.2, 0.7), "Hall")
 	hear("옷자락이 스치는 소리", 2.4)
 	brush()
-	await march([Vector3(6.02, 8.06, 0.35), Vector3(5.86, 8.18, -1.7)], 0.62)
-	lord.hide_()
-	await wait(0.5)
-	door402.sec = 1.5
-	door402.shut()
-	await until(func(): return door402.k == 0.0)
+	await walk_in()
 	say("hour_me6")
 	await wait(1.8)
 	# 안에서 불이 켜진다. 문 밑으로 빛이 새고, 발 그림자가 지나간다
@@ -398,7 +351,6 @@ func ledger(first: bool) -> void:
 	g.unspot("in")
 	g.place.find("MY_SHOES").visible = true
 	sfx.bed({"indoor": -10.0, "wind": -18.0}, 1.0)
-	fridge_near()
 	if not room_on:
 		task("불 켜기", ["light"])
 		await until(func(): return room_on)
@@ -432,9 +384,8 @@ func search() -> String:
 		if id == "cups":
 			it.append({"id": "cups", "at": p[0], "label": "%s 보기" % p[1], "say": ["ledger_me2"], "opts": [["파란 컵 적기", "파란 컵", "cup"]]})
 			it.append({"id": "cup", "at": WASHED + Vector3(0, 0.04, 0), "label": "컵 보기", "say": ["ledger_me2"], "opts": [["파란 컵 적기", "파란 컵", "cup"]]})
-		else:
-			it.append({"id": id, "at": p[0], "label": "%s 보기" % q[1], "opts": [["%s 적기" % q[1], q[1], ""]]})
-	after = "ledger_me3"
+	it.append_array(same_items(["cups"]))
+	after = ["ledger_me3"]
 	rows = []
 	plan = ["it:plant", "it:cup"]
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it, "ledger_me1")

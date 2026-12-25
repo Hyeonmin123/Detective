@@ -25,26 +25,14 @@ func n7(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "일곱째 밤", 2.4)
 	g._want(["taeo", "isul", "bae", "moon", "han"].map(func(p): return "res://se/people/%s.glb" % p))
-	await at_door(7, ["403"])
-	past_rows(7)
-	add("Chair", Transform3D(Basis(Vector3.UP, 0.0), Vector3(6.86, 8.1, 0.36)), 1)
+	await wake(7, _others7, ["403"])
+	await to_stand()
 	await _restore()
-	hang_door(1.42)
 	under(false)
-	if not paid("isul"):
-		isul = await g.bring("isul", g.place.sole(Vector3(4.42, 8.1, 0.74)), 0.0)
-		isul.follow = false
-		isul.eyes_on = Vector3(4.60, 9.45, 0.0)
-		isul.step_snd = "step_floor"
-		isul.step_db = -14.0
-		isul.reach("L", 1.0, Vector3(0.025, 0.95, 0.13))
-		isul.reach("R", 1.0, Vector3(-0.030, 0.97, 0.155))
-	g.free = true
 	beat = "stand"
 	cue = {"look": DOOR}
 	task("문 앞에 서서 문 보기")
-	await fade(0.0, 1.4)
-	await wait(4.6)
+	await wait(3.0)
 	if isul and isul in g.cast:
 		g.lit(isul, 0.35)
 		await line("n7_i1", isul, 0.4)
@@ -80,6 +68,13 @@ func n7(_first: bool) -> void:
 	door402.shut()
 	sfx.bed({"indoor": -15.0}, 1.5)
 	await said("n7_me2", 0.3)
+
+# 문 씨가 앉던 의자. 이설이 남아 있으면 이설이 가까이 와 선다
+func _others7() -> void:
+	add("Chair", Transform3D(Basis(Vector3.UP, 0.0), Vector3(6.86, 8.1, 0.36)), 1)
+	if isul and isul in g.cast:
+		isul.put(g.place.sole(Vector3(4.42, 8.1, 0.74)), 0.0)
+		isul.eyes_on = Vector3(4.60, 9.45, 0.0)
 
 # 방에 모든 것이 돌아와 있다. 집주인이 식탁에 앉아 있다
 func _restore() -> void:
@@ -619,6 +614,7 @@ func e4(first: bool) -> void:
 	await wait(0.6)
 	await line("e4_t1", taeo, 0.7)
 	await line("e4_n2", null, 0.5)
+	await line("e4_t2", taeo, 0.4)
 	taeo.feel({"smile": 0.7, "eye_joy": 0.3})
 	await wait(1.8)
 	g.lit(null)
@@ -627,14 +623,9 @@ func e4(first: bool) -> void:
 	isul.eyes_on = null
 	isul.solid = false
 	isul.stair_speed = 0.9
-	isul.go(g.place.ground(Vector3(-0.1, 8.1, 4.3)), 1.1)
-	await do_("roof", Vector3(-0.05, 9.0, 2.05), "옥상으로 올라가기", "이설을 따라 옥상에 올라가기", "", 0.5, 2.0)
-	g.free = false
-	sfx.play("step_stair", -12.0)
-	await fade(1.0, 1.2)
-	sfx.play("steel_open", -10.0)
-	sfx.bed({}, 1.0)
-	await wait(1.2)
+	g._want(Place.files("roof_dawn"))
+	isul.go(g.place.ground(Vector3(0.15, 10.8, 3.05)), 1.25)
+	await to_roof("이설을 따라 옥상에 올라가기", Color("#e8a070"))
 	await minded()
 	clear_made()
 
@@ -646,10 +637,7 @@ func e4_roof(_first: bool) -> void:
 	g.gray = false
 	hud.black = 1.0
 	await g.enter("roof_dawn")
-	g.feet = g.place.ground(Vector3(-2.9, 0, -6.0))
-	g.eye_y = g.feet.y
-	g.yaw = PI - 0.25
-	g.pitch = 0.02
+	on_roof()
 	isul = await g.bring("isul", g.place.sole(RAIL), PI)
 	isul.follow = false
 	isul.eyes_on = Vector3(-4.0, 3.6, 30.0)
@@ -676,7 +664,7 @@ func e4_roof(_first: bool) -> void:
 	isul.eyes_on = Vector3(-4.0, 3.6, 30.0)
 	g.lit(isul, 0.22, Color(1.0, 0.72, 0.52))
 	g.spot("sit", Vector3(2.6, 0.45, -1.55), "평상에 앉기", 2.0, 0.4, 9.0)
-	g.spot("hut", Vector3(-3.45, 1.0, -5.95), "내려가기", 1.9, 0.35, 14.0)
+	g.spot("hut", Vector3(-3.45, 1.0, -5.95), "문 열기", 1.9, 0.35, 14.0)
 	task("해 뜨는 것을 보고 내려가기", ["hut"])
 	while not did.has("hut"):
 		if did.has("sit"):
@@ -713,11 +701,8 @@ func e4_down(_first: bool) -> void:
 	await house(7, 7, 40, 1.0, ["302"])
 	doors_back()
 	add("Chair", Transform3D(Basis(Vector3.UP, 0.0), Vector3(6.86, 8.1, 0.36)), 1)
-	g.feet = g.place.ground(Vector3(0.7, 8.1, 2.4))
-	g.eye_y = g.feet.y
-	g.yaw = PI / 2 + 0.4
-	g.pitch = -0.1
-	g._mood(true)
+	on_top()
+	g.unspot("roof")
 	sfx.bed({"indoor": -9.0, "crowd_steps": -12.0, "city": -16.0}, 1.5)
 	# 아침 볕이 천장 창으로 가득 들어온다
 	for q in [[2.2, 10.2], [7.6, 10.2], [5.0, 6.6], [8.4, 2.2], [3.0, 2.2]]:
@@ -839,15 +824,30 @@ func _out(p: Person, late: float) -> void:
 	await wait(late)
 	if not p in g.cast:
 		return
-	await p.go(g.place.ground(Vector3(9.95, 0.0, 3.3)), 1.05)
+	await p.go(g.place.ground(Vector3(9.75, 0.0, 3.3)), 1.05)
 	if g.place == null or g.place.key != "villa" or not p in g.cast:
 		return
-	sfx.play("glass_open", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
-	await wait(0.4)
+	_door_n += 1
+	if _door_n == 1:
+		sfx.play("glass_open", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
+		await _glass(0.0, 1.0, 0.7)
+	else:
+		await wait(0.4)
+	if not p in g.cast:
+		return
+	p.speed = 1.05                                  # 문밖 골목으로 걸어 나간다
+	p.way = PackedVector3Array([p.at, Vector3(11.2, p.at.y, 3.62), Vector3(13.4, p.at.y, 3.62)])
+	await until(func(): return not p.walking() or not p in g.cast, 6.0)
 	if p in g.cast:
 		if p.held:
 			p.held.visible = false
 		g.send_off(p)
+	_door_n -= 1
+	if _door_n == 0 and g.place and g.place.key == "villa":
+		sfx.play("glass_shut", -11.0, Vector3(10.3, 1.1, 3.3), "Hall")
+		_glass(1.0, 0.0, 0.8)
+
+var _door_n := 0                               # 지금 유리문을 지나는 사람 수
 
 # ================= 아침 골목 =================
 func e4_out(_first: bool) -> void:

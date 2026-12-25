@@ -20,42 +20,20 @@ func d2(_first: bool) -> void:
 	sfx.bed({"indoor": -4.0, "city": -20.0, "wind": -16.0}, 1.2)
 	await do_("book", func(): return ledger_book.global_position, "장부 보기", "문고리에 걸어 둔 장부 보기", "", 0.14, 1.7)
 	await see_ledger("d2_me1")
-	await do_("exit", Vector3(10.2, 1.15, 3.3), "나가기", "밖에 나가 일자리 찾기", "d2_me2", 0.3, 1.9)
-	sfx.play("glass_open", -6.0, Vector3(10.3, 1.1, 3.3), "Hall")
-	g.free = false
-	await fade(1.0, 0.8)
-	await minded()
-	clear_made()
+	await leave_villa("밖에 나가 일자리 찾기", "d2_me2")
 
 # ================= 골목 =================
-const LAUNDRY := Vector3(2.97, 0.13, 3.61)      # 빨래방 문의 경첩
-
 func d2_town(_first: bool) -> void:
-	hud.black = 1.0
-	await g.enter("alley_day")
-	g.pocket = true
-	g.feet = g.place.ground(Vector3(0.45, 2.1, -13.6))
-	g.eye_y = g.feet.y
-	g.yaw = PI
-	g.pitch = -0.05
-	sfx.bed({"city": -2.0, "wind": -12.0}, 1.2)
+	await out_front()
 	var jn := add("JobNote", Transform3D(Basis(), JOB + Vector3(0, 0, -0.03)), 1)
 	jn.name = "JobNote_"
 	taeo = await g.bring("taeo", g.place.sole(Vector3(5.05, 0.13, 4.6)), PI / 2)
 	taeo.eyes_on = Vector3(6.6, 1.0, 4.7)
 	taeo.follow = false
 	taeo.feel({"mouth_down": 0.3})
-	var d: Door = g.door("laundry", ["DOOR_LAUNDRY"], LAUNDRY, Vector3(0, 0, 0.94), 1.4)
-	d.snd_open = "glass_open"
-	d.snd_shut = "glass_shut"
-	d.db = -10.0
-	d.sec = 0.8
 	g.free = true
 	await fade(0.0, 1.0)
-	g.spot("laundry", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 24.0)
-	_door_loop(d, "laundry")
 	await enter_by("laundry", Vector3(4.3, 1.2, 4.1), "laundry", "골목 빨래방에 일자리 있는지 보기")
-	sfx.bed({"city": -14.0, "indoor": -4.0}, 1.0)
 	taeo.follow = true
 	taeo.eyes_on = me
 	taeo.feel({"smile": 0.6, "eye_joy": 0.2})
@@ -73,12 +51,7 @@ func d2_town(_first: bool) -> void:
 	await do_("job", JOB, "구인 쪽지 보기", "벽에 붙은 구인 쪽지 보기", "", 0.2, 1.8)
 	await read([["사람 구함", "#1c1c1c", 1], ["빨래방 청소, 하루 두 시간", "#1c1c1c", 1], ["한 달 삼십만 원", "#1c1c1c", 1], ["구했습니다", "#a02018"]], "job")
 	say("d2_me3")
-	await do_("entry", Vector3(0.45, 3.22, -15.0), "들어가기", "무상빌라로 돌아가기", "", 0.4, 2.0)
-	g.free = false
-	sfx.play("glass_open", -5.0, Vector3(0, 3.2, -15.0))
-	await fade(1.0, 0.9)
-	await minded()
-	clear_made()
+	await entry("무상빌라로 돌아가기")
 
 const JOB := Vector3(4.72, 1.72, 1.40)
 
@@ -128,7 +101,6 @@ func d2_home(_first: bool) -> void:
 	await go_home_("402호로 올라가기")
 	g.send_off(isul)
 	g.layers(box, 4)
-	fridge_near()
 	await unpack_food(box)
 	g.save["food"] = true
 	await lie_down()
@@ -186,3 +158,7 @@ func unpack_food(box: Node3D) -> void:
 	sfx.play("paper", -10.0, NOTE_AT)
 	op.queue_free()
 	made.erase(op)
+	# 아빠 제사 이야기에 가족사진을 다시 본다. 오늘 밤 이 사진에서 아빠가 없어진다
+	await said("d2_me6", 0.2)
+	await do_("photo", put_at("photo")[0], "가족사진 보기", "가족사진 보기", "", 0.16, 1.9)
+	await hold_photo(["d2_me7", "d2_me8"])

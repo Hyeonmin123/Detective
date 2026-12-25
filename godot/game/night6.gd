@@ -290,15 +290,21 @@ func _leave_() -> void:
 	door402.open()
 	await wait(1.0)
 	slide(0.0, 0.75, 1.0, func(k): it_.stoop = k)
-	await _walk([Vector3(5.92, FLOOR, -0.5), Vector3(5.95, 8.1, 1.2)], 0.68)
-	it_.visible = false
-	door402.shut()
-	await until(func(): return door402.k == 0.0)
+	await _out_door(0.68)
 	lord.bus = "Wall"
 	lord.db = -2.0
 	lord.at = Vector3(5.6, 8.1, 1.2)
 	g.note("집주인이 나감")
 	await lord.steps([Vector3(3.6, 8.1, 1.2)], 0.8, 0.6)
+
+# 문을 나가 복도로 꺾어 들고, 그 뒤에서 문이 닫힌다. 모습은 문이 다 닫힌 다음에 치운다
+func _out_door(sp: float) -> void:
+	_walk([Vector3(5.92, FLOOR, -0.5), Vector3(5.92, 8.1, 0.85), Vector3(5.2, 8.1, 1.25), Vector3(3.9, 8.1, 1.25)], sp)
+	await until(func(): return it_.at.z > 0.62, 8.0)
+	door402.shut()
+	await until(func(): return door402.k == 0.0)
+	it_.stop()
+	it_.visible = false
 
 var cup_: Node3D
 
@@ -367,11 +373,10 @@ func _gap() -> void:
 	await wait(1.4)
 	it_.reach("R", 0.0)
 	slide(0.2, 1.0, 1.4, func(k): it_.stoop = k)
-	await _walk([Vector3(5.85, FLOOR, -1.2), Vector3(5.95, 8.1, 1.2)], 0.62)
+	await _walk([Vector3(5.85, FLOOR, -1.2)], 0.62)
+	await _out_door(0.62)
 	lord.hide_()
 	g.lit(null)
-	door402.shut()
-	await until(func(): return door402.k == 0.0)
 	lord.bus = "Wall"
 	lord.db = 0.0
 	lord.at = Vector3(5.6, 8.1, 1.2)
@@ -395,7 +400,6 @@ func _four() -> void:
 	g.unlead()
 	g.seat = {"at": SEAT, "to": Vector3(5.05, FLOOR, -4.7), "yaw": SEE, "lim": 1.6, "k": 0.0}
 	g.free = true
-	fridge_near()
 
 # ================= 장부 =================
 func n6_ledger(first: bool) -> void:
@@ -417,13 +421,10 @@ func n6_ledger(first: bool) -> void:
 	await take_book()
 	room_door()
 	_light_loop()
-	fridge_near()
 	var it := [{"id": "chair", "at": CHAIR + Vector3(0, 0.55, 0), "label": "문 씨가 앉던 의자 보기", "reach": 1.9, "in": "villa", "opts": [["문정훈 적기", "문정훈", "moonout"]]}]
-	for q in ITEMS:
-		var p := put_at(q[0])
-		it.append({"id": q[0], "at": p[0], "in": "room402", "label": "%s 보기" % ("컵" if q[0] == "cups" else q[1]), "opts": [["%s 적기" % ("컵" if q[0] == "cups" else q[1]), "컵" if q[0] == "cups" else q[1], ""]]})
+	it.append_array(same_items([], "room402"))
 	plan = ["it:chair"]
-	after = ""
+	after = []
 	after_do = _thanks
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
 	if v != "none":

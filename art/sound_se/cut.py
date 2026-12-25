@@ -3,10 +3,10 @@
 # list.json: {"raw": {이름: [모음, 파일]}, "cut": {이름: [raw, [[시작,끝],...], 종류, {다듬기}]}}
 #   종류 one: 한 번 나는 소리(여러 번 자르면 이름0, 이름1 …)  loop: 이어지는 소리(끝을 처음과 겹쳐 잇는다)
 #   다듬기 db: 가장 큰 곳(one)이나 평균(loop)의 크기, hp/lp: 낮은/높은 소리 깎기, out: 끝을 흐리는 시간, in: 처음을 흐리는 시간, pre: 앞에 더 남길 시간
-#   tone: 늘 같은 높이로 우는 소리만 남기고 사이의 잡음을 이만큼(dB) 줄인다 (형광등)
+#   flat: 늘 같은 높이로 우는 소리(모터, 전기)를 걷어내고 나머지만 남긴다. 깔리는 소리에는 모두 쓴다 [확정 2026-12-25: 웅웅거리는 소리를 넣지 않는다]
 import json, sys, os
 import numpy as np, soundfile as sf
-from scipy.signal import butter, sosfiltfilt, resample_poly
+from scipy.signal import butter, sosfiltfilt, resample_poly, fftconvolve
 HERE = os.path.dirname(os.path.abspath(__file__)); OUT = os.path.join(HERE, '../../godot/game/snd'); R = 44100
 L = json.load(open(os.path.join(HERE, 'list.json'))); raw = sys.argv[1]; only = sys.argv[2:]; cache = {}
 
@@ -21,14 +21,18 @@ def filt(x, hp, lp):
     if lp: x = sosfiltfilt(butter(2, lp, 'lp', fs=R, output='sos'), x)
     return x
 
+# 오래 평균한 세기에서 둘레보다 튀어나온 높이를 둘레만큼 눌러 준다
+def flat(x, n=8192):
+    w = np.hanning(n); P = np.mean([np.abs(np.fft.rfft(x[i:i + n] * w)) ** 2 for i in range(0, len(x) - n, n // 2)], 0); m = np.array([np.median(P[max(0, i - 22):i + 23]) for i in range(len(P))])
+    k = np.minimum(1, np.sqrt(m / (P + 1e-20))); k = np.minimum(k, np.minimum(np.roll(k, 1), np.roll(k, -1))); h = np.roll(np.fft.irfft(k, n), n // 2) * w
+    return fftconvolve(x, h, 'same')
+
 os.makedirs(OUT, exist_ok=True); n = 0
 for name, (s, cuts, kind, o) in L['cut'].items():
     if only and name not in only: continue
     for i, (a, b) in enumerate(cuts):
         pre = o.get('pre', 0.012) if kind == 'one' else 0; x = src(s)[int(max(0, a - pre) * R):int(b * R)].copy(); x = filt(x, o.get('hp', 70), o.get('lp', 0))
-        if o.get('tone'):
-            X = np.fft.rfft(x); m = 20 * np.log10(np.abs(X) + 1e-9); w = max(3, int(60 * len(x) / R)); k = np.array([np.percentile(m[i:i + w], 60) for i in range(0, len(m), w)]); base = np.interp(np.arange(len(m)), np.arange(len(k)) * w + w / 2, k)
-            keep = np.convolve((m > base + 17).astype(float), np.ones(9), 'same') > 0; x = np.fft.irfft(X * np.where(keep, 1, 10 ** (-o['tone'] / 20)), len(x))
+        if o.get('flat'): x = flat(x)
         if kind == 'one':
             fi = int(o.get('in', 0.004) * R); fo = min(len(x) // 2, int(o.get('out', 0.05) * R)); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
             x *= 10 ** (o.get('db', -3) / 20) / (np.abs(x).max() + 1e-9)

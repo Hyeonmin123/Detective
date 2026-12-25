@@ -39,6 +39,7 @@ var pen_hand: PenHand
 var nib: Variant = null              # 글씨를 쓰는 펜 끝이 있는 자리 (penhand.gd)
 var nib_k := 900.0                   # 종이 위의 1 m가 화면에서 몇 칸인지
 var nib_move := 0.0                  # 쓰고 있으면 1
+var holding := false                 # 집어 든 물건을 들여다보는 중
 var paper := {}                      # 계약서 {a, zoom, name, write}, 장부 {kind: "ledger", a, rows, item, choose}
 var edit: LineEdit
 
@@ -70,7 +71,27 @@ func picking() -> bool:
 	return not paper.is_empty() and (paper.get("write", false) or paper.get("choose", false))
 
 signal picked(i: int)
-var picks: Array = []                # 고를 말. 숫자 키로 고른다
+var picks: Array = []                # 고를 말. 휠이나 위아래 화살표로 옮기고, 클릭이나 E로 정한다. 숫자 키로 바로 고를 수도 있다
+var pick_i := 0                      # 지금 가리키는 것
+var _pick := {}                      # {t, at, off, i, s: 줄마다 밝은 만큼}
+var pick_told := 0
+
+func offer(t: Array) -> void:
+	picks = t
+	pick_i = 0
+	_pick = {"t": t, "at": clock, "off": -1.0, "i": -1, "s": t.map(func(_x): return 0.0)}
+
+func offered(i: int) -> void:
+	picks = []
+	pick_told += 1
+	_pick["off"] = clock
+	_pick["i"] = i
+
+func move_pick(d: int) -> void:
+	pick_i = posmod(pick_i + d, picks.size())
+
+func can_pick() -> bool:             # 앞의 말을 넘기던 클릭이 이어져 골라지지 않게 조금 기다린다
+	return not picks.is_empty() and clock - float(_pick["at"]) > 0.55
 
 func blocking() -> bool:
 	return title or pause or not paper.is_empty() or black > 0.5
@@ -78,6 +99,10 @@ func blocking() -> bool:
 func _process(delta: float) -> void:
 	if not pause:
 		clock += delta
+		if _pick:
+			for i in _pick["s"].size():
+				var on: bool = i == (pick_i if _pick["i"] < 0 else _pick["i"])
+				_pick["s"][i] = move_toward(_pick["s"][i], 1.0 if on else 0.0, delta / 0.16)
 	queue_redraw()
 
 func _draw() -> void:
@@ -390,20 +415,49 @@ func _keycap(x: float, y: float, k: String) -> float:
 	at()
 	return w
 
-# 고를 말: 화면 오른쪽 가운데에 차례로 놓는다
+# 고를 말: 아래쪽에 한 줄씩 떠오른다. 가리키는 줄만 밝고, 그 앞에 가는 줄이 그어진다 [확정 2026-12-25]
+const PICK := 11.2
+const PICK_H := 17.5
 func _draw_picks() -> void:
-	if picks.is_empty():
+	if _pick.is_empty():
 		return
-	var y := 150.0 - picks.size() * 9.0
-	for i in picks.size():
-		var w := tw(picks[i]) * 0.92 + 22.0
-		dr(Rect2(160 - w / 2 - 4, y - 2.0, w + 8, 14.0), Color(0, 0, 0, 0.55))
-		_keycap(160 - w / 2, y + 0.8, str(i + 1))
-		at(Vector2(160 - w / 2 + 16.0, y), 0.92)
-		tx(0, 0, picks[i], Color(1, 1, 1, 0.95), 9, 1.2)
+	var out := 1.0
+	if _pick["off"] >= 0.0:
+		out = 1.0 - smoothstep(0.12, 0.45, clock - float(_pick["off"]))
+		if out <= 0.0:
+			_pick = {}
+			return
+	var t: Array = _pick["t"]
+	var s := clock - float(_pick["at"])
+	var n := t.size()
+	var y := 196.0 - n * PICK_H
+	var w := 0.0
+	for x in t:
+		w = maxf(w, fw(MJ, x, PICK))
+	var x0 := 160.0 - w / 2 + 5.0
+	var dk := 0.62 * smoothstep(0.0, 0.4, s) * out
+	grad(Rect2(0, y - 34, 320, 30), Color(0, 0, 0, 0), Color(0, 0, 0, dk))
+	dr(Rect2(0, y - 4, 320, 244 - y), Color(0, 0, 0, dk))
+	for i in n:
+		var a := smoothstep(0.0, 0.32, s - 0.10 - 0.11 * i)
+		var k: float = smoothstep(0.0, 1.0, _pick["s"][i])
+		if _pick["off"] >= 0.0 and i != _pick["i"]:
+			a *= 1.0 - smoothstep(0.0, 0.16, clock - float(_pick["off"]))
+		a *= out
+		var by := y + 11.0 + i * PICK_H
+		var px := x0 + 3.0 * k + 3.0 * (1.0 - smoothstep(0.0, 0.32, s - 0.10 - 0.11 * i))
+		var c := Color(0.66, 0.64, 0.60).lerp(Color(0.98, 0.95, 0.88), k)
+		for o in [Vector2(0.5, 0.6), Vector2(-0.3, 0.6), Vector2(0.5, -0.3), Vector2(-0.3, -0.3)]:
+			tf(MJ, px + o.x, by + o.y, t[i], PICK, Color(0, 0, 0, 0.7 * a))
+		tf(MJ, px, by, t[i], PICK, Color(c, a * lerpf(0.62, 1.0, k)))
+		if k > 0.0:
+			dr(Rect2(x0 - 16.0, by - 4.1, 14.0 * k, 0.7), Color(GOLD, 0.9 * a * k))
+	if pick_told < 3 and _pick["off"] < 0.0:              # 처음 몇 번만 고르는 법을 적어 준다
+		var h := smoothstep(0.0, 0.5, s - 0.7) * 0.72
+		at(Vector2(160, 214), 0.68)
+		txc(0, 0, "휠로 옮기고 클릭으로 고르기", Color(1, 1, 1, h), 9)
 		at()
-		busy.append(Rect2(160 - w / 2 - 4, y - 2.0, w + 8, 14.0))
-		y += 18.0
+	busy.append(Rect2(0, y - 8, 320, 240 - y))
 
 # ---------- 쪽지와 꼬리표 ----------
 # style: [너비, 높이, 바탕, 글씨 색, 글씨 크기, 줄 간격, 글꼴]

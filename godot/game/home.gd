@@ -41,6 +41,115 @@ func _door_loop(d: Door, id: String) -> void:
 			q["on"] = not q.get("lock", false) and not (is_open and d.blocked())
 		await tick()
 
+# 지금은 열 일이 없는 문. 지나갈 수 없고, 잡아당기면 덜컥거리기만 한다. 같은 이름으로 문이나 자리를 달면 저절로 물러난다
+func locked(id: String, p: Vector3, a := Vector3.INF, b := Vector3.INF, snd := "steel_lock") -> void:
+	if a != Vector3.INF:
+		g.place.gate(id, true, a, b)
+	g.spot(id, p, "문 열기", 1.6, 0.18, 9.0)
+	_locked_loop(id, g.spots[id], snd)
+
+func _locked_loop(id: String, q: Dictionary, snd: String) -> void:
+	while g.spots.get(id) == q:
+		if did.has(id):
+			did.erase(id)
+			sfx.play(snd, -12.0, q["at"], "Hall" if g.place.key == "villa" else "")
+			hear("문이 잠겨 있다", 2.0)
+		await tick()
+
+# ================= 집집의 문 =================
+func leaf(no: String) -> Array:                # 바깥에서 보이는 문짝과 방 안에서 보이는 문짝
+	return ["DOOR_" + no] + ([no + ":LEAF"] if g.place.has(no + ":LEAF") else [])
+
+# 자기 문을 열고 말없이 들어간다
+func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
+	await wait(late)
+	for s in ["L", "R"]:
+		p.reach(s, 0.0)
+	p.eyes_on = null
+	p.solid = false
+	var d: Door = g.door(no, leaf(no), Vector3(hinge, 8.1, -0.03), Vector3(0.88, 0, 0), -1.35)
+	d.sec = 1.1
+	d.snd_open = "steel_open"
+	d.snd_shut = "steel_shut"
+	d.bus = "Hall"
+	d.db = -15.0
+	await p.go(g.place.ground(Vector3(x + 0.42, 8.1, 0.98)), 0.7, 0.5)
+	d.open()
+	await wait(1.0)
+	p.way = PackedVector3Array([p.at, Vector3(x + 0.05, p.at.y, 0.35), Vector3(x, p.at.y, -0.62)])
+	p.speed = 0.75
+	await until(func(): return not p.walking() or not p in g.cast, 6.0)
+	d.shut()
+	await until(func(): return d.k == 0.0, 3.0)       # 문이 다 닫힌 다음에 치운다
+	if p in g.cast:
+		g.send_off(p)
+	await wait(0.3)
+
+# 1층 유리문 한 짝을 밖으로 여닫는다
+func _glass(a: float, b: float, sec: float) -> void:
+	var l: Node3D = g.place.find("GLASS_L")
+	if l == null:
+		return
+	if not l.has_meta("b0"):
+		l.set_meta("b0", l.transform.basis)
+	var b0: Basis = l.get_meta("b0")
+	await slide(a, b, sec, func(k):
+		if is_instance_valid(l):
+			l.transform.basis = b0 * Basis(Vector3.UP, 1.3 * k))
+
+# ================= 골목의 가게 =================
+# 골목에 나가면 언제나 두 가게의 문을 다 단다. 볼일이 없는 가게에도 들어갔다 나올 수 있다 [확정 2026-12-25]
+const STORE := Vector3(-2.97, 0.0, 11.79)       # 문의 경첩
+const LAUNDRY := Vector3(2.97, 0.13, 3.61)
+var clerk: Person
+var to_store := false                           # 편의점에 볼일이 있는 날은 점원이 먼저 인사하지 않는다
+
+func shops(laundry := true) -> void:
+	clerk = await g.bring("clerk", Vector3(-5.95, 0.05, 9.35), PI)
+	clerk.solid = false
+	clerk.eyes_on = func(): return me() if me().distance_to(clerk.position) < 5.0 else clerk.position + Vector3(-0.1, 0.9, 1.0)
+	var d: Door = g.door("store", ["DOOR_STORE"], STORE, Vector3(0, 0, -0.94), -1.45)
+	d.snd_open = "store_bell"
+	d.snd_shut = "glass_shut"
+	d.db = -8.0
+	d.sec = 0.7
+	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 24.0)
+	_door_loop(d, "store")
+	g.place.gate("counter", true, Vector3(-7.9, 0, 10.55), Vector3(-6.9, 0, 10.55))      # 계산대 안쪽은 점원 자리
+	var l: Door = g.door("laundry", ["DOOR_LAUNDRY"], LAUNDRY, Vector3(0, 0, 0.94), 1.4)
+	l.snd_open = "glass_open"
+	l.snd_shut = "glass_shut"
+	l.db = -10.0
+	l.sec = 0.8
+	if laundry:
+		g.spot("laundry", func(): return l.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 24.0)
+		_door_loop(l, "laundry")
+	else:
+		locked("laundry", l.mid() + Vector3(0, 1.1, 0), Vector3.INF, Vector3.INF, "glass_shut")
+	_shop_loop()
+
+# 가게를 드나들면 들리는 공기가 바뀐다
+var street := {"city": -2.0, "wind": -12.0}
+func _shop_loop() -> void:
+	var here: Place = g.place
+	var was := ""
+	var met := false
+	while g.place == here:
+		var z: String = g.zone_at(g.feet)
+		if z != was:
+			var from := was
+			was = z
+			if z == "store":
+				sfx.bed({"night" if street.has("night") else "city": -15.0, "indoor": 0.0}, 1.0)
+				if not to_store and not met:
+					met = true
+					aside("store_c0", clerk)
+			elif z == "laundry":
+				sfx.bed({"city": -14.0, "indoor": -4.0}, 1.0)
+			elif from != "":
+				sfx.bed(street, 1.0)
+		await tick()
+
 # 상자를 두 손으로 잡아 안아 든다. 바닥에 있으면 무릎을 굽혔다 편다
 func heave(b: Node3D, bend := 0.72) -> void:
 	g.arms.hold(b, Transform3D(Basis(), g.BOX_OFF), "two")
@@ -122,9 +231,6 @@ func sensor_loop() -> void:
 		left = 4.0 if on else left - t
 		sensor(left > 0.0)
 
-func fridge_near() -> void:
-	sfx.near("fridge", "cooler", Vector3(6.4, 8.6, -1.3), -6.0, 0.8)
-
 func fridge_glow(on: bool) -> void:
 	for m in g.place.mats("GLOW_FRIDGE"):
 		if not m.has_meta("e0"):
@@ -167,7 +273,6 @@ func in_room(first: bool) -> void:
 	hang_door()
 	door402.open(true)
 	sfx.bed({"indoor": -3.0, "wind": -14.0}, 1.0)
-	fridge_near()
 	g.place.find("MY_SHOES").visible = true
 	place_all()
 

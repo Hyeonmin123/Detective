@@ -55,6 +55,12 @@ func paid(k: String) -> bool:
 # day 날 아침의 모습. 그 전날 밤까지 없어진 것이 없다. sun: 0 밤, 1 한낮
 var day_ := 1
 
+# 창밖의 골목을 읽어 붙인다
+func outdoors(t: String) -> void:
+	if not g.place.outside.have(t):
+		g.place.outside.add(t, await g.fetch(Outside.file(t)))
+	g.place.outside.set_time(t)
+
 func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	day_ = day
 	when = [h, m]
@@ -62,6 +68,7 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	await g.enter("villa")
 	for no in rooms:
 		g.place.join(no, await g.fetch("res://se/place/room%s.glb" % no))
+	await outdoors(sky_of(sun))
 	for no in Place.ROOMS:
 		if g.place.parts.has("room" + no):
 			(g.place.parts["room" + no] as Node3D).visible = no in rooms
@@ -73,12 +80,16 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	g.hall_dark = 0.0
 	villa_ready()
 	hang_door()
+	locked("office", Vector3(9.55, 1.0, 0.02), Vector3(8.83, 0, -0.03), Vector3(9.67, 0, -0.03), "latch")
+	locked("roof", Vector3(1.38, 11.82, 2.55))
+	locked("b1", Vector3(-0.92, 1.0, 2.25))
+	if day < 4 and sun > 0.0:
+		_front_loop()
 	place_all()
 	things(day)
 	add("Beer", Transform3D(Basis(Vector3.UP, 0.7), Vector3(5.86, 8.942, -5.42)), 4).name = "BeerLeft"
 	doors_gone(day)
 	daylight(sun)
-	fridge_near()
 	if sun <= 0.0:
 		moon()
 
@@ -139,7 +150,7 @@ const NOTE := ["밥 잘 챙겨 먹어.", "다음 달 아빠 제사에는 오고.
 func note_text(n: int) -> Array:
 	if n == 2:
 		return []
-	return NOTE if n == 0 else [NOTE[0], "다음 달에는 오고.", NOTE[2], NOTE[3]]
+	return NOTE if n == 0 else [NOTE[0], "다음 달                    에는 오고.", NOTE[2], NOTE[3]]
 
 # 문이 있던 자리에 오래된 벽이 있다
 func wall(no: String, on := true) -> void:
@@ -177,6 +188,161 @@ func front(on: bool) -> void:
 			g.place.find(n).visible = on
 	g.place.find("GLASSWALL__hide").visible = not on
 
+# ================= 옥상으로 가는 계단 =================
+# 4층에서 계단을 끝까지 걸어 올라가 문을 열면 옥상이다 [확정 2026-12-25]. c: 문밖의 하늘빛
+const TOP := Vector3(0.75, 10.8, 2.25)         # 옥상 문 안쪽에 선 자리
+func roof_door(c: Color) -> Door:
+	var d: Door = g.door("roof", ["DOOR_ROOF"], Vector3(1.4, 10.8, 1.805), Vector3(0, 0, 0.89), 1.25)
+	d.snd_open = "steel_open"
+	d.snd_shut = "steel_shut"
+	d.bus = "Hall"
+	d.db = -10.0
+	d.sec = 1.5
+	var m := _slab(Vector3(1.60, 11.85, 2.25), Vector2(1.7, 2.7), c)          # 열린 문으로 보이는 하늘
+	m.rotation = Vector3(0, 0, PI / 2)
+	var l := lamp({"type": "spot", "color": "#" + c.to_html(false), "energy": 9.0, "pos": [2.3, 12.4, 2.25], "target": [-1.6, 10.2, 2.25], "shadow": false, "range": 7.0, "decay": 0.9, "angle": 0.55, "penumbra": 0.7}, 1 | 8)
+	_roof_glow(d, l)
+	return d
+
+func _roof_glow(d: Door, l: Light3D) -> void:
+	var e := l.light_energy
+	while is_instance_valid(l) and g.doors.get("roof") == d:
+		l.light_energy = e * d.k
+		await tick()
+
+func to_roof(t: String, c := Color("#c9714c")) -> void:
+	var d := roof_door(c)
+	g.spot("roof", Vector3(1.36, 11.82, 2.55), "옥상 문 열기", 1.7, 0.25, 40.0)
+	task(t, ["roof"])
+	await press("roof")
+	g.unspot("roof")
+	done()
+	d.open()
+	pull_door(d, Vector3(1.36, 11.78, 2.60))
+	await wait(0.7)
+	g.free = false
+	await fade(1.0, 0.7)
+
+# 옥상 문을 열고 나온 자리
+func on_roof() -> void:
+	g.feet = g.place.ground(Vector3(-2.85, 0, -6.0))
+	g.eye_y = g.feet.y
+	g.yaw = -PI * 0.60
+	g.pitch = 0.0
+
+# 옥상 문을 열고 계단실로 내려선 자리
+func on_top() -> void:
+	g.feet = g.place.ground(TOP)
+	g.eye_y = g.feet.y
+	g.yaw = PI / 2
+	g.pitch = -0.12
+	g._mood(true)
+	sfx.play("steel_shut", -12.0, Vector3(1.4, 11.8, 2.25), "Hall")
+
+# 1층 유리문으로 나간다
+func leave_villa(t: String, guide := "") -> void:
+	g.unspot("front")
+	await do_("exit", Vector3(10.2, 1.15, 3.3), "나가기", t, guide, 0.3, 1.9)
+	g.free = false
+	sfx.play("glass_open", -6.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	_glass(0.0, 1.0, 0.7)
+	await wait(0.35)
+	await fade(1.0, 0.8)
+	await minded()
+	clear_made()
+
+# 나갈 일이 없을 때의 유리문
+func _front_loop() -> void:
+	g.spot("front", Vector3(10.2, 1.15, 3.3), "나가기", 1.7, 0.3, 9.0)
+	var q: Dictionary = g.spots["front"]
+	while g.spots.get("front") == q:
+		if did.has("front"):
+			did.erase("front")
+			if mind.is_empty() and lines_on == 0:
+				say("villa_me1")
+		await tick()
+
+# 문고리에 걸린 장부. 낮에는 언제든 펴 볼 수 있다
+func free_book() -> void:
+	ledger_book = add("Ledger", LEDGER_ON, 1)
+	door402.leaves.append([ledger_book, LEDGER_ON])
+	g.spot("ledger", func(): return ledger_book.global_position, "장부 보기", 1.7, 0.14)
+	var q: Dictionary = g.spots["ledger"]
+	while g.spots.get("ledger") == q:
+		if did.has("ledger"):
+			did.erase("ledger")
+			await see_ledger("", 0.2)
+		await tick()
+
+# 무상빌라 앞 골목에 나와 선다
+func out_front() -> void:
+	hud.black = 1.0
+	await g.enter("alley_day")
+	g.pocket = true
+	g.feet = g.place.ground(Vector3(0.45, 2.1, -13.6))
+	g.eye_y = g.feet.y
+	g.yaw = PI
+	g.pitch = -0.05
+	sfx.bed(street, 1.2)
+	await shops()
+	entry("", false)
+
+# 무상빌라 유리문. 볼일이 남았으면 들어가지 않는다
+var _entry_on := false
+func entry(t: String, on := true) -> void:
+	g.spot("entry", Vector3(0.45, 3.22, -15.0), "들어가기", 2.0, 0.4, 60.0)
+	_entry_on = on
+	if not on:
+		while not _entry_on and g.spots.has("entry"):
+			if did.has("entry"):
+				did.erase("entry")
+				if lines_on == 0 and mind.is_empty():
+					say("alley_me3")
+			await tick()
+		return
+	did.erase("entry")
+	task(t, ["entry"])
+	await press("entry")
+	g.unspot("entry")
+	done()
+	g.free = false
+	sfx.play("glass_open", -5.0, Vector3(0, 3.2, -15.0))
+	await fade(1.0, 0.9)
+	await minded()
+	clear_made()
+
+# ================= 가족사진 =================
+# 사진을 집어 들고 눈앞에서 들여다본다. ids: 보면서 드는 생각
+func hold_photo(ids: Array) -> void:
+	var n: Node3D = g.place.find("IT_PHOTO")
+	var from := n.global_transform
+	var xf := Transform3D(Basis(), Vector3(0.0, -0.012, -0.215))
+	g.free = false
+	sfx.play("put_frame", -16.0, from.origin)
+	g.arms.hold(n, xf, "edge")
+	await slide(0.0, 1.0, 0.55, func(k): n.global_transform = from.interpolate_with(g.cam.global_transform * xf, k))
+	var on := [true]
+	var keep := func():
+		while on[0]:
+			n.global_transform = g.cam.global_transform * xf
+			await tick()
+	keep.call()
+	await wait(0.9)
+	for id in ids:
+		await said(id, 0.2)
+	ask(["E"], "내려놓기")
+	did.erase("paper")
+	hud.holding = true
+	await until(func(): return did.has("paper"))
+	hud.holding = false
+	unask()
+	on[0] = false
+	g.arms.release(n)
+	var at_ := n.global_transform
+	await slide(0.0, 1.0, 0.45, func(k): n.global_transform = at_.interpolate_with(from, k))
+	sfx.play("put_frame", -13.0, from.origin)
+	g.free = true
+
 # ================= 낮의 빛 =================
 var day_lamps: Array = []
 
@@ -185,7 +351,7 @@ func daylight(k: float) -> void:
 	for q in day_lamps:
 		if is_instance_valid(q[0]):
 			q[0].light_energy = q[1] * k
-	g.place.windows(k)
+	outdoors(sky_of(k))
 	for f in 4:
 		g.place.dim("f%d" % (f + 1), lerpf(1.0, 0.45, k))
 	if k > 0.0 and day_lamps.is_empty():
@@ -198,15 +364,16 @@ func daylight(k: float) -> void:
 		_sun(lamp({"type": "omni", "color": c, "energy": 5.0, "pos": [5.10, 9.6, -5.9], "shadow": false, "range": 6.5, "decay": 0.8}, 4 | LIT), k)
 	g._mood(true)
 
+# 창밖에 보일 때
+func sky_of(k: float) -> String:
+	return "night" if k <= 0.0 else ("day" if k > 0.6 else "dusk")
+
 func _sun(l: Light3D, k: float) -> void:
 	day_lamps.append([l, l.light_energy])
 	l.light_energy *= k
 
 # ================= 문 =================
 # 집의 문(401, 302 …). 안으로 열린다. label이 있으면 눌러서 연다
-func leaf(no: String) -> Array:                # 바깥에서 보이는 문짝과 방 안에서 보이는 문짝
-	return ["DOOR_" + no] + ([no + ":LEAF"] if g.place.has(no + ":LEAF") else [])
-
 func unit_door(no: String, x: float, y: float, label := "") -> Door:
 	var d: Door = g.door(no, leaf(no), Vector3(x - 0.44, y, -0.03), Vector3(0.88, 0, 0), -1.35)
 	d.sec = 1.1
@@ -296,13 +463,14 @@ func read(lines: Array, style := "memo", hold := 1.4) -> void:
 	hud.paper = {}
 
 # 장부를 펴서 읽기만 한다
-func see_ledger(id := "", more := 1.0) -> void:
+func see_ledger(id: Variant = "", more := 1.0) -> void:
 	sfx.play("paper", -5.0)
 	hud.paper = {"kind": "ledger", "a": 0.0, "rows": rows, "opts": [], "choose": false}
 	await slide(0.0, 1.0, 0.4, func(k): hud.paper["a"] = k)
 	g.note("[장부 보기] " + " / ".join(rows.map(func(r): return "%s %s" % [r["t"], r["s"]])))
-	if id != "":
-		await said(id)
+	for t in (id if id is Array else [id]):
+		if t != "":
+			await said(t)
 	await wait(more)
 	ask(["E"], "덮기")
 	did.erase("paper")
@@ -339,12 +507,13 @@ func lie_down(guide := "") -> void:
 	g.unlead()
 	g.seat = null
 
-# 할 말을 고른다. 움직이고 둘러보면서 숫자 키로 고른다
+# 할 말을 고른다. 움직이고 둘러보면서 고를 수 있다
 func choose(t: Array) -> int:
-	hud.picks = t
+	hud.offer(t)
 	g.note("[고르기] " + " / ".join(t))
 	var i: int = await hud.picked
-	hud.picks = []
+	hud.offered(i)
+	await wait(0.45)
 	g.note("[고름] " + String(t[i]))
 	return i
 
@@ -413,19 +582,68 @@ func wall_lines() -> Array:
 	return out
 
 # ================= 밤: 문 앞의 한 시간 =================
-# 두 시 오십팔 분, 문 앞에 서 있는 데서 시작한다
-func at_door(day: int, rooms := []) -> void:
-	await house(day, 2, 58, 0.0, rooms)
-	set_stand()
-	g.yaw = 0.0
-	g.pitch = 0.0
-	g._mood(true)
-	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.0)
-	sfx.hush_near("fridge")
+# 밤마다 두 시 오십 분에 알람에 깨서, 일어나 문을 열고 나가, 제 발로 문 앞에 선다 [확정 2026-12-25]
+# who: 복도의 사람들을 그 밤에 맞게 고치는 일
+func wake(day: int, who := Callable(), rooms := []) -> void:
+	await house(day, 2, 50, 0.0, rooms)
+	past_rows(day)
+	await neighbours()
+	if who.is_valid():
+		await who.call()
+	await alarm_()
+	room_door()
+	await go_out("복도로 나가기")
+	beat = "hall"
+	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.2)
+
+# 알람이 울리는 어두운 방에서 눈을 뜬다. 일어나 시계를 끈다
+func alarm_() -> void:
+	g.place.find("MY_SHOES").visible = true
+	var at: Vector3 = (g.place.find("IT_CLOCK") as Node3D).global_position + Vector3(0, 0.07, 0)
+	in_bed()
+	sfx.bed({"indoor": -12.0, "wind": -16.0}, 1.5)
+	sfx.near("alarm", "alarm", at, 0.0, 1.4)
+	hear("알람 소리", 2.6)
+	g.free = true
+	beat = "alarm"
+	_light_loop()
+	await wait(0.9)
+	fade(0.0, 1.4)
+	await wait(0.6)
+	g.spot("alarm", at, "알람 끄기", 1.7, 0.12)
+	task("알람 끄기", ["alarm"])
+	await press("alarm")
+	g.unspot("alarm")
+	done()
+	sfx.hush_near("alarm")
+	sfx.play("put_hard", -14.0, at)
+	await wait(0.6)
+
+# 내 문 앞에 선다. 문이 열려 있으면 닫고 선다
+func to_stand() -> void:
+	g.place.gate("down", true, Vector3(-0.08, 8.1, 1.3), Vector3(-0.08, 8.1, 5.3))
+	g.spot("stand", DOOR, "문 앞에 서기", 1.7, 0.2, 12.0)
+	g.spots["stand"]["in"] = "villa"
+	task("402호 문 앞에 서기", ["stand"])
+	var told := false
+	did.erase("stand")
+	while not did.has("stand"):
+		if not told and g.feet.x < 0.45 and g.feet.y > 7.9:
+			told = true
+			say("night1_me3")
+		await tick()
+	done()
+	g.unspot("stand")
+	g.unspot("402")
+	g.unspot("light")
+	door402.shut()
+	await stand()
+	await until(func(): return door402.k == 0.0)
+	door402.open_a = 1.42                          # 이 한 시간 동안은 안으로 열린다
 	g._want(["res://se/people/lord.glb"])
 	lord = Lord.new(self)
-	lord.day = day
-	door402.open_a = 1.42
+	lord.day = day_
+	beat = "door"
 
 # 세 시. 아래층부터 불이 꺼진다
 func three(gap := 0.9, from := 1) -> void:
@@ -509,27 +727,66 @@ func go_into_mine() -> void:
 	sfx.play("coats_by", -13.0, Vector3(6.0, 9.2, 0.7), "Hall")
 	hear("옷자락이 스치는 소리", 2.4)
 	brush()
-	await march([Vector3(6.02, 8.06, 0.35), Vector3(5.86, 8.18, -1.7)], 0.62)
-	lord.hide_()
-	await wait(0.5)
+	await walk_in()
+	await wait(1.4)
+
+# 문턱을 넘어 방 안쪽으로 계속 걸어 들어가고, 그 등 뒤에서 문이 닫힌다. 모습은 문이 다 닫힌 다음에 치운다
+func walk_in() -> void:
+	march([Vector3(6.02, 8.06, 0.35), Vector3(5.86, 8.18, -1.2), Vector3(5.70, 8.18, -3.0), Vector3(5.62, 8.18, -4.0)], 0.62)
+	await until(func(): return lord.body == null or lord.body.at.z < -1.40, 9.0)
 	door402.sec = 1.5
 	door402.shut()
 	await until(func(): return door402.k == 0.0)
-	await wait(1.4)
+	lord.hide_()
 
-# 방에서 나와 멀어진다. 모습은 보이지 않는다 (고개를 못 돌린다)
-func leave_mine(to := Vector3(-2.3, 6.75, 2.3)) -> void:
-	beat = "door"
-	door402.sec = 1.8
-	door402.open()
-	await wait(1.6)
+# 방에서 나온다. 문이 열리면 어두운 문간에 벌써 서 있다가 걸어 나온다. 얼굴을 올려다보면 멈춰 서서 내가 바닥을 볼 때까지 기다린다
+const OUT := [Vector3(5.92, 8.18, -0.60), Vector3(6.12, 8.06, 0.34)]
+func walk_out(to: Array) -> void:
+	beat = "out"
 	lord.bus = "Hall"
 	lord.db = -13.0
-	lord.at = Vector3(5.9, 8.2, -0.8)
-	await lord.steps([Vector3(6.1, 8.1, 1.0)], 0.8)
+	await lord.show_(Vector3(5.80, 8.18, -1.75), PI)
+	door402.sec = 1.8
+	door402.open()
+	await wait(2.6)
+	march([OUT[0]], 0.6)
+	await until(func(): return lord.body.at.z > -0.75, 6.0)
+	await _stare()
+	await march([OUT[1]], 0.6)
 	sfx.play("coats", -15.0, Vector3(6.0, 9.0, 0.9), "Hall")
+	brush()
+	march(to, 0.62)
+	await until(func(): return lord.body.at.z > 0.62, 4.0)
 	door402.sec = 1.4
 	door402.shut()
+
+const DOWN := -0.60                            # 이만큼 숙이면 바닥을 보는 것이다
+
+# 나올 때 얼굴을 보고 있으면 그 자리에 멈춘다
+func _stare() -> void:
+	if g.pitch < DOWN or not in_view(lord.body.at + Vector3.UP * 1.6, 0.75):
+		return
+	g.note("집주인이 멈춤")
+	lord.body.stop()
+	sfx.cut_air(true, 0.4)
+	var t := 0.0
+	var told := false
+	while g.pitch > DOWN and t < 14.0:
+		t += await tick()
+		if not told and t > 2.6:
+			told = true
+			say("hour_me4")
+	sfx.cut_air(false, 3.0)
+	await wait(0.9)
+
+# 방에서 나와 내 등 뒤를 지나 계단으로 멀어진다. 등 뒤로 간 다음은 발소리만 들린다
+func leave_mine(to := Vector3(-2.3, 6.75, 2.3)) -> void:
+	await walk_out([Vector3(6.28, 8.06, 0.95), Vector3(5.80, 8.06, 1.42), Vector3(4.2, 8.06, 1.34)])
+	await until(func(): return lord.body.at.x < 4.7 or not lord.body.walking(), 9.0)
+	var p: Vector3 = lord.body.at
+	lord.hide_()
+	lord.at = p
+	beat = "door"
 	await lord.steps([Vector3(0.6, 8.1, HALL + 0.1)], 0.64, 0.66)
 	lord.bus = "Deep"
 	lord.db = -7.0
@@ -583,7 +840,6 @@ func go_inside() -> void:
 	g.unspot("in")
 	g.place.find("MY_SHOES").visible = true
 	sfx.bed({"indoor": -10.0, "wind": -18.0}, 1.0)
-	fridge_near()
 	if not room_on:
 		task("불 켜기", ["light"])
 		await until(func(): return room_on)
@@ -596,6 +852,7 @@ func put_at(id: String) -> Array:
 	return [PUTS[s][0] + Vector3(0, 0.05, 0), PUTS[s][2]]
 
 # 적을 것: {id, at, label, say 누르면 하는 생각, opts [[단추, 적히는 글, 값]]}. 값이 ""이면 모자람
+# same이 있으면 그대로 있는 물건이다. 처음 볼 때는 그대로라고 말하고, 그래도 다시 누르면 장부를 편다 [확정 2026-12-25]
 # 끝나면 고른 값을 돌려준다. 아무것도 적지 않고 걸면 "none"
 var found := {}
 
@@ -615,8 +872,8 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	var miss := had
 	while out == "":
 		await tick()
-		if g.goals.is_empty() and hud.clock - t0 > 45.0:          # 한참 못 찾으면 볼 곳을 알려 준다
-			g.goals = it.map(func(q): return "it:" + q["id"])
+		if g.goals.is_empty() and hud.clock - t0 > 40.0:          # 한참 못 찾으면 없어진 데를 알려 준다
+			g.goals = it.filter(func(q): return q.get("opts", []).any(func(o): return o[2] != "")).map(func(q): return "it:" + q["id"])
 			g.goal_at = hud.clock
 		if did.has("skip"):
 			did.erase("skip")
@@ -631,6 +888,11 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 			if not did.has(id):
 				continue
 			did.erase(id)
+			if q.has("same") and not found.has(id):
+				found[id] = true
+				await said(q["same"], 0.15)
+				g.spots[id]["label"] = q["opts"][0][0]
+				break
 			for s in q.get("say", []):
 				if not found.has(s):
 					found[s] = true
@@ -651,6 +913,21 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	beat = "written"
 	done()
 	g.note("[적음] " + out)
+	return out
+
+# 오늘 그대로 있는 물건들. skip은 따로 다루는 것
+func same_items(skip: Array, in_ := "") -> Array:
+	var out := []
+	for q in ITEMS:
+		if q[0] in skip:
+			continue
+		var n: String = "컵" if q[0] == "cups" else q[1]
+		var d := {"id": q[0], "at": put_at(q[0])[0], "label": n + " 보기", "same": "same_" + q[0], "opts": [[n + " 적기", n, ""]]}
+		if q[0] == "photo":
+			d["same"] = "same_photo3" if day_ < 2 else ("same_photo1" if paid("mom") else "same_photo")
+		if in_ != "":
+			d["in"] = in_
+		out.append(d)
 	return out
 
 # 틀린 것을 자꾸 적으면 문밖에 누가 와서 섰다가 간다. 겁만 준다. 적을수록 가까이 온다
@@ -695,15 +972,16 @@ func write_(opts: Array) -> String:
 		if v != "" and after_do.is_valid():
 			await after_do.call(v)
 			after_do = Callable()
-		if v != "" and hud.paper.has("rows") and after != "":
-			await said(after, 0.3)
-			after = ""
+		if v != "" and hud.paper.has("rows"):
+			for s in after:
+				await said(s, 0.3)
+			after = []
 	sfx.play("paper", -8.0)
 	await slide(1.0, 0.0, 0.3, func(k): hud.paper["a"] = k)
 	hud.paper = {}
 	return v
 
-var after := ""                                # 적고 나서 드는 생각
+var after: Array = []                          # 적고 나서 드는 생각
 var after_do := Callable()                     # 적은 장부가 펼쳐져 있는 동안 벌어지는 일. 적은 값을 받는다
 
 func put_down(t: String, right: bool, stamp := "모자람.") -> void:
@@ -825,10 +1103,16 @@ func neighbours() -> void:
 	taeo.reach("R", 0.0)
 	taeo.held = null
 	taeo.feel({"smile": 0.7, "eye_joy": 0.3})
-	var moon_: Person = await g.bring("moon", g.place.sole(Vector3(5.8, 5.4, 0.64)), 0.0)
-	moon_.follow = false
-	others = [moon_]
-	for q in [["halme", Vector3(2.35, 5.4, 5.96)], ["ajeo", Vector3(9.25, 5.4, 5.96)], ["chung", Vector3(5.8, 2.7, 5.96)]]:
+	if day_ >= 3:                                # 셋째 밤부터 복도에 태오가 없다
+		g.send_off(taeo)
+	others = []
+	if day_ < 6:
+		var moon_: Person = await g.bring("moon", g.place.sole(Vector3(5.8, 5.4, 0.64)), 0.0)
+		moon_.follow = false
+		others = [moon_]
+	for q in [["halme", Vector3(2.35, 5.4, 5.96), "304"], ["ajeo", Vector3(9.25, 5.4, 5.96), "306"], ["chung", Vector3(5.8, 2.7, 5.96), "205"]]:
+		if q[2] in GONE.get(day_, []):           # 문이 없어진 집에서는 아무도 나오지 않는다
+			continue
 		var p: Person = await g.bring(q[0], g.place.sole(q[1]), PI)
 		p.follow = false
 		p.solid = false
@@ -983,30 +1267,6 @@ func shadow(a: float, b: float, sec: float) -> void:
 			shade[i].position.x = lerpf(a, b, k) + (0.11 if i else -0.11) + 0.03 * sin(k * 9.0 + i * PI))
 	for i in 2:
 		shade[i].visible = false
-
-# 자기 문을 열고 말없이 들어간다
-func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
-	await wait(late)
-	for s in ["L", "R"]:
-		p.reach(s, 0.0)
-	p.eyes_on = null
-	p.solid = false
-	var d: Door = g.door(no, leaf(no), Vector3(hinge, 8.1, -0.03), Vector3(0.88, 0, 0), -1.35)
-	d.sec = 1.1
-	d.snd_open = "steel_open"
-	d.snd_shut = "steel_shut"
-	d.bus = "Hall"
-	d.db = -15.0
-	await p.go(g.place.ground(Vector3(x + 0.42, 8.1, 0.98)), 0.7, 0.5)
-	d.open()
-	await wait(1.0)
-	p.way = PackedVector3Array([p.at, Vector3(x + 0.05, p.at.y, 0.35), Vector3(x, p.at.y, -0.62)])
-	p.speed = 0.75
-	await until(func(): return not p.walking() or not p in g.cast, 6.0)
-	if p in g.cast:
-		g.send_off(p)
-	d.shut()
-	await wait(1.2)
 
 # 장부를 거는 바깥 문고리. 방 안에서 문이 닫혀 있으면 안쪽 손잡이를 가리킨다
 func hang_at() -> Vector3:

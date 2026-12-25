@@ -5,6 +5,14 @@ func setup(g, a: Dictionary) -> void:
 	var list: Array = JSON.parse_string(FileAccess.get_file_as_string(a["shots"]))
 	for j in list:
 		await g.enter(j["place"])
+		for no in j.get("rooms", []):
+			g.place.join(no, await g.fetch("res://se/place/room%s.glb" % no))
+		if j.has("sky"):
+			var o: Outside = g.place.outside
+			o.add(j["sky"], await g.fetch(Outside.file(j["sky"])))
+			o.set_time(j["sky"])
+			o.sink(float(j.get("sink", 0.0)))
+			g.sun = {"night": 0.0, "day": 1.0, "dusk": 0.5, "dawn": 0.3}[j["sky"]]
 		if j["place"] == "bus":
 			var r := BusRide.new()
 			add_child(r)

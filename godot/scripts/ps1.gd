@@ -94,8 +94,9 @@ static var _cache := {}
 static var _grime: Texture2D
 
 # person: 사람은 무늬를 부드럽게 늘리고, 빛이 살을 감싸듯 조금 돌아 들어간다
-static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := false) -> Shader:
-	var key := "%s%s%s%s" % [unshaded, alpha, double_sided, person]
+# out: 창밖의 골목. 방과 다른 하늘빛과 안개를 재질마다 따로 받고, 해는 여기서 바로 더한다
+static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := false, out := false) -> Shader:
+	var key := "%s%s%s%s%s" % [unshaded, alpha, double_sided, person, out]
 	if _cache.has(key):
 		return _cache[key]
 	var modes := PackedStringArray()
@@ -115,6 +116,10 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := fa
 	else:
 		# 반구광: 하늘색과 땅색을 법선의 위아래로 섞는다. three.js처럼 1/π
 		code = code.replace("{HEMI}", "vec3 wn = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);\n\te += a.rgb * mix(hemi_ground, hemi_sky, wn.y * 0.5 + 0.5) * hemi_k%s / 3.14159265;" % (" * look_face" if person else ""))
+	if out:
+		code = code.replace("global uniform", "uniform").replace("varying vec3 lp;", "uniform vec3 sun_col = vec3(0.0);\nuniform vec3 sun_dir = vec3(0.0, 1.0, 0.0);\nvarying vec3 lp;")
+		if not unshaded:
+			code = code.replace("hemi_k / 3.14159265;", "hemi_k / 3.14159265;\n\te += a.rgb * sun_col * max(dot(wn, sun_dir), 0.0);")
 	code = code.replace("{LIGHT}", "" if unshaded else LIGHT)
 	code = code.replace("{LOOK}", LOOK.replace("{WASH}", "0.7" if person else "1.0").replace("{DIM}", "0.36" if person else "0.0").replace("{GRIME}", "false" if person or unshaded else "true"))
 	if person:
@@ -127,7 +132,7 @@ static func shader(unshaded: bool, alpha: bool, double_sided: bool, person := fa
 	return s
 
 # StandardMaterial3D(glb에서 온 것) → PS1 ShaderMaterial
-static func convert(m: Material, person := false) -> ShaderMaterial:
+static func convert(m: Material, person := false, outdoor := false) -> ShaderMaterial:
 	if m is ShaderMaterial:
 		return m
 	var sm := m as BaseMaterial3D
@@ -137,7 +142,7 @@ static func convert(m: Material, person := false) -> ShaderMaterial:
 	var alpha := sm.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED
 	var ds := sm.cull_mode == BaseMaterial3D.CULL_DISABLED
 	var out := ShaderMaterial.new()
-	out.shader = shader(unshaded, alpha, ds, person)
+	out.shader = shader(unshaded, alpha, ds, person, outdoor)
 	out.resource_name = sm.resource_name
 	if unshaded and sm.resource_name.get_slice(".", 0) in ["SKY", "SUN", "FAR"]:
 		out.set_shader_parameter("fog_k", 0.0)

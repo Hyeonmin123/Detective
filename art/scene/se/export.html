@@ -11,7 +11,7 @@
 <script type="module">
 // 「세」의 장소와 소품을 godot/se/에 넣을 파일로 만든다. art/export_se.mjs가 연다. ?only=이름,이름 이면 그것만
 import * as THREE from 'three';
-import { prepare, collectLights, glb, merge } from '../gltf.js';
+import { prepare, collectLights, glb, merge, unfight } from '../gltf.js';
 import { images } from './kit2.js';
 const only = new URLSearchParams(location.search).get('only')?.split(',').filter(Boolean);
 await Promise.all(['Pen', 'Gaegu', 'DoHyeon', 'BlackHan'].map(f => document.fonts.load(`20px ${f}`, '무상빌라 세 시')));
@@ -21,12 +21,12 @@ try {
   const { PLACES } = await import('./places.js');
   for (const [name, make] of Object.entries(PLACES)) {
     if (only?.length ? !only.includes(name) : ['yardsheet', 'indoorsheet'].includes(name)) continue;
-    const t0 = performance.now(), g = await make(); g.name = name;
+    const t0 = performance.now(), g = await make(); g.name = name; const uf = unfight(g);
     const m = merge(g); const lights = collectLights(m); prepare(m);
     let tri = 0, n = 0; m.traverse(o => { if (o.isMesh) { n++; tri += o.geometry.index.count / 3; } });
     out[name + '.glb'] = await glb(m);
     out[name + '.json'] = btoa(unescape(encodeURIComponent(JSON.stringify({ lights, ...(g.userData.info || {}) }, null, 1))));
-    console.log(`${name}: 덩어리 ${n}개, 삼각형 ${Math.round(tri)}개, ${(performance.now() - t0) / 1000 | 0}초`);
+    console.log(`${name}: 덩어리 ${n}개, 삼각형 ${Math.round(tri)}개, ${(performance.now() - t0) / 1000 | 0}초, 떼어 놓은 면 ${uf}개`);
   }
 } catch (e) { console.error(e.stack || String(e)); }
 window.__out = out; window.__done = true;

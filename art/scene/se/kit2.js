@@ -11,26 +11,28 @@ export const grp = (p, pos = [0, 0, 0], ry = 0, name = '') => { const g = new TH
 export const named = (o, n) => { o.name = n; return o; };
 
 // ---------- 겉면 무늬 ----------
+// 같은 무늬는 한 장만 만든다 (장면마다 그림과 그리는 횟수가 크게 준다)
+const _tx = new Map(), one = (id, f) => (...a) => { const k = id + JSON.stringify(a); if (!_tx.has(k)) _tx.set(k, f(...a)); return _tx.get(k); };
 const img = (g, w, h, f) => { const d = g.createImageData(w, h); for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const c = f(x, y), i = (y * w + x) * 4; d.data[i] = c[0]; d.data[i + 1] = c[1]; d.data[i + 2] = c[2]; d.data[i + 3] = 255; } g.putImageData(d, 0, 0); };
 const grey = (b, k) => [b[0] + k, b[1] + k, b[2] + k];
 export function smudge(g, n, r, col, count, a, sz) { const c = new THREE.Color(col).multiplyScalar(255), rgb = `${c.r | 0},${c.g | 0},${c.b | 0}`; for (let i = 0; i < count; i++) { const R = sz[0] + r() * (sz[1] - sz[0]), A = a * (0.8 + r() * 1.4); g.save(); g.translate(r() * n, r() * n); g.rotate(r() * 3); g.scale(1, 0.45 + r() * 0.5); const q = g.createRadialGradient(0, 0, 0, 0, 0, R * 1.35); q.addColorStop(0, `rgba(${rgb},${A})`); q.addColorStop(0.55, `rgba(${rgb},${A * 0.7})`); q.addColorStop(1, `rgba(${rgb},0)`); g.fillStyle = q; g.fillRect(-R * 1.4, -R * 1.4, R * 2.8, R * 2.8); g.restore(); } }
 export function crack(g, n, r, col, a, len = 9) { g.save(); g.globalAlpha = a; g.strokeStyle = col; let x = r() * n, y = r() * n * 0.4; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < len; k++) { x += (r() - 0.5) * n * 0.16; y += r() * n * 0.10; g.lineTo(x, y); if (r() < 0.3) { g.lineTo(x + (r() - 0.5) * 14, y + r() * 9); g.moveTo(x, y); } } g.stroke(); g.restore(); }
 // 페인트 벽, 콘크리트
-export const paint = (base, seed = 1, { n = 128, amp = 6, stains = 7, cracks = 2, drip = 0, dark = '#2a2418' } = {}) => canvasTex(n, (g, w, r) => {
+export const paint = one('paint', (base, seed = 1, { n = 128, amp = 6, stains = 7, cracks = 2, drip = 0, dark = '#2a2418' } = {}) => canvasTex(n, (g, w, r) => {
   const low = Array.from({ length: 81 }, () => r() - 0.5), L = (x, y) => { const fx = x / w * 8, fy = y / w * 8, i = fx | 0, j = fy | 0, u = fx - i, v = fy - j, q = (a, b) => low[((b % 8) * 8 + (a % 8))]; return (q(i, j) * (1 - u) + q(i + 1, j) * u) * (1 - v) + (q(i, j + 1) * (1 - u) + q(i + 1, j + 1) * u) * v; };
   img(g, w, w, (x, y) => grey(base, (r() - 0.5) * amp + L(x, y) * amp * 2.4)); smudge(g, w, r, dark, stains, 0.05, [w * 0.05, w * 0.16]);
   for (let i = 0; i < cracks; i++) crack(g, w, r, dark, 0.28);
   for (let i = 0; i < drip; i++) { const x = r() * w, y = r() * w * 0.5, l = w * (0.2 + r() * 0.4), gr = g.createLinearGradient(0, y, 0, y + l); gr.addColorStop(0, 'rgba(50,40,24,0)'); gr.addColorStop(0.25, 'rgba(50,40,24,.20)'); gr.addColorStop(1, 'rgba(50,40,24,0)'); g.fillStyle = gr; for (let k = 0; k < 5; k++) g.fillRect(x + (r() - 0.5) * 5, y + r() * l * 0.2, 1, l * (0.4 + r() * 0.6)); }
-}, { seed });
-export const brick = (base, seed = 1, mortar = [128, 120, 110]) => canvasTex(128, (g, w, r) => {      // 한 장 = 가로 4 × 세로 12단
+}, { seed }));
+export const brick = one('brick', (base, seed = 1, mortar = [128, 120, 110]) => canvasTex(128, (g, w, r) => {      // 한 장 = 가로 4 × 세로 12단
   img(g, w, w, () => grey(mortar, (r() - 0.5) * 14)); const bw = 32, bh = w / 12;
   for (let j = 0; j < 12; j++) for (let i = -1; i < 4; i++) { const k = (r() - 0.5) * 34, x0 = i * bw + (j % 2) * 16; for (let y = 1; y < bh - 0.5; y++) for (let x = 1; x < bw - 1; x += 2) { const t = (r() - 0.5) * 16 + k; g.fillStyle = `rgb(${base[0] + t | 0},${base[1] + t * 0.8 | 0},${base[2] + t * 0.7 | 0})`; g.fillRect(x0 + x, j * bh + y, 2, 1); } }
   smudge(g, w, r, '#1a1410', 5, 0.08, [8, 26]);
-}, { seed });
-export const terrazzo = (seed = 401, b0 = 122) => canvasTex(128, (g, w, r) => { img(g, w, w, () => { const v = r(), b = v < 0.10 ? b0 - 46 : v < 0.2 ? b0 + 42 : b0 + (r() - 0.5) * 16; return [b, b, b - 6]; }); g.fillStyle = '#8a7a4a'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, w); smudge(g, w, r, '#20180c', 4, 0.05, [10, 30]); }, { seed });
-export const tiles = (nx, ny, base, seed = 5, grout = '#6a665e', amp = 10) => canvasTex(128, (g, w, r) => { const tw = w / nx, th = w / ny; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (r() - 0.5) * amp; for (let y = 0; y < th; y += 2) for (let x = 0; x < tw; x += 2) { const q = k + (r() - 0.5) * 5; g.fillStyle = `rgb(${base[0] + q | 0},${base[1] + q | 0},${base[2] + q | 0})`; g.fillRect(i * tw + x, j * th + y, 2, 2); } } g.fillStyle = grout; for (let i = 0; i < nx; i++) g.fillRect(i * tw, 0, 1.5, w); for (let j = 0; j < ny; j++) g.fillRect(0, j * th, w, 1.5); smudge(g, w, r, '#2a2010', 5, 0.05, [8, 24]); }, { seed });
-export const speck = (base, amp, seed = 7, n = 64) => canvasTex(n, (g, w, r) => { img(g, w, w, () => grey(base, (r() - 0.5) * amp)); smudge(g, w, r, '#000', 4, 0.06, [6, 16]); }, { seed });
-export const cloth = (col, seed = 3, amp = 10, stripe) => canvasTex(64, (g, w, r) => { img(g, w, w, (x, y) => grey(stripe && ((x / 8 | 0) % 2) ? stripe : col, (r() - 0.5) * amp + ((x + y) % 2) * 3)); }, { seed });
+}, { seed }));
+export const terrazzo = one('terrazzo', (seed = 401, b0 = 122) => canvasTex(128, (g, w, r) => { img(g, w, w, () => { const v = r(), b = v < 0.10 ? b0 - 46 : v < 0.2 ? b0 + 42 : b0 + (r() - 0.5) * 16; return [b, b, b - 6]; }); g.fillStyle = '#8a7a4a'; g.fillRect(0, 0, w, 1); g.fillRect(0, 0, 1, w); smudge(g, w, r, '#20180c', 4, 0.05, [10, 30]); }, { seed }));
+export const tiles = one('tiles', (nx, ny, base, seed = 5, grout = '#6a665e', amp = 10) => canvasTex(128, (g, w, r) => { const tw = w / nx, th = w / ny; for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const k = (r() - 0.5) * amp; for (let y = 0; y < th; y += 2) for (let x = 0; x < tw; x += 2) { const q = k + (r() - 0.5) * 5; g.fillStyle = `rgb(${base[0] + q | 0},${base[1] + q | 0},${base[2] + q | 0})`; g.fillRect(i * tw + x, j * th + y, 2, 2); } } g.fillStyle = grout; for (let i = 0; i < nx; i++) g.fillRect(i * tw, 0, 1.5, w); for (let j = 0; j < ny; j++) g.fillRect(0, j * th, w, 1.5); smudge(g, w, r, '#2a2010', 5, 0.05, [8, 24]); }, { seed }));
+export const speck = one('speck', (base, amp, seed = 7, n = 64) => canvasTex(n, (g, w, r) => { img(g, w, w, () => grey(base, (r() - 0.5) * amp)); smudge(g, w, r, '#000', 4, 0.06, [6, 16]); }, { seed }));
+export const cloth = one('cloth', (col, seed = 3, amp = 10, stripe) => canvasTex(64, (g, w, r) => { img(g, w, w, (x, y) => grey(stripe && ((x / 8 | 0) % 2) ? stripe : col, (r() - 0.5) * amp + ((x + y) % 2) * 3)); }, { seed }));
 // 글씨를 쓰거나 그림을 그린 판
 export const board = (w, h, draw, seed = 9) => canvasTex(w, (g, n, r, hh) => draw(g, n, hh, r), { h, seed });
 export const words = (w, h, bg, list, seed) => board(w, h, (g) => { if (bg) { g.fillStyle = bg; g.fillRect(0, 0, w, h); } for (const [t, x, y, px, font, col, al = 'center', rot = 0] of list) { g.save(); g.translate(x, y); g.rotate(rot); g.font = `${px}px ${font}`; g.fillStyle = col; g.textAlign = al; g.textBaseline = 'middle'; g.fillText(t, 0, 0); g.restore(); } }, seed);

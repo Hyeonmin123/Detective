@@ -1,34 +1,31 @@
 # 셋째 날. 편의점 점원이 저번 주에도 봤다고 한다 → 방망이를 든 태오 → 문틈으로 내다보는 이설 [초안]
 extends Night
 
-const STEPS := ["d3", "d3_home"]
+const STEPS := ["d3", "d3_town", "d3_home"]
 const COUNTER := Vector3(-5.99, 0.97, 10.04)
 
 func d3(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "셋째 날", 2.6)
-	await g.enter("alley_day")
-	g.pocket = true
-	g.feet = g.place.ground(Vector3(0.3, 1.0, 1.5))
-	g.eye_y = g.feet.y
-	g.yaw = PI
-	g.pitch = -0.04
-	sfx.bed({"city": -2.0, "wind": -12.0}, 1.2)
-	var clerk: Person = await g.bring("clerk", Vector3(-5.95, 0.05, 9.35), PI)
-	clerk.solid = false
-	clerk.eyes_on = func(): return me() if me().distance_to(clerk.position) < 5.0 else clerk.position + Vector3(-0.1, 0.9, 1.0)
-	var d: Door = g.door("store", ["DOOR_STORE"], Vector3(-2.97, 0.0, 11.79), Vector3(0, 0, -0.94), -1.45)
-	d.snd_open = "store_bell"
-	d.snd_shut = "glass_shut"
-	d.db = -8.0
-	d.sec = 0.7
-	g.place.gate("counter", true, Vector3(-7.9, 0, 10.55), Vector3(-6.9, 0, 10.55))
+	await house(3, 9, 40, 1.0)
+	past_rows(3)
+	g.place.find("MY_SHOES").visible = true
+	in_bed()
+	sfx.bed({"indoor": -8.0, "city": -16.0, "wind": -18.0}, 1.5)
+	g.free = true
+	await fade(0.0, 1.6)
+	room_door()
+	free_book()
+	await go_out("밖에 나가 즉석밥 사기", "d3_me1")
+	sfx.bed({"indoor": -4.0, "city": -20.0, "wind": -16.0}, 1.2)
+	await leave_villa("밖에 나가 즉석밥 사기")
+
+func d3_town(_first: bool) -> void:
+	to_store = true
+	await out_front()
 	g.free = true
 	await fade(0.0, 1.0)
-	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 24.0)
-	_door_loop(d, "store")
-	await enter_by("store", Vector3(-4.0, 1.2, 11.4), "store", "편의점에서 즉석밥 사기", "d3_me1")
-	sfx.bed({"city": -16.0, "indoor": 0.0}, 1.0)
+	await enter_by("store", Vector3(-4.0, 1.2, 11.4), "store", "편의점에서 즉석밥 사기")
 	await do_("rice", Vector3(-4.52, 1.0, 12.35), "즉석밥 집기", "편의점에서 즉석밥 사기", "", 0.24, 1.9)
 	sfx.play("put_cup", -12.0)
 	var rice: Node3D = g.prop("Rice")
@@ -55,17 +52,7 @@ func d3(_first: bool) -> void:
 	sfx.play("put_cup", -14.0)
 	await glide(rice, g.cam.global_transform * Transform3D(Basis(), Vector3(0.05, -0.55, -0.35)), 0.4)
 	rice.visible = false
-	g.spot("entry", Vector3(0.45, 3.22, -15.0), "들어가기", 2.0, 0.4, 60.0)
-	task("무상빌라로 돌아가기", ["entry"])
-	await until(func(): return g.zone_at(g.feet) != "store")
-	sfx.bed({"city": -2.0, "wind": -12.0}, 1.0)
-	await press("entry")
-	done()
-	g.free = false
-	sfx.play("glass_open", -5.0, Vector3(0, 3.2, -15.0))
-	await fade(1.0, 0.9)
-	await minded()
-	clear_made()
+	await entry("무상빌라로 돌아가기")
 
 static var IN_HAND := Transform3D(Basis.from_euler(Vector3(0.35, 0.3, -0.08)), Vector3(0.18, -0.27, -0.46))
 
@@ -73,11 +60,13 @@ static var IN_HAND := Transform3D(Basis.from_euler(Vector3(0.35, 0.3, -0.08)), V
 func d3_home(_first: bool) -> void:
 	await house(3, 18, 10, 0.5)
 	past_rows(3)
-	g.feet = g.place.ground(Vector3(0.7, 5.4, 4.1))
+	g.feet = g.place.ground(Vector3(9.75, 0, 3.2))
 	g.eye_y = g.feet.y
-	g.yaw = PI / 2
-	g.pitch = 0.08
+	g.yaw = PI / 2 - 0.05
+	g.pitch = -0.02
 	g._mood(true)
+	free_book()
+	sfx.play("glass_shut", -13.0, Vector3(10.3, 1.1, 3.3), "Hall")
 	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.0)
 	taeo = await g.bring("taeo", g.place.sole(Vector3(7.7, 8.1, 0.95)), PI / 2)
 	taeo.eyes_on = me
@@ -94,16 +83,27 @@ func d3_home(_first: bool) -> void:
 	g.spots["402"]["lock"] = true
 	await reach_to("t_", Vector3(6.6, 9.2, 0.95), func(): return near(taeo.at, 2.9), "방으로 올라가기")
 	taeo.follow = true
-	taeo.feel({"smile": 0.45, "brow_up": 0.2})
+	taeo.feel({"brow_sad": 0.5, "mouth_down": 0.3})
 	g.lit(taeo, 0.5)
-	await line("d3_t1", taeo, 0.4)
-	var i: int = await choose(["그냥 나와 있는 게 낫지 않아요?", "저도 같이 있을까요?"])
-	await line("d3_n3a" if i == 0 else "d3_n3b")
+	await line("d3_t1", taeo, 0.3)
+	await line("d3_n3")
+	await line("d3_t4", taeo, 0.5)
+	taeo.feel({"brow_sad": 0.6, "mouth_down": 0.35, "wide": 0.1})
+	await line("d3_t5", taeo, 0.4)
+	await line("d3_t6", taeo, 0.5)
+	var i: int = await choose([book["d3_n4a"]["t"], book["d3_n4b"]["t"]])
 	if i == 1:
-		taeo.feel({"smile": 0.3, "brow_sad": 0.3})
-		await line("d3_t2b", taeo, 0.4)
-	taeo.feel({"smile": 0.35, "brow_angry": 0.25})
-	await line("d3_t2", taeo, 0.6)
+		await line("d3_n4b")
+		await line("d3_t7b", taeo, 0.5)
+	await line("d3_n4a")
+	taeo.feel({"brow_up": 0.5, "wide": 0.25})
+	await line("d3_t7a", taeo, 0.6)
+	taeo.feel({"brow_angry": 0.45, "mouth_down": 0.3})
+	await line("d3_t7c", taeo, 0.4)
+	await line("d3_t2", taeo, 0.5)
+	await line("d3_n5")
+	taeo.feel({"brow_angry": 0.2, "smile": 0.25, "brow_sad": 0.3})
+	await line("d3_t8", taeo, 0.7)
 	# 401호 문이 조금 열린다
 	isul.visible = true
 	isul.eyes_on = func(): return taeo.eye_pos() if hud.line_c.get("who", "") != "" else me()
@@ -137,7 +137,6 @@ func d3_home(_first: bool) -> void:
 	_taeo_in(bat)
 	await go_home_("402호로 들어가기")
 	_light_loop()
-	fridge_near()
 	await lie_down()
 	await minded()
 

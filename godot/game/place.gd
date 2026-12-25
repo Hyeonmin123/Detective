@@ -3,14 +3,18 @@
 class_name Place
 extends Node3D
 
+# 옥상에서 내려다보는 동네: 골목 모델을 빌라 지붕(골목 높이 13.32)에 맞춰 내린다
+const TOWN := Vector3(0, -13.32, 14.0)
+const TOWN_TINT := {"roof_sunset": Color(0.50, 0.235, 0.16), "roof_dawn": Color(0.74, 0.62, 0.58)}
+
 const DEF := {
 	"bus": {"parts": [["bus", Vector3.ZERO, 1]]},
 	"alley": {"parts": [["alley_night", Vector3.ZERO, 1]]},
 	"villa": {"parts": [["villa", Vector3.ZERO, 1], ["room402", Vector3(3.45, 8.22, -7.1), 4]]},
 	"alley_day": {"parts": [["alley_day", Vector3.ZERO, 1]]},
 	"alley_morning": {"parts": [["alley_morning", Vector3.ZERO, 1]]},
-	"roof_sunset": {"parts": [["roof_sunset", Vector3.ZERO, 1]]},
-	"roof_dawn": {"parts": [["roof_dawn", Vector3.ZERO, 1]]},
+	"roof_sunset": {"parts": [["roof_sunset", Vector3.ZERO, 1], ["alley_day", TOWN, 1]]},
+	"roof_dawn": {"parts": [["roof_dawn", Vector3.ZERO, 1], ["alley_day", TOWN, 1]]},
 	"basement": {"parts": [["basement", Vector3.ZERO, 1]]},
 	"home": {"parts": [["home", Vector3.ZERO, 1]]},
 }
@@ -29,9 +33,12 @@ var region := RID()
 var gates := {}                  # 닫힌 문: 이름 → [Vector2, Vector2, 아래 높이]
 var _mats := {}                  # 재질 이름 → [ShaderMaterial]
 var _names := {}
+var outside: Outside             # 창밖의 골목 (빌라만)
 
 # ---------- 읽기 (다른 스레드에서 불러도 된다) ----------
-static func read(path: String, person := false) -> Node3D:
+static func read(path0: String, person := false) -> Node3D:
+	var path := path0.get_slice("#", 0)            # #out이 붙으면 창밖에 이어 붙일 골목이다
+	var out := path0.ends_with("#out")
 	var st := GLTFState.new()
 	var d := GLTFDocument.new()
 	if d.append_from_file(path, st) != OK:
@@ -56,7 +63,7 @@ static func read(path: String, person := false) -> Node3D:
 					src.albedo_texture = tex[had.find(src.albedo_texture)]
 				if src.emission_texture:
 					src.emission_texture = tex[had.find(src.emission_texture)]
-				seen[src] = PS1.convert(src, person)
+				seen[src] = PS1.convert(src, person, out)
 			mi.set_surface_override_material(i, seen[src])
 			if src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or src.emission_enabled or src.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -85,15 +92,42 @@ static func _pictures(path: String) -> Array:
 	return out
 
 static func files(k: String) -> Array:
-	return DEF[k]["parts"].map(func(p): return "res://se/place/%s.glb" % p[0])
+	return DEF[k]["parts"].map(func(p): return "res://se/place/%s.glb" % p[0] + ("#" + k if p[1] == TOWN else ""))      # 옥상마다 제 동네를 따로 읽는다
 
 func build(k: String, models: Array) -> void:
 	key = k
 	name = k
 	var ps: Array = DEF[k]["parts"]
 	for i in ps.size():
-		_part(ps[i][0], models[i], ps[i][1], ps[i][2], "")
+		if i > 0 and k.begins_with("roof"):
+			_town(models[i])
+		else:
+			_part(ps[i][0], models[i], ps[i][1], ps[i][2], "")
 	_floor()
+	if k == "villa":
+		outside = Outside.new()
+		add_child(outside)
+
+# 옥상 둘레의 동네. 하늘은 옥상의 것을 쓴다
+func _town(n: Node3D) -> void:
+	n.position = TOWN
+	n.name = "TOWN"
+	add_child(n)
+	var done := {}
+	for x in n.find_children("*", "", true, false):
+		if String(x.name) in ["VF_BODY", "ENTRY"]:
+			(x as Node3D).visible = false
+		if x is MeshInstance3D:
+			for s in (x as MeshInstance3D).mesh.get_surface_count():
+				var m := (x as MeshInstance3D).get_surface_override_material(s) as ShaderMaterial
+				if m == null or done.has(m):
+					continue
+				done[m] = true
+				var q := m.resource_name.get_slice(".", 0)
+				if q == "SKY":
+					(x as MeshInstance3D).visible = false
+				elif q == "FAR":
+					m.set_shader_parameter("albedo_color", (m.get_shader_parameter("albedo_color") as Color) * (TOWN_TINT[key] as Color))
 
 func _part(nm: String, n: Node3D, pos: Vector3, layer: int, pre: String) -> void:
 	n.position = pos
@@ -102,6 +136,8 @@ func _part(nm: String, n: Node3D, pos: Vector3, layer: int, pre: String) -> void
 	parts[nm] = n
 	for x in n.find_children("*", "", true, false):
 		_names[pre + String(x.name)] = x
+		if x is Node3D and not x is MeshInstance3D:
+			x.set_meta("shut", (x as Node3D).transform)      # 문짝이 닫혔을 때의 자리 (door.gd)
 		if x is MeshInstance3D:
 			(x as MeshInstance3D).layers = layer
 			for s in (x as MeshInstance3D).mesh.get_surface_count():
@@ -181,26 +217,6 @@ func mats(prefix: String) -> Array:
 		if String(k).begins_with(prefix):
 			out.append_array(_mats[k])
 	return out
-
-# 창밖 그림을 밤, 낮, 저녁으로 바꾼다. high면 1층에서도 4층 높이에서 내려다본 그림이다
-# 그림은 위아래를 뒤집어 담았다 (유리창의 그림 좌표가 아래부터다)
-const SKY := {"day": "res://game/art/out_day.png", "dusk": "res://game/art/out_dusk.png", "high": "res://game/art/out_high.png", "gate": "res://game/art/out_gate.png"}
-func windows(k: float, pre := "", what := "") -> void:
-	var w := what if what != "" else ("" if k <= 0.0 else ("day" if k > 0.6 else "dusk"))
-	for n in ["WINDOW", "OUTVIEW", "SKYLIGHT"]:
-		for m: ShaderMaterial in mats(pre + n):
-			for p in ["albedo_tex", "albedo_color"]:
-				if not m.has_meta(p):
-					m.set_meta(p, m.get_shader_parameter(p))
-			if w == "":
-				m.set_shader_parameter("albedo_tex", m.get_meta("albedo_tex"))
-				m.set_shader_parameter("albedo_color", m.get_meta("albedo_color"))
-			elif n == "SKYLIGHT":
-				m.set_shader_parameter("albedo_tex", null)
-				m.set_shader_parameter("albedo_color", Color("#c8d4d8") if w != "dusk" else Color("#c08a70"))
-			else:
-				m.set_shader_parameter("albedo_tex", load(SKY[w if n == "WINDOW" else "gate"]))
-				m.set_shader_parameter("albedo_color", Color(0.86, 0.86, 0.86) if w != "dusk" else (Color(0.8, 0.8, 0.8) if n == "WINDOW" else Color(0.62, 0.42, 0.36)))
 
 # 꼬리표가 같은 빛의 세기 (1 = 원래대로)
 var _lit := {}                       # 꼬리표 → 지금 세기
