@@ -3,6 +3,8 @@ import { THREE, PI, F, M, MP, TEX, grp, rng, paint, brick, speck, cloth, wall, p
 import { add, bx, rb, cyl, tube, lathe, sph, puff, blob } from '../kit.js';
 import { keep } from '../gltf.js';
 import { sky, sunGlow, farMat, house, antenna, acUnit, BR, pud, pole, wires } from './alley.js';
+import * as I from './indoor.js';
+import * as Y from './yard.js';
 const at = (p, o, pos, ry = 0) => { o.position.set(...pos); o.rotation.y = ry; p.add(o); return o; }, chrome = MP({ color: 0xa8a8ac, shininess: 70, specular: 0x8a8a8a }), W = 6.2, D = 8, GR = -11.7;
 // 흰 이불: 줄에 반으로 접어 걸었다. 자락이 바람에 조금 부푼 모양으로 굳어 있다
 function sheet(p, x, y, z, w, l, seed, name, col = [236, 234, 228]) { const g = keep(grp(p, [x, y, z]), name), m = once('sheet' + col, () => M({ map: cloth(col, 1401, 5), side: THREE.DoubleSide })); for (const s of [-1, 1]) { const q = new THREE.PlaneGeometry(w, l * (s > 0 ? 1 : 0.86), 28, 16), P = q.attributes.position, L = l * (s > 0 ? 1 : 0.86); for (let i = 0; i < P.count; i++) { const u = P.getX(i), v = (L / 2 - P.getY(i)) / L; P.setXYZ(i, u * (1 - v * 0.03), -v * L + 0.006 * Math.sin(u * 9 + seed) * v, s * (0.012 + 0.05 * v) + Math.sin(u * 7 + seed + s) * 0.045 * v + Math.sin(u * 17 + v * 2 + seed * 2) * 0.020 * Math.min(1, v * 2.5) + Math.sin(u * 31 + seed) * 0.006 + 0.10 * v * v); } q.computeVertexNormals(); add(g, q, m, [0, 0, 0]); } for (const u of [-w * 0.42, 0.02, w * 0.42]) { bx(g, [u - 0.007, -0.035, -0.02], [u + 0.007, 0.035, 0.02], M({ color: [0xd84a3a, 0x3a7ab0, 0xe8c040][(seed + (u > 0 ? 1 : 0)) % 3] })); } return g; }
@@ -29,5 +31,9 @@ export function roof(time = 'sunset') {
   sunGlow(g, sun, S ? 62 : 48, S ? [244, 138, 52] : [226, 168, 118]);
   pole(g, -8.2, GR, 2.6, false, { arm: 1 }); pole(g, 8.0, GR, 3.0, false, { arm: -1 }); wires(g, [-8.2, GR + 2.6, 2.6], [8.0, GR + 2.6, 3.0], 5); wires(g, [8.0, GR + 2.6, 3.0], [24, GR + 3, 12], 5); wires(g, [-8.2, GR + 2.6, 2.6], [-24, GR + 3, 10], 5);
   lamp(g, 'hemi', [0, 20, 0], S ? { color: 0xccb4b8, target: 0x9a8482, power: 4.6, tag: 'hemi' } : { color: 0xc0a8b8, target: 0x8a7470, power: 4.4, tag: 'hemi' }); lamp(g, 'dir', [sun[0] * 0.3, sun[1] * 0.3 + 2.4, sun[2] * 0.3], { color: S ? 0xff8a48 : 0xffa880, power: 3.4, tag: 'sun', shadow: true, target: [0, 1, -3] });
+  // 위성 접시, 난간의 까마귀, 맥주 상자, 대야, 가스통, 환풍기
+  { const q = grp(g); q.userData.chunk = 'hut'; at(q, Y.dish(1.25), [-4.1, HH + 0.06, -5.3], 0.5); at(q, Y.dish(0.95), [-5.3, HH + 0.06, -5.6], 0.9); at(q, Y.gasTanks(2), [-4.5, 0, hz1 + 0.02]); at(q, Y.crates(3, 2), [-5.72, 0, -3.2], PI / 2); at(q, Y.basin({ water: true }), [-5.6, 0, -2.2]); at(q, Y.basin({ c: 0x8a3a30 }), [-5.45, 0.02, -1.5]); at(q, I.wheelchair(), [-5.35, 0, -0.75], 2.3); }
+  for (const [x, a] of [[-3.1, 0.2], [-2.65, -0.4], [4.9, 0.3]]) { const c = at(grp(g), Y.crow(), [x, PH + 0.374, -0.14], a); c.parent.userData.chunk = 'deck'; }
+  for (const [x, z] of [[0.2, -7.55], [3.6, -7.5]]) { const q = grp(deck, [x, 0, z]), m = MP({ color: 0x8a8c86, shininess: 50 }); cyl(q, 0.10, 0.10, 0.62, 12, m, [0, 0.31, 0]); lathe(q, [[0.10, 0.62], [0.19, 0.70], [0.21, 0.82], [0.16, 0.93], [0, 0.97]], 16, m); for (let i = 0; i < 12; i++) { const a = i / 6 * PI; bx(q, [Math.cos(a) * 0.2 - 0.012, 0.69, Math.sin(a) * 0.2 - 0.012], [Math.cos(a) * 0.2 + 0.012, 0.86, Math.sin(a) * 0.2 + 0.012], M({ color: 0x4a4c48 }), { cast: false }); } }
   g.userData.info = { seat: { pyeongsang: [2.6, 0.42, -1.55], rail: [-0.6, 0, -0.55] } }; return g;
 }

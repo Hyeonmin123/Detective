@@ -3,6 +3,7 @@
 import { THREE, PI, F, M, MP, grp, rng, pane, wall, words, board, label, lamp, tubeLight, glow, basic, smudge, alphaBoard, speck, cloth, once } from './kit2.js';
 import { add, bx, rb, slab, cyl, tube, lathe, sph, puff, crease, blob } from '../kit.js';
 import { keep } from '../gltf.js';
+import { umbrella } from '../props.js';
 
 const W = 1.12, H = 2.12, ZF = -4.9, ZB = 3.45, ROAD = -0.46, WALK = -0.30;
 const SILL = 0.84, HEAD = 1.60;                       // 창 아래, 위
@@ -169,6 +170,8 @@ export function bus() {
   // 작은 살림: 소화기, 비상 망치, 신문, 빈 음료수 병, 굴러다니는 영수증
   cyl(g, 0.055, 0.055, 0.30, 14, MP({ color: 0x9a2620, shininess: 60 }), [0.42, 0.17, -3.80]); cyl(g, 0.02, 0.05, 0.06, 10, dark(), [0.42, 0.35, -3.80]); const hm = grp(g, [-W + 0.03, 1.72, -0.42], PI / 2); rb(hm, [-0.06, -0.10, 0], [0.06, 0.10, 0.02], M({ color: 0xb03028 }), 0.006, 1, nc); rb(hm, [-0.045, 0.03, 0.02], [0.045, 0.06, 0.045], dark(), 0.006, 1, nc); bx(hm, [-0.008, -0.08, 0.02], [0.008, 0.04, 0.035], M({ color: 0xd8b040 }), nc);
   const nw = grp(g, [-0.84, 0.475, 0.66], 0.3); bx(nw, [-0.15, 0, -0.11], [0.15, 0.012, 0.11], M({ color: 0xa8a496 }), nc); label(nw, board(192, 136, (q, n, h, r) => { q.fillStyle = '#c6c2b2'; q.fillRect(0, 0, n, h); q.fillStyle = '#26241f'; q.font = `21px ${F.bold}`; q.fillText('전세금 떼인 청년들', 8, 28); q.fillStyle = 'rgba(40,38,32,.55)'; for (let y = 42; y < h - 6; y += 7) for (let c = 0; c < 3; c++) q.fillRect(8 + c * 61, y, 50 - r() * 12, 2.5); q.fillStyle = '#6a665a'; q.fillRect(69, 44, 52, 40); }, 984), 0.29, 0.21, [0, 0.0125, 0], [-PI / 2, 0, 0]); label(g, words(48, 96, '#d0ccc0', [['영수증', 24, 14, 13, F.sign, '#444'], ['- - - -', 24, 34, 12, F.sans, '#888'], ['- - -', 24, 50, 12, F.sans, '#888'], ['- - - -', 24, 66, 12, F.sans, '#888']], 985), 0.055, 0.12, [0.22, 0.006, 1.32], [-PI / 2, 0, 0.7]);
+  // 뒷자리에 두고 내린 우산
+  { const u = umbrella(0x26303e); u.position.set(-0.52, 0.505, 2.98); u.rotation.set(0.06, 0, -PI / 2 + 0.05); g.add(u); }
   // 문
   const L = (DOOR[1] - DOOR[0]) / 2, da = keep(grp(g, [W + 0.045, 0.015, DOOR[0]], -PI / 2), 'DOOR_BUS_A'), db = keep(grp(g, [W + 0.045, 0.015, DOOR[1]], -PI / 2), 'DOOR_BUS_B'); da.add(leaf(L)); const b2 = leaf(L); b2.scale.x = -1; db.add(b2);
   for (const [z, s] of [[FRONT[0], 1], [FRONT[1], -1]]) { const q = grp(g, [W + 0.045, 0.015, z], -PI / 2), l = leaf(0.5); l.scale.x = s; q.add(l); }

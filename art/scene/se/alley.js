@@ -6,6 +6,7 @@ import { car } from '../outside.js';
 import { movingBox } from './props.js';
 import * as Y from './yard.js';
 import { store, storeFront, laundry, laundryFront, STORE, WASH } from './shops.js';
+import { bins } from './indoor.js';
 const at = (p, o, pos, ry = 0) => { o.position.set(...pos); o.rotation.y = ry; p.add(o); return o; }, chrome = MP({ color: 0xa8a8ac, shininess: 70, specular: 0x8a8a8a });
 export const RISE = 1.6, gy = (z) => { const t = Math.min(1, Math.max(0, (6 - z) / 14)); return RISE * t * t * (3 - 2 * t); };
 // 하늘: 겹겹이 낀 구름을 잡음으로 만든다. 색은 [높이(0 꼭대기, 0.5 지평선), 하늘빛, 구름 그늘, 구름 밝은 데], 진하기는 cover
@@ -100,7 +101,7 @@ export function alley(time = 'night') {
   // 가게 둘: 시계가 모두 세 시인 시계방, 셔터 내린 세탁소
   W(-1, Y.clockShop({ night: N }), 4.35, { n: 'clockshop', y: 0.03 }); W(1, Y.shutter(2.3, 2.15, '무상 세탁소', { up: 0.42 }), -3.35);
   // 버스 종점 쪽
-  { const q = grp(g, [3.45, 0.02, 17.7], -PI / 2); q.userData.chunk = 'booth'; q.add(Y.phoneBooth({ night: N })); } W(1, Y.clothesBin(), 13.75, { y: -0.02 }); W(1, Y.posters(1, 3), 10.55, { y: 1.45 }); G(Y.cart(), 3.9, 15.75, 1.35); W(1, Y.bike({ old: true, basket: false }), 8.45, { x: 2.32, y: 0.02 }); G(Y.crates(4, 1), -3.35, 15.95, 0); G(Y.crates(2, 3), -3.95, 15.98, 0.1); G(Y.basin({ water: true }), -3.4, 16.75); G(Y.cone(), 1.72, 18.0, 0.3); G(Y.cone(), 1.60, 19.2, 0.8); G(Y.tireSign(), 2.05, 7.75, -1.3);
+  { const q = grp(g, [3.45, 0.02, 17.7], -PI / 2); q.userData.chunk = 'booth'; q.add(Y.phoneBooth({ night: N })); } W(1, Y.clothesBin(), 13.75, { y: -0.02 }); W(1, Y.posters(1, 3), 10.55, { y: 1.45 }); W(-1, bins(), 10.35, { x: 2.92, y: 0.03 }); G(Y.cart(), 3.9, 15.75, 1.35); W(1, Y.bike({ old: true, basket: false }), 8.45, { x: 2.32, y: 0.02 }); G(Y.crates(4, 1), -3.35, 15.95, 0); G(Y.crates(2, 3), -3.95, 15.98, 0.1); G(Y.basin({ water: true }), -3.4, 16.75); G(Y.cone(), 1.72, 18.0, 0.3); G(Y.cone(), 1.60, 19.2, 0.8); G(Y.tireSign(), 2.05, 7.75, -1.3);
   // 가운데
   W(-1, Y.gasTanks(2), 2.95, { x: 2.62 }); W(-1, Y.jars(), -4.85, { x: 2.30 }); W(1, Y.garden(2, 2), -1.65, { x: 2.60 }); Y.washLine(g, [-2.55, gy(-3) + 5.15, -3.2], [2.55, gy(-3) + 5.35, -2.5], 2, 6); Y.washLine(g, [-2.55, 6.05, 5.7], [2.9, 6.2, 6.2], 1, 5);
   // 무상빌라 가까이: 내놓은 소파와 장롱, 앉아서 문을 보는 고양이, 담쟁이, 잎 진 나무
