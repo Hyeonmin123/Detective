@@ -39,7 +39,10 @@ func run(from: String) -> void:
 	var st: Array = get_script().get_script_constant_map()["STEPS"]
 	var at := maxi(0, st.find(from.get_slice(".", 0)))
 	skip = int(from.get_slice(".", 1)) if from.contains(".") else 0
+	looked = 0
 	for i in range(at, st.size()):
+		if i > at:
+			skip = 0
 		g.store(st[i])
 		g.note("== " + st[i])
 		cue = {}
@@ -596,11 +599,24 @@ func wall_lines() -> Array:
 # 밤마다 두 시 오십 분에 알람에 깨서, 일어나 문을 열고 나가, 제 발로 문 앞에 선다 [확정 2026-12-25]
 # who: 복도의 사람들을 그 밤에 맞게 고치는 일
 func wake(day: int, who := Callable(), rooms := []) -> void:
-	await house(day, 2, 50, 0.0, rooms)
+	await house(day, 2 if skip == 0 else 3, 50 if skip == 0 else 0, 0.0, rooms)
 	past_rows(day)
 	await neighbours()
 	if who.is_valid():
 		await who.call()
+	await wake_lord()
+	if skip > 0:                                 # 붙잡혔다가 그 세 시로 되돌아왔다. 벌써 문 앞에 서 있다
+		g.place.find("MY_SHOES").visible = false
+		set_stand()
+		g.yaw = 0.0
+		g.pitch = 0.0
+		g._mood(true)
+		g.free = true
+		sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.0)
+		_come_lord()
+		await fade(0.0, 1.2)
+		say("again_me1")
+		return
 	await alarm_()
 	room_door()
 	await go_out("복도로 나가기")
@@ -645,6 +661,8 @@ func alarm_() -> void:
 
 # 내 문 앞에 선다. 문이 열려 있으면 닫고 선다
 func to_stand() -> void:
+	if skip > 0:
+		return
 	g.place.gate("down", true, Vector3(-0.08, 8.1, 1.3), Vector3(-0.08, 8.1, 5.3))
 	g.spot("stand", DOOR, "문 앞에 서기", 1.7, 0.2, 12.0)
 	g.spots["stand"]["in"] = "villa"
@@ -663,6 +681,9 @@ func to_stand() -> void:
 	door402.shut()
 	await stand()
 	await until(func(): return door402.k == 0.0)
+	_come_lord()
+
+func _come_lord() -> void:
 	door402.open_a = 1.42                          # 이 한 시간 동안은 안으로 열린다
 	g._want(["res://se/people/lord.glb"])
 	lord = Lord.new(self)
@@ -741,6 +762,7 @@ func up_stairs(quick := false) -> void:
 
 # 내 방으로 들어간다. 옷자락이 스친다
 func go_into_mine() -> void:
+	await settled()
 	beat = "enter"
 	door402.sec = 2.2
 	door402.open()
@@ -804,13 +826,16 @@ func _stare() -> void:
 	await wait(0.9)
 
 # 방에서 나와 내 등 뒤를 지나 계단으로 멀어진다. 등 뒤로 간 다음은 발소리만 들린다
-func leave_mine(to := Vector3(-2.3, 6.75, 2.3)) -> void:
+# stop: 등 뒤에 왔을 때 벌어지는 일
+func leave_mine(stop := Callable(), to := Vector3(-2.3, 6.75, 2.3)) -> void:
 	await walk_out([Vector3(6.28, 8.06, 0.95), Vector3(5.80, 8.06, 1.42), Vector3(4.2, 8.06, 1.34)])
 	await until(func(): return lord.body.at.x < 4.7 or not lord.body.walking(), 9.0)
 	var p: Vector3 = lord.body.at
 	lord.hide_()
 	lord.at = p
 	beat = "door"
+	if stop.is_valid():
+		await stop.call()
 	await lord.steps([Vector3(0.6, 8.1, HALL + 0.1)], 0.64, 0.66)
 	lord.bus = "Deep"
 	lord.db = -7.0
@@ -1324,11 +1349,155 @@ func floor_on(n: int) -> void:
 # 뒤를 보려고 하면 한 번 말한다
 func _push_loop() -> void:
 	var here: Variant = g.seat
+	var told := false
 	while g.seat == here and here != null and beat != "bell":
-		if float(here.get("push", 0.0)) > 2.4:
+		var p := float(here.get("push", 0.0))
+		if at_back and not turning and p > 1.5:
+			here["push"] = 0.0
+			here["give"] = 0.0
+			await turned(float(here.get("side", 1.0)))
+			continue
+		if not at_back and not told and p > 1.6:
+			told = true
+			p = 0.0
 			say("hour_me2")
-			return
+		here["push"] = maxf(0.0, p - g.dt * 0.25)
+		here["give"] = move_toward(float(here.get("give", 0.0)), 0.45 * minf(1.0, p / 1.5) if at_back and not turning else 0.0, g.dt * 0.6)
 		await tick()
+
+# ================= 돌아보면 =================
+# 계약서에 돌아보지 않는다고 적혀 있다. 그것이 내 등 뒤에 와 있는 동안(at_back) 고개를 끝까지 돌리면 정말로 돌아본다.
+# 처음에는 큰 손이 내 고개를 문 쪽으로 돌려 놓는다. 같은 밤에 또 돌아보면 붙잡혀서 그 세 시로 되돌아간다
+var at_back := false
+var turning := false
+static var looked := 0                         # 이 밤에 돌아본 횟수
+var back_to := 1                               # 붙잡히면 되돌아가는 토막
+
+# 돌아보는 동안에는 이야기가 기다린다
+func settled() -> void:
+	at_back = false
+	await until(func(): return not turning)
+
+func turned(side: float) -> void:
+	turning = true
+	looked += 1
+	var first := looked < 2
+	g.note("돌아봄 %d" % looked)
+	mind.clear()
+	await loom(g.feet + Vector3(-0.46 * side, 0, 0.88), g.feet + Vector3(-0.24 * side, 0, 0.56), 0.55 if first else 1.0)
+	if not first:
+		await wait(0.5)
+		sfx.play("keys", -14.0, g.feet + Vector3(0, 1.0, 0.6), "Hall")
+		hear("열쇠 꾸러미 소리", 2.0)
+		await wait(2.4)
+		taken = true
+		g.again("%s.%d" % [g.save.get("at", ""), back_to])
+		await until(func(): return false)
+	g.lead(DOOR, 0.2)
+	await wait(0.9)
+	g.unlead()
+	# 눈앞이 다시 밝아지면 큰 두 손이 아직 내 얼굴 양옆에 있다
+	hands_on(true)
+	await fade(0.0, 0.7)
+	await wait(1.5)
+	say("back_me1")
+	await hands_on(false)
+	sfx.cut_air(false, 4.0)
+	turning = false
+
+# from에 선 까만 덩어리를 보게 되고, 그것이 두 손을 들고 near_까지 다가와 눈앞을 덮는다
+func loom(from: Vector3, near_: Vector3, hold: float, where := "바로 뒤") -> void:
+	var soft: bool = hud.soft
+	var q := await big("lord#3")
+	Lord.rim(1.75)
+	q.put(from, atan2(from.x - g.feet.x, from.z - g.feet.z))
+	q.stoop = 0.35
+	q.eyes_on = me
+	q.reach("L", 1.0, Vector3(0.34, 1.30, 0.40))
+	q.reach("R", 1.0, Vector3(-0.34, 1.30, 0.40))
+	sfx.cut_air(true, 0.05)
+	sfx.play("coats", -9.0 if not soft else -17.0, from + Vector3(0, 1.5, 0), "Hall")
+	g.lead(func(): return q.at + Vector3(0, 1.86, 0), 0.34 if not soft else 0.8)
+	await wait(0.42)
+	hear(where + "에서 옷자락이 스치는 소리", 2.4)
+	if not soft:
+		sfx.play("gasp", -13.0)
+		g.shake = 0.5
+	await wait(hold)
+	# 두 손을 들고 허리를 굽혀 다가온다
+	q.reach("L", 1.0, Vector3(0.28, 1.58, 0.62))
+	q.reach("R", 1.0, Vector3(-0.28, 1.58, 0.62))
+	slide(0.35, 0.80, 0.9, func(k): q.stoop = k)
+	slide(0.0, 1.0, 0.9, func(k): q.at = from.lerp(near_, k))
+	await wait(0.45)
+	sfx.play("coats_by", -8.0 if not soft else -16.0, near_ + Vector3(0, 1.5, 0), "Hall")
+	await fade(1.0, 0.42)
+	g.send_off(q)
+	Lord.rim(1.0)
+
+static var taken := false                      # 붙잡혔다가 되돌아온 참이다
+
+# 갑자기 나타날 때 멈칫하지 않게 화면이 까만 동안 읽어 둔다
+func wake_lord() -> void:
+	for k in ["lord#3", "lord#4"]:
+		g.send_off(await big(k))
+
+# 까만 덩어리로만 보이는 집주인을 하나 더 세운다 (k: "lord#3")
+func big(k: String) -> Person:
+	var q: Person = await g.bring(k, g.place.sole(g.feet), 0.0)
+	q.solid = false
+	q.follow = false
+	q.set_layer(g.DARK)
+	Lord.black(q)
+	Lord.shod(q)
+	q.scale = Vector3.ONE * 1.12
+	return q
+
+# 등 뒤에 붙어 서서 두 손을 내 얼굴 양옆으로 내민다. 끄면 손을 거두고 물러난다
+func hands_on(on: bool, sec := 1.0) -> void:
+	if on:
+		var q := await big("lord#4")
+		q.put(g.feet + Vector3(0, 0, 0.36), 0.0)
+		q.stoop = 0.3
+		cup(q, 0.6)
+		slide(0.6, 1.0, sec, func(k): cup(q, k))
+		return
+	var h: Person = g.folk.get("lord#4")
+	if h == null or not h in g.cast:
+		return
+	for s in ["L", "R"]:
+		h.reach(s, 0.0)
+	var a := h.at
+	await slide(0.0, 1.0, sec, func(k): h.at = a + Vector3(0, 0.04 * k, 0.30 * k))
+	g.send_off(h)
+
+# 두 손을 앞사람의 얼굴 양옆으로 내민다. k: 내민 만큼
+func cup(q: Person, k: float) -> void:
+	for s in [["L", 1.0], ["R", -1.0]]:
+		q.hand_to[s[0]] = [Vector3(0, 1, -0.25), Vector3(s[1], 0, 0), 0.25]
+		q.arm[s[0]] = [k, k, Vector3(0.17 * s[1], 1.30, 0.72)]
+
+# 계단으로 가던 발소리가 내 등 바로 뒤에서 멈춘다. 방에서 가져간 사람의 목소리로 나를 부른다
+func lure(who: String, ids: Array, thought := "") -> void:
+	await lord.steps([Vector3(5.45, 8.1, HALL)], 0.80)
+	at_back = true
+	sfx.cut_air(true, 0.8)
+	await wait(1.8)
+	sfx.play("breath0", -15.0, Vector3(5.6, 9.9, 1.15), "Hall", 0.72)
+	await wait(1.3)
+	for i in ids.size():
+		await until(func(): return not turning)
+		sfx.play("breath1", -13.0, Vector3(5.6, 9.8, 1.10), "Hall", 0.80)
+		await aside(ids[i], Vector3(5.6, 9.8, 1.10), 1.5)
+		if i == 0 and thought != "":
+			say(thought)
+			await wait(2.6)
+	g.note("부르는 소리 끝 " + who)
+	await wait(2.4)
+	await settled()
+	sfx.play("coats", -14.0, Vector3(5.4, 9.2, 1.2), "Hall")
+	sfx.cut_air(false, 4.0)
+	await wait(1.0)
 
 func shut_door(at: Vector3, bus: String, db: float) -> void:
 	sfx.play("steel_shut", db, at, bus)

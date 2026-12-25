@@ -92,8 +92,20 @@ func _tick() -> void:
 		return
 	if h.black > 0.5:
 		return
-	if args.has("caught") and _beat() == "run" and g.act.fails < 1:          # 일부러 안 뛰고 잡혀 본다
+	if args.has("caught") and _beat() == ("lock" if args["caught"] == "lock" else "run") and g.act.fails < 1:          # 일부러 안 뛰거나(--caught) 열쇠를 안 끼우고(--caught=lock) 잡혀 본다
 		_idle(dt)
+		return
+	if args.has("back") and backs < int(args["back"]) and "at_back" in g.act and g.act.at_back and not g.act.turning:          # 등 뒤에 있을 때 돌아본다 --back=2
+		back_t += dt
+		if back_t > 0.8:
+			g.turn(Vector2(-2.2 * dt, 0))
+		return
+	if back_t > 0.0 and g.act.get("turning") == true:
+		back_t = 0.0
+		backs += 1
+	if args.has("face") and faces < 1 and _beat() == "chin":          # 턱이 들리는 대로 둔다
+		if g.pitch > -0.14:
+			faces += 1
 		return
 	if g.led:
 		aim = Vector2.ZERO
@@ -169,6 +181,9 @@ func _tick() -> void:
 	_walk(p, dt)
 
 # 첫째 밤에서 지금 벌어지는 일 (night1.gd)
+static var backs := 0
+static var faces := 0
+var back_t := 0.0
 func _beat() -> String:
 	return g.act.beat if "beat" in g.act else ""
 
@@ -183,7 +198,7 @@ func _night(dt: float) -> bool:
 	beat_t += dt
 	var a: Act = g.act
 	var see := {"isul": Vector3(2.35, 9.45, 0.64), "taeo": Vector3(9.25, 9.6, 0.64), "door": Vector3(5.8, 9.45, 0.0), "climb": Vector3(5.8, 9.3, 0.0), "enter": Vector3(6.05, 9.2, -0.4),
-		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "out": Vector3(5.6, 8.1, 0.25), "feet": Vector3(5.6, 8.1, 0.2), "bell": Vector3(5.8, 9.2, 0.0),
+		"listen": Vector3(5.8, 9.0 if fmod(beat_t, 12.0) < 7.0 else 8.12, 0.0), "down": Vector3(5.6, 8.1, 0.15), "out": Vector3(5.6, 8.1, 0.25), "feet": Vector3(5.6, 8.1, 0.2), "chin": Vector3(5.6, 8.1, 0.25), "bell": Vector3(5.8, 9.2, 0.0),
 		"below": Vector3(2.35, 9.4, 0.64) if fmod(beat_t, 14.0) < 6.0 else Vector3(5.8, 9.3, 0.0), "home": Vector3(2.35, 9.4, 0.3) if beat_t < 4.5 else Vector3(9.25, 9.4, 0.3)}
 	if g.act.get("cue") is Dictionary and g.act.cue.has("look"):
 		var c: Variant = g.act.cue["look"]
@@ -227,6 +242,8 @@ func _goal() -> String:
 		moved = true
 	if g.act.get("in_hand") != null and g.spots.keys().any(func(q): return String(q).begins_with("put:")):
 		return _put()
+	if args.has("ear") and g.spots.has("w205") and g.feet.y > 2.6:          # 205호가 있던 벽에 귀를 대 본다
+		return "w205"
 	if _beat() == "search":
 		var p := _plan()
 		return p[0] if p.size() else ""
@@ -402,7 +419,7 @@ func _idle(dt: float) -> void:
 	if g.room_dark and g.goals.is_empty() and g.zone_at(g.feet) == "room402":
 		_look(Vector3(5.8, 9.35, 0.0), dt, 1.3)
 		return
-	if g.free and not g.still:
+	if g.free and not g.still and not _beat() in ["run", "lock"]:
 		# 가까운 사람을 본다
 		for p in g.cast:
 			if p.visible and p.at.distance_to(g.feet) < 6.0 and p.walking():

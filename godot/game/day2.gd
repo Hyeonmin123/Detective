@@ -102,13 +102,92 @@ func d2_home(_first: bool) -> void:
 	g.lit(null)
 	room_door()
 	_light_loop()
+	_wall205(box)
 	await go_home_("402호로 올라가기")
+	g.unspot("w205")
 	g.send_off(isul)
 	g.layers(box, 4)
 	await unpack_food(box)
 	g.save["food"] = true
 	await lie_down("d2_me10")
 	await minded()
+
+# 2층을 지날 때, 205호 문이 있던 벽 안에서 누가 두드린다. 다가가서 귀를 대 볼 수 있다 (안 가도 된다)
+const W205 := Vector3(5.80, 4.15, 6.62)
+func _wall205(box: Node3D) -> void:
+	await until(func(): return g.feet.y > 1.9 and g.feet.y < 3.4 and g.zone_at(g.feet) == "villa")
+	if g.zone_at(g.feet) != "villa":
+		return
+	g.spot("w205", W205, "벽에 귀 대 보기", 1.75, 0.35, 9.0)
+	var told := false
+	var n := 0
+	while g.spots.has("w205"):
+		if g.feet.y > 4.6:                       # 그냥 올라가면 두드리는 소리도 그친다
+			g.unspot("w205")
+			return
+		if not did.has("w205") and lines_on == 0 and fmod(hud.clock, 4.2) < g.dt:
+			_bang(2 + n % 2, 0.42, -9.0)
+			n += 1
+			if n == 1:
+				hear("벽을 두드리는 소리", 2.4)
+				if not told:
+					told = true
+					say("d2_me11")
+		if did.has("w205"):
+			g.unspot("w205")
+			await _ear(box)
+			return
+		await tick()
+
+func _bang(n: int, gap: float, db: float, p := 0.72) -> void:
+	for i in n:
+		sfx.play("put_hard", db + randf_range(-1.5, 1.0), W205 + Vector3(randf_range(-0.3, 0.3), randf_range(-0.2, 0.2), 0.1), "Wall", p * randf_range(0.95, 1.05))
+		await wait(gap)
+
+# 귀를 댄다. 205호가 안에서 말을 걸다가, 저 말고 누가 또 있다고 하고는 소리가 끊긴다
+func _ear(box: Node3D) -> void:
+	g.free = false
+	var from := me()
+	var down := Transform3D(Basis(Vector3.UP, 0.4), Vector3(g.feet.x - 0.62, g.feet.y, g.feet.z + 0.02))
+	if g.box != null:                            # 소포를 옆에 내려놓는다
+		g.box = null
+		g.arms.release(box)
+		await glide(box, down, 0.55)
+		sfx.play("put_hard", -13.0, down.origin, "Hall")
+	var to := Vector3(W205.x - 0.22, from.y - 0.04, W205.z - 0.30)
+	g.seat = {"at": from}
+	g.lead(W205 + Vector3(0.9, -0.06, 0.0), 0.9)          # 벽에 귀를 붙이면 벽이 비스듬히 보인다
+	sfx.play("cloth", -16.0)
+	await slide(0.0, 1.0, 1.2, func(k): g.seat["at"] = from.lerp(to, k))
+	sfx.cut_air(true, 1.0)
+	await wait(1.4)
+	await _bang(2, 0.5, -6.0)
+	await wait(0.7)
+	await aside("d2_w1", W205, 0.6)
+	await line("d2_n6", null, 0.5)
+	await aside("d2_w2", W205, 1.0)
+	await wait(0.8)
+	sfx.play("keys", -8.0, W205 + Vector3(0.6, -0.4, 1.4), "Wall")
+	hear("벽 안에서 나는 열쇠 꾸러미 소리", 2.4)
+	await wait(1.8)
+	await aside("d2_w3", W205, 0.2)
+	# 마구 두드리다가 뚝 끊긴다
+	var soft: bool = hud.soft
+	for i in 9:
+		sfx.play("put_hard", (-6.0 + i * 0.6) if not soft else -14.0, W205 + Vector3(randf_range(-0.35, 0.35), randf_range(-0.3, 0.3), 0.1), "Wall", randf_range(0.66, 0.78))
+		g.shake = 0.06 if soft else 0.12 + 0.02 * i
+		await wait(0.24 - 0.012 * i)
+	sfx.play("coats", -7.0 if not soft else -14.0, W205 + Vector3(0, -0.2, 0.8), "Wall", 0.9)
+	await wait(2.6)
+	g.lead(W205, 0.8)
+	await slide(0.0, 1.0, 1.0, func(k): g.seat["at"] = to.lerp(from, k))
+	g.unlead()
+	g.seat = null
+	sfx.cut_air(false, 4.0)
+	say("d2_me12")
+	await wait(0.8)
+	await heave(box, 0.6)
+	g.free = true
 
 func parcel_() -> Node3D:
 	var w := Node3D.new()

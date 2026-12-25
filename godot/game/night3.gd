@@ -9,40 +9,17 @@ var lamp3: Light3D
 
 func n3(_first: bool) -> void:
 	hud.black = 1.0
-	await card("line", "셋째 밤", 2.4)
+	if skip == 0:
+		await card("line", "셋째 밤", 2.4)
 	await wake(3, _others3)
 	_knock()
 	await to_stand()
 	g.unspot("knock")
-	await wait(2.0)
-	beat = "door"
-	await three()
-	await up_stairs(true)
-	# 401호에 들어갔다 나온다
-	await lord.steps([Vector3(2.4, 8.1, 1.0)], 0.84)
-	await _visit("401", 2.35, 5.0)
-	await lord.steps([Vector3(5.2, 8.1, HALL)], 0.84)
-	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
-	await wait(1.4)
-	await go_into_mine()
-	lord.bus = "Wall"
-	lord.db = 0.0
-	lord.at = Vector3(5.9, 8.22, -0.7)
-	# 침대에 누워 내 책을 읽는다
-	await rummage("bed")
-	if not lost("books"):
-		for i in 3:
-			sfx.play("page", 3.0, Vector3(4.2, 8.9, -6.0), "Wall")
-			if i == 0:
-				hear("책장을 넘기는 소리", 2.4)
-			await wait([2.6, 3.1, 1.8][i])
-	await lord.steps([Vector3(5.8, 8.22, -1.2)], 0.82)
-	await wait(0.6)
-	# 내 방에서 나와 옆으로 간다
-	lord.hide_()
-	await walk_out([Vector3(6.30, 8.06, 0.90), Vector3(8.95, 8.06, 0.98)])
-	await until(func(): return not lord.body.walking(), 9.0)
-	await wait(2.6)
+	if skip < 3:                                 # 확인용: n3.3이면 태오의 문이 열리는 데부터
+		await _visits3()
+	else:
+		await three()
+		await lord.show_(Vector3(8.95, 8.06, 0.98), 0.0)
 	var in_ := Vector3(X3, 9.6, -0.9)
 	# 문이 열린 만큼 방의 불빛이 복도 바닥으로 새어 나온다
 	var d: Door = unit_door("403", X3, 8.1)
@@ -57,18 +34,19 @@ func n3(_first: bool) -> void:
 	await march([Vector3(9.18, 8.06, 0.35), Vector3(X3, 8.12, -0.75)], 0.6)      # 불이 켜진 403호 안으로 걸어 들어간다
 	lord.hide_()
 	await wait(1.2)
-	await line("n3_t1", in_, 1.6)
-	await line("n3_t2", in_, 0.7)
-	sfx.play("bat_fall", -7.0, Vector3(9.0, 8.2, -0.5), "Hall")
-	hear("방망이가 바닥에 떨어지는 소리", 2.4)
-	sfx.cut_air(true, 0.8)
-	await wait(6.5)
-	await line("n3_t3", in_, 1.8)
-	d.sec = 3.0
-	d.db = -13.0
-	d.shut()
+	if skip < 3:
+		await line("n3_t1", in_, 1.6)
+		await line("n3_t2", in_, 0.7)
+		sfx.play("bat_fall", -7.0, Vector3(9.0, 8.2, -0.5), "Hall")
+		hear("방망이가 바닥에 떨어지는 소리", 2.4)
+		sfx.cut_air(true, 0.8)
+		await wait(6.5)
+		await line("n3_t3", in_, 1.8)
+	await _drawn(d, spill)
 	await until(func(): return d.k == 0.0)
 	spill.visible = false
+	g.send_off(taeo)
+	g.send_off(g.folk["lord#3"])
 	await wait(1.6)
 	# 문 밑의 불빛이 천천히 가늘어진다
 	slide(0.0, 0.4, 14.0, func(k): _dread(k))
@@ -89,6 +67,114 @@ func n3(_first: bool) -> void:
 	lord.hide_()
 	wall("403")
 	await four_([[isul, "401", 2.35, 0.0]])
+
+# 401호와 내 방에 들렀다가 403호 앞에 선다
+func _visits3() -> void:
+	await wait(2.0)
+	beat = "door"
+	await three()
+	await up_stairs(true)
+	# 401호에 들어갔다 나온다
+	await lord.steps([Vector3(2.4, 8.1, 1.0)], 0.84)
+	await _visit("401", 2.35, 5.0)
+	await lord.steps([Vector3(5.2, 8.1, HALL)], 0.84)
+	at_back = true
+	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
+	await wait(1.9)
+	await go_into_mine()
+	lord.bus = "Wall"
+	lord.db = 0.0
+	lord.at = Vector3(5.9, 8.22, -0.7)
+	# 침대에 누워 내 책을 읽는다
+	await rummage("bed")
+	if not lost("books"):
+		for i in 3:
+			sfx.play("page", 3.0, Vector3(4.2, 8.9, -6.0), "Wall")
+			if i == 0:
+				hear("책장을 넘기는 소리", 2.4)
+			await wait([2.6, 3.1, 1.8][i])
+	await lord.steps([Vector3(5.8, 8.22, -1.2)], 0.82)
+	await wait(0.6)
+	# 내 방에서 나와 옆으로 간다
+	lord.hide_()
+	await walk_out([Vector3(6.30, 8.06, 0.90), Vector3(8.95, 8.06, 0.98)])
+	await until(func(): return not lord.body.walking(), 9.0)
+	await wait(2.6)
+
+# 태오가 문밖으로 뛰어나와 나를 본다. 열린 문 뒤에서 긴 소매 둘이 나와 태오를 감싸고 천천히 도로 데려간다. 다치게 하는 모습도 비명도 없다
+func _drawn(d: Door, spill: Light3D) -> void:
+	var q := await big("lord#3")
+	q.scale = Vector3.ONE * 1.04
+	q.stoop = 0.55
+	q.put(Vector3(X3 + 0.24, 8.18 - Place.SINK, -3.0), PI)
+	taeo = await g.bring("taeo", Vector3(X3 - 0.02, 8.18 - Place.SINK, -1.7), PI)
+	taeo.follow = false
+	taeo.solid = false
+	taeo.step_snd = "step_squeak"
+	taeo.step_db = -8.0
+	taeo.feel({"brow_sad": 0.6, "wide": 0.7})
+	taeo.speed = 2.5
+	taeo.way = PackedVector3Array([taeo.at, Vector3(X3 - 0.02, 8.10 - Place.SINK, 0.30), Vector3(X3 - 0.04, 8.10 - Place.SINK, 1.24)])      # 바깥으로 열린 문에 가리지 않게 난간까지 나온다
+	slide(float(g.seat["lim"]), 1.50, 0.6, func(k): g.seat["lim"] = k)
+	var look := func(): return taeo.eye_pos()
+	cue = {"look": look}
+	g.lead(look, 0.55 if not hud.soft else 1.0)
+	await until(func(): return not taeo.walking(), 4.0)
+	sfx.play("put_hard", -13.0 if not hud.soft else -20.0, Vector3(X3 - 0.1, 9.1, 1.5), "Hall")
+	taeo.eyes_on = me
+	taeo.turn_to = atan2(X3 - g.feet.x, 1.24 - g.feet.z)
+	g.lit(taeo, 0.62)
+	g.unlead()
+	g.fov_to = 38.0
+	Lord.rim(2.4)
+	var e := spill.light_energy
+	slide(0.0, 1.0, 2.6, func(k):
+		q.at.z = lerpf(-3.0, 0.60, k)
+		spill.light_energy = e * (1.0 - 0.45 * k))
+	await wait(0.35)
+	await aside("n3_t4", taeo, 0.2)
+	# 소매가 어깨 위로 넘어온다
+	q.stoop = 0.62
+	for s in [["L", 1.0], ["R", -1.0]]:
+		q.hand_to[s[0]] = [Vector3(-s[1], 0, 0.2), Vector3(0, 0, -1), 0.35]
+	slide(0.0, 1.0, 1.7, func(k):
+		for s in [["L", 1.0], ["R", -1.0]]:
+			q.arm[s[0]] = [k, k, Vector3(0.20 * s[1] - 0.20, 1.34, 0.66)])
+	sfx.play("coats", -9.0, Vector3(X3, 9.4, 0.1), "Hall")
+	hear("옷자락이 스치는 소리", 2.4)
+	await wait(0.8)
+	taeo.eyes_on = me
+	taeo.reach("R", 1.0, Vector3(-0.10, 1.32, 0.38))
+	await wait(1.3)
+	say("n3_me9")
+	await wait(1.0)
+	# 도로 들어간다. 발은 움직이지 않고 운동화 밑창만 바닥에 끌린다
+	var a := taeo.at
+	var b := q.at
+	hear("운동화가 바닥에 끌리는 소리", 2.6)
+	_drag()
+	taeo.turn_to = null
+	d.sec = 2.4
+	d.db = -13.0
+	slide(0.0, 1.0, 2.0, func(k): g.lit(taeo, 0.62 * (1.0 - k)))
+	await slide(0.0, 1.0, 3.4, func(k):
+		taeo.at = a.lerp(a + Vector3(0.03, 0.08, -2.1), k)
+		q.at = b.lerp(b + Vector3(0, 0, -2.1), k)
+		spill.light_energy = e * 0.55 * (1.0 - 0.85 * k)
+		if k > 0.08 and taeo.arm["R"][1] > 0.0:
+			taeo.reach("R", 0.0)
+		if k > 0.45 and d.want > 0.0:
+			d.shut())
+	g.lit(null)
+	Lord.rim(1.0)
+	g.fov_to = g.FOV
+	cue = {"look": Vector3(9.0, 8.3, 1.2)}
+	slide(1.50, 1.12, 2.0, func(k): g.seat["lim"] = k)
+
+func _drag() -> void:
+	for i in 4:
+		sfx.play("step_squeak", -9.0 - i * 2.0, Vector3(X3, 8.2, 1.2 - 0.5 * i), "Hall", 0.62)
+		await wait(0.72)
 
 # 태오는 복도에 없다. 문 밑으로 불빛이 샌다
 func _others3() -> void:

@@ -5,21 +5,24 @@ const STEPS := ["n2", "n2_ledger"]
 
 func n2(_first: bool) -> void:
 	hud.black = 1.0
-	await card("line", "둘째 밤", 2.4)
+	if skip == 0:
+		await card("line", "둘째 밤", 2.4)
 	await wake(2)
 	taeo.feel({"mouth_down": 0.2, "brow_sad": 0.2})
 	_missing()
 	await to_stand()
 	await wait(0.6)
-	beat = "isul"
-	await line("n2_i1", isul, 0.3)
-	beat = "door"
-	await wait(2.6)
+	if skip == 0:
+		beat = "isul"
+		await line("n2_i1", isul, 0.3)
+		beat = "door"
+		await wait(2.6)
 	await three()
 	await up_stairs()
 	await lord.steps([Vector3(2.4, 8.1, HALL)], 0.84)
 	say("n2_me1")
 	await lord.steps([Vector3(5.3, 8.1, HALL)], 0.84)
+	at_back = true
 	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
 	await wait(2.2)
 	await go_into_mine()
@@ -56,7 +59,8 @@ func n2(_first: bool) -> void:
 	under(false)
 	slide(0.42, 0.0, 3.0, func(k): _dread(k))
 	await wait(1.4)
-	await leave_mine()
+	# 사진에서 가져간 사람의 목소리가 등 뒤에서 나를 부른다
+	await leave_mine(func(): await lure("아빠", ["n2_d1", "n2_d2", "n2_d3"], "n2_me11"))
 	await wait(1.6)
 	things(3)
 	await four_([[isul, "401", 2.35, 0.0], [taeo, "403", 9.25, 0.7]])

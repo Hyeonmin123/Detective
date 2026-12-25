@@ -66,15 +66,33 @@ func setup(g, a: Dictionary) -> void:
 				p.set_layer(int(q["layer"]))
 			if q.get("look", false):
 				p.eyes_on = g.eye()
+			for s in q.get("hand", {}):         # 손끝 방향, 손바닥 방향, 구부린 만큼
+				var v: Array = q["hand"][s]
+				p.hand_to[s] = [Vector3(v[0][0], v[0][1], v[0][2]), Vector3(v[1][0], v[1][1], v[1][2]), float(v[2])]
 			for s in q.get("arm", {}):
 				var v: Array = q["arm"][s]
 				p.reach(s, 1.0, Vector3(v[0], v[1], v[2]))
 			p.mood = q.get("mood", p.mood)
+			p.stoop = float(q.get("stoop", 0.0))
+			p.scale = Vector3.ONE * float(q.get("scale", 1.0))
+			if q.get("black", false):         # 까만 덩어리로만 보이는 집주인
+				Lord.black(p, q.get("legs", false))
+				Lord.shod(p)
 			if q.has("hold"):
 				var o: Node3D = g.prop(q["hold"])
 				g.add_child(o)
 				g.layers(o, 4)
 				p.hold(o, "R", Person.GRIP)
+		for t in j.get("dim", {}):            # 등을 끈다 {"d3": 0}
+			g.place.dim(t, float(j["dim"][t]))
+		if j.has("dark"):
+			g.hall_dark = float(j["dark"])
+		if j.has("dread"):
+			g.dread = float(j["dread"])
+		for l in j.get("lamps", []):
+			var lp := Lamps.make(l)
+			lp.light_cull_mask = int(l.get("mask", 9))
+			g.place.add_child(lp)
 		g._mood(true)
 		for k in j.get("post", {}):          # 화면 효과 값을 바꿔 견주어 볼 때
 			(g.post.material as ShaderMaterial).set_shader_parameter(k, j["post"][k])

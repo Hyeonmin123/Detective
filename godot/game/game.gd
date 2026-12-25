@@ -166,7 +166,7 @@ func _ready() -> void:
 		Keep.dir = _args.get("savedir", "")
 	else:
 		_fit_window()
-	hud.busy_t = "불러오는 중"
+	hud.busy_t = "" if boot.begins_with("again:") else "불러오는 중"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# 셰이더는 여기서 먼저 만들어 둔다 (읽는 일꾼과 겹치지 않게)
@@ -195,6 +195,12 @@ func _ready() -> void:
 		var sh: Node = load("res://game/dev/shots.gd").new()
 		add_child(sh)
 		sh.setup(self, _args)
+		return
+	if boot.begins_with("again:"):          # 붙잡혀서 그 시각으로 되돌아간다
+		var b1 := boot
+		boot = ""
+		hud.busy_t = ""
+		start(b1)
 		return
 	if boot != "" or _args.has("at"):
 		var b: String = boot if boot != "" else _args["at"]
@@ -242,6 +248,10 @@ func start(slot: String) -> void:
 		save = Keep.read("auto")
 		from = save.get("at", "")
 		player_name = save.get("name", "")
+	elif slot.begins_with("again:"):
+		from = slot.substr(6)
+		save = kept
+		player_name = save.get("name", "")
 	elif slot.begins_with("at:"):
 		from = slot.substr(3)
 	else:
@@ -276,6 +286,14 @@ func _act(i: int) -> void:
 		a.setup(self)
 		_acts[i] = a
 	act = _acts[i]
+
+# 붙잡혔다. 이 밤에 있던 일을 모두 지우고 at에서 다시 시작한다. 부른 쪽은 여기서 끝난다
+static var kept := {}
+func again(at: String) -> void:
+	note("== 다시 " + at)
+	kept = save.duplicate(true)
+	boot = "again:" + at
+	get_tree().reload_current_scene.call_deferred()
 
 func _play(from: String) -> void:
 	var i := 0
@@ -492,6 +510,7 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	q.hand_to.clear()
 	q.wave = 0.0
 	q.palm = 0.0
+	q.stoop = 0.0
 	q.stoop = 0.0
 	q.talk = 0.0
 	q.set_layer(8)
@@ -874,15 +893,18 @@ func turn(d: Vector2) -> void:
 	yaw = wrapf(yaw - d.x, -PI, PI)
 	pitch = clampf(pitch - d.y, -1.35, 1.25)
 	if seat != null and seat.has("lim"):
-		var over := absf(wrapf(yaw - float(seat["yaw"]), -PI, PI)) - float(seat["lim"])
+		var off := wrapf(yaw - float(seat["yaw"]), -PI, PI)
+		var over := absf(off) - float(seat["lim"]) - float(seat.get("give", 0.0))
 		if over > 0.0:
 			seat["push"] = float(seat.get("push", 0.0)) + over
+			seat["side"] = signf(off)
 		_within()
 
 # 앉거나 문 앞에 섰을 때 고개가 도는 만큼. lo와 hi는 아래와 위로 보는 끝
 func _within() -> void:
 	var c: float = seat["yaw"]
-	yaw = wrapf(c + clampf(wrapf(yaw - c, -PI, PI), -float(seat["lim"]), float(seat["lim"])), -PI, PI)
+	var lim := float(seat["lim"]) + float(seat.get("give", 0.0))
+	yaw = wrapf(c + clampf(wrapf(yaw - c, -PI, PI), -lim, lim), -PI, PI)
 	pitch = clampf(pitch, float(seat.get("lo", -1.0)), float(seat.get("hi", 0.7)))
 
 # ---------- 누를 것 ----------

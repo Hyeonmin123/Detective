@@ -5,7 +5,8 @@ const STEPS := ["n4", "n4_ledger"]
 
 func n4(_first: bool) -> void:
 	hud.black = 1.0
-	await card("line", "넷째 밤", 2.4)
+	if skip == 0:
+		await card("line", "넷째 밤", 2.4)
 	await wake(4)
 	await to_stand()
 	await wait(2.0)
@@ -29,6 +30,7 @@ func n4(_first: bool) -> void:
 	await wait(8.0)
 	its.visible = true
 	sfx.cut_air(true, 1.5)
+	at_back = true
 	say("n4_me2")
 	slide(0.0, 0.5, 9.0, func(k): _dread(k))
 	# 내가 숨을 쉬면 그것도 숨을 쉰다
@@ -40,6 +42,9 @@ func n4(_first: bool) -> void:
 		if i > 0:
 			sfx.play("breath1", -19.0, Vector3(5.7, 10.4, 1.5), "Hall", 0.72)
 		await wait(2.6 + 0.5 * i)
+	await until(func(): return not turning)
+	await _hold_face(its)
+	await settled()
 	slide(1.0, 0.0, 2.5, func(k): _shine(k))
 	sfx.cut_air(false, 4.0)
 	slide(0.5, 0.15, 4.0, func(k): _dread(k))
@@ -69,10 +74,28 @@ func n4(_first: bool) -> void:
 	under(false)
 	await wait(1.2)
 	_eaten()
-	await leave_mine()
+	await leave_mine(func(): await lure("엄마", ["n4_mo1", "n4_mo2", "n4_mo3"]))
 	await wait(1.6)
 	await four_([[isul, "401", 2.35, 0.0]])
 	slide(0.15, 0.0, 1.0, func(k): _dread(k))
+
+# 비친 그것이 바짝 다가와 두 손을 내 얼굴 양옆으로 내민다. 진짜 손도 눈 옆으로 들어온다. 닿지는 않고 얼굴 크기를 잰다
+func _hold_face(its: Person) -> void:
+	var from := its.at
+	var to: Vector3 = g.place.sole(STAND) + Vector3(0, 0, 0.36)
+	sfx.play("coats", -13.0, Vector3(5.5, 9.4, 1.2), "Hall")
+	slide(0.0, 0.3, 3.0, func(k): its.stoop = k)
+	await slide(0.0, 1.0, 3.0, func(k): its.at = from.lerp(to, k))
+	await until(func(): return not turning)
+	slide(0.3, 1.0, 2.6, func(k): cup(its, k))
+	await hands_on(true, 2.6)
+	hear("바로 귀 옆에서 옷자락이 스치는 소리", 2.4)
+	sfx.play("cloth", -13.0, Vector3(5.3, 9.6, 0.7), "Hall")
+	await wait(3.4)
+	say("n4_me10")
+	await wait(3.6)
+	slide(1.0, 0.0, 1.4, func(k): cup(its, k))
+	await hands_on(false, 1.6)
 
 func _shine(k: float) -> void:
 	if is_instance_valid(mirror):

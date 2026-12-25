@@ -43,7 +43,7 @@ func press(id: String) -> void:
 # ---------- 말 ----------
 # 대사는 art/voice/lines.json에 적고 이름으로 부른다. 말로 읽는 것은 라디오와 안내 방송뿐이다 [확정 2026-12-25].
 # 다른 사람의 말은 글로 나오고, 그때 숨이나 짧은 소리가 하나 난다 (art/voice/make.py, short.py)
-const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "moon": "문 씨", "mom": "엄마", "han": "남학생", "new": "새 세입자", "radio": "라디오", "bus": "안내 방송"}
+const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "moon": "문 씨", "mom": "엄마", "dad": "아빠", "r205": "205호", "han": "남학생", "new": "새 세입자", "radio": "라디오", "bus": "안내 방송"}
 var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/lines.json"))
 # 짧은 소리의 길이와 입 움직임. lines.json의 "s"가 그 이름이다
 var book_s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/short.json"))

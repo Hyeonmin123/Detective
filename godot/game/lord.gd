@@ -1,6 +1,7 @@
-# 집주인. 여섯째 밤까지 발만 보인다. 한 걸음마다 신발이 다르다
+# 집주인. 얼굴은 여섯째 밤까지 까맣기만 하다. 한 걸음마다 신발이 다르다
 #   steps  모습 없이 발소리만 옮겨 간다
 #   show_  모델을 세운다. 등이 닿지 않는 겹에 두어서 몸은 까만 덩어리로만 보이고, 신발에만 빛이 닿는다
+#   black  다른 사람 모델을 같은 까만 덩어리로 만든다 (등 뒤에 선 것, 지하에서 쫓아오는 것)
 class_name Lord
 extends RefCounted
 
@@ -56,16 +57,26 @@ static var _black: ShaderMaterial
 const RIM := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
+uniform vec3 tint = vec3(0.30, 0.37, 0.45);
+uniform float k = 1.0;                      // 바로 앞에 왔을 때는 테두리를 조금 밝힌다
 void fragment() {
 	vec3 n = normalize(NORMAL);
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
 	float r = pow(1.0 - clamp(abs(dot(n, VIEW)), 0.0, 1.0), 2.2);
 	float side = 0.40 + 0.35 * dot(n, up) + 0.25 * abs(n.x);
-	vec3 c = vec3(0.006, 0.008, 0.010) + vec3(0.30, 0.37, 0.45) * r * side + vec3(0.045, 0.054, 0.066) * max(0.0, dot(n, normalize(up + vec3(0.7, 0.0, 0.3))));
+	vec3 c = vec3(0.006, 0.008, 0.010) * k + k * tint * r * side + tint * 0.15 * max(0.0, dot(n, normalize(up + vec3(0.7, 0.0, 0.3))));
 	ALBEDO = c;
 }
 """
 static var _none: StandardMaterial3D
+
+static func rim(k: float) -> void:
+	if _black:
+		_black.set_shader_parameter("k", k)
+
+static func tint(c := Vector3(0.30, 0.37, 0.45)) -> void:
+	if _black:
+		_black.set_shader_parameter("tint", c)
 
 func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID") -> void:
 	var g = a.g
@@ -73,6 +84,13 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 	body.solid = false
 	body.follow = false
 	body.set_layer(g.DARK)
+	black(body, legs)
+	shoe("L", left)
+	shoe("R", right)
+	if not body.foot.is_connected(_foot):
+		body.foot.connect(_foot)
+
+static func black(q: Person, legs := false) -> void:
 	if _black == null:
 		var sh := Shader.new()
 		sh.code = RIM
@@ -82,7 +100,7 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 		_none.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		_none.albedo_color = Color(0, 0, 0, 0)
-	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
+	for mi: MeshInstance3D in q.find_children("*", "MeshInstance3D", true, false):
 		var k := String(mi.name)
 		if k.contains("PAPER"):                      # 얼굴 자리도 까만 덩어리로만 보인다
 			mi.visible = not legs
@@ -99,10 +117,12 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 				var m: Material = mi.get_meta("m%d" % i)
 				var nm: String = m.resource_name
 				mi.set_surface_override_material(i, m if legs and nm in LEGS else (_none if legs and nm in SKIRT else _black))
-	shoe("L", left)
-	shoe("R", right)
-	if not body.foot.is_connected(_foot):
-		body.foot.connect(_foot)
+
+# 한 짝씩 정해 신긴다 (발소리와 이어지지 않는 모델)
+static func shod(q: Person, l := "DRESS", r := "KID") -> void:
+	for e in [["L", l], ["R", r]]:
+		for mi: MeshInstance3D in q.find_children("LORD_SHOE_" + e[0] + "_*", "MeshInstance3D", true, false):
+			mi.visible = String(mi.name).ends_with("_" + e[1])
 
 # 옷과 얼굴 사진까지 다 보이게 세운다 (여섯째 밤부터)
 func seen(p: Vector3, yaw: float, layer: int) -> void:

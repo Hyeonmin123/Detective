@@ -20,7 +20,7 @@ cd art && npm install && node export_se.mjs
 | `game/deep.gd` | 다섯째 날의 지하 보관실 [초안] |
 | `game/ending.gd` | 결말 1~3(`end1`, `end2`, `end3`)과 '그리고, 오후'(`pm`) [초안]. 네 번째 결말은 `night7.gd`의 `e4`부터다 |
 | `game/mirror.gd` | 철문과 유리에 비치는 모습 |
-| `game/lord.gd` | 집주인. 걸음마다 신발이 바뀌고, 몸은 까맣게 보인다 |
+| `game/lord.gd` | 집주인. 걸음마다 신발이 바뀌고, 몸은 까맣게 보인다. `Lord.black(사람)`은 다른 모델도 같은 까만 덩어리로 만들고, `rim`과 `tint`는 테두리의 밝기와 빛깔이다 |
 | `game/bus.gd` | 막차. 흐르는 길, 흔들리는 손잡이, 벨, 뒷문 |
 | `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
 | `game/door.gd` | 여닫는 문 |
@@ -32,7 +32,8 @@ cd art && npm install && node export_se.mjs
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
 
 - 대사는 `art/voice/lines.json`에 적고 `say("bus_me1")`, `line("office_b1", bae)`처럼 이름으로 부른다. 말로 읽는 것은 라디오와 안내 방송뿐이고, 다른 사람은 `lines.json`의 `s`에 적은 짧은 소리(`art/voice/short.py`)만 낸다. 글을 고친 뒤에는 `make.py`를 돌린다. 내 말(`me`)은 목소리 없이 자막만 나온다.
-- 화면을 이끄는 것(`g.lead`)은 냉장고 앞 놀람 몇 초에만 쓴다. 나머지는 늘 `g.free = true`로 두고, 할 일과 혼잣말로 이끈다.
+- 밤에 집주인이 등 뒤에 있는 동안은 `at_back = true`로 둔다. 그때 고개를 끝까지 밀면 `turned()`가 불려 뒤를 보게 되고, 같은 밤에 두 번이면 `g.again("n2.1")`처럼 그 밤의 앞 토막으로 되돌아간다. 다음 일로 넘어가기 전에는 `await settled()`로 돌아보기가 끝나기를 기다린다. 붙잡는 모습은 모두 `loom()` 하나로 만든다.
+- 화면을 이끄는 것(`g.lead`)은 몇 초짜리 중요한 순간에만 쓴다(냉장고 앞, 뛰쳐나온 태오, 붙잡힐 때, 지하 문 앞). 나머지는 늘 `g.free = true`로 두고, 할 일과 혼잣말로 이끈다.
 - 장소 모델을 고치면 바닥도 다시 뽑는다: `godot --headless --path godot -s game/dev/walk.gd -- villa`
 - 「세」의 글꼴: 제목과 계약서는 Nanum Myeongjo, 손으로 쓴 이름은 Nanum Pen Script. 둘 다 SIL OFL 1.1이고 조건은 `game/fonts/`에 있다.
 
@@ -49,7 +50,7 @@ cd art && npm install && node export_se.mjs
 | 위 명령에서 `--keys=own` | 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다 |
 | `game/dev/resume.sh 빈폴더 --at=bus "--own=세 시"` 다음에 `game/dev/resume.sh --each 그폴더` | 저장되는 자리마다 '이어 하기'로 켜서 다음 저장까지 가 본다 |
 
-앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다. 물건은 `--spots=clock:bath1,photo:closet2`로 자리를, `--lost=clock`으로 잃은 것을 정하고, `--hide`는 이삿짐을 옷장과 욕실에 놓고, `--move=clock`은 저녁에 하나를 옮겨 본다.
+앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다. 물건은 `--spots=clock:bath1,photo:closet2`로 자리를, `--lost=clock`으로 잃은 것을 정하고, `--hide`는 이삿짐을 옷장과 욕실에 놓고, `--move=clock`은 저녁에 하나를 옮겨 본다. `--back=2`는 등 뒤에 집주인이 있을 때 일부러 돌아보고, `--face`는 턱이 들리는 대로 두고, `--ear`는 205호 벽에 귀를 대고, `--caught`와 `--caught=lock`은 지하에서 일부러 잡힌다. `--at=n3.3`처럼 점 뒤에 숫자를 붙이면 그 밤의 중간 토막부터 한다.
 
 목소리와 효과음을 한꺼번에 들어 보려면 `python art/sound_se/bundle.py 폴더`로 묶는다. `들어보기.html` 하나로 모두 들을 수 있다.
 

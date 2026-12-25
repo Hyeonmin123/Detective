@@ -386,8 +386,16 @@ func deep_run(first: bool) -> void:
 	if first:
 		await down(Vector3(13.6, 0, -23.7), -PI / 2, Vector3(13.2, 0, -22.95))
 		isul.eyes_on = me
+		if skip >= 2:                             # 확인용: 문 앞에서 시작한다
+			g.feet = g.place.ground(Vector3(-0.1, 1.33, 2.35))
+			g.eye_y = g.feet.y
+			g.yaw = PI
+			isul.put(g.place.sole(Vector3(0.42, 1.33, 2.62)), PI)
 		g.free = true
 		await fade(0.0, 1.0)
+	if skip >= 2:
+		await _chase(true)
+		return
 	var bae: Person = await g.bring("bae", g.place.sole(Vector3(8.6, 0, -23.7)), -PI / 2)
 	bae.solid = false
 	bae.follow = false
@@ -438,25 +446,45 @@ func deep_run(first: bool) -> void:
 	await said("d5_me7", 0.0)
 	if bae in g.cast and not in_view(bae.eye_pos(), 0.9):     # 벌써 모퉁이를 돌아 보이지 않는다
 		g.send_off(bae)
+		_shut_up()
+		await wait(1.6)
+	await _chase(false)
+
+func _chase(at_door: bool) -> void:          # at_door: 문 앞까지 갔다가 잡혔으면 문 앞에서 다시 한다
 	g.speed_k = 2.0
-	tail_fast = 3.2
-	beat = "run"
+	g.send_off(await big("lord#3"))
+	Lord.tint(Vector3(0.40, 0.31, 0.19))          # 누런 전구 밑이라 테두리도 누렇다
+	lord = Lord.new(self)
+	lord.day = 5
+	untail(isul)
 	did.erase("up")
 	while true:
 		caught = false
-		_bulbs()
-		hear("전구가 꺼지는 소리", 2.0)
-		tail(isul, 1.1)
-		g.spot("up", Vector3(0.0, 2.45, 2.95), "올라가기", 2.2, 0.6, 40.0)
-		task("계단까지 뛰기", ["up"])
-		await until(func(): return did.has("up") or caught)
-		g.unspot("up")
-		done()
+		beat = "run"
+		if not at_door:
+			_hunt(36.6)
+			isul.solid = false
+			isul.eyes_on = null
+			isul.go(g.place.ground(Vector3(0.42, 1.33, 2.62)), 3.0, 0.0)
+			g.spot("up", DOOR_UP, "문 열기", 1.35, 0.5, 40.0)
+			task("계단까지 뛰기", ["up"])
+			await until(func(): return did.has("up") or caught)
+			g.unspot("up")
+			done()
+			at_door = not caught
+		else:
+			_hunt(24.0)
+		if not caught:
+			await _keys()
 		if not caught:
 			break
-		await _caught()
+		await _caught(at_door)
+	hunting = false
+	isul.eyes_on = me
+	g.send_off(lord.body)
+	lord.body = null
+	Lord.tint()
 	beat = ""
-	bulbs_on = false
 	g.free = false
 	untail(isul)
 	g.speed_k = 1.0
@@ -470,40 +498,174 @@ func _bae_out(b: Person) -> void:
 	await b.go(g.place.ground(Vector3(0.05, 1.33, 2.55)), 1.35)
 	if not b in g.cast:
 		return
-	sfx.play("steel_shut", -12.0, Vector3(0, 2.4, 2.9), "Hall")
+	_shut_up()
 	g.send_off(b)
 
-# 어둠에 따라잡혔다. 발소리가 바로 뒤까지 와서 멈추고 화면이 까매진다. 쫓기기 시작한 곳에서 다시 뛴다
+func _shut_up() -> void:
+	sfx.play("steel_shut", -4.0, Vector3(0, 2.4, 2.9), "Hall")
+	hear("멀리서 철문이 닫히는 소리", 2.4)
+	g.note("위층 문 닫힘")
+
+const DOOR_UP := Vector3(0.0, 2.45, 2.95)
+
+# 문은 닫히면 저절로 잠긴다. 꾸러미의 열쇠를 하나씩 끼워 보는 동안 그것이 긴 통로를 걸어온다
+func _keys() -> void:
+	beat = "lock"
+	g.spot("lock", DOOR_UP, "열쇠 끼워 보기", 1.5, 0.55, 12.0)
+	sfx.play("steel_lock", -9.0, DOOR_UP, "Hall")
+	isul.eyes_on = me
+	aside("d5_i21", isul)
+	_glimpse()
+	for i in 3:
+		task("맞는 열쇠 찾기", ["lock"])
+		did.erase("lock")
+		await until(func(): return did.has("lock") or caught)
+		g.note("열쇠 %d 나 %s 집주인 %s" % [i, g.feet.snapped(Vector3.ONE * 0.1), lord.body.at.snapped(Vector3.ONE * 0.1)])
+		if caught:
+			break
+		g.spots["lock"]["on"] = false
+		sfx.play("keys", -6.0, DOOR_UP + Vector3(0.2, -0.4, -0.1), "Hall")
+		if i == 0:
+			hear("열쇠를 고르는 소리", 1.8)
+		await until(func(): return caught, 1.15)
+		if caught:
+			break
+		sfx.play("steel_lock", -10.0 if i < 2 else -2.0, DOOR_UP, "Hall", 1.1 if i < 2 else 1.0)
+		await until(func(): return caught, 0.45)
+		if caught:
+			break
+		if i < 2:
+			say("d5_me10")
+			g.spots["lock"]["on"] = true
+			g.spots["lock"]["label"] = "다른 열쇠 끼워 보기"
+	g.unspot("lock")
+	done()
+
+# 계단 밑까지 왔을 때 이설이 내 어깨 너머를 본다. 나도 한 번 돌아보게 된다. 윗부분은 천장에 가려 신발과 옷자락부터 보인다
+var slow := 1.0
+func _glimpse() -> void:
+	slow = 1.0
+	await until(func(): return caught or beat != "lock" or (lord.body.visible and lord.body.at.z > -3.3 and absf(lord.body.at.x) < 1.0))
+	if caught or beat != "lock":
+		return
+	isul.eyes_on = func(): return lord.body.at + Vector3(0, 1.4, 0) if lord.body else me()
+	g.note("돌아보게 됨")
+	if in_view(lord.body.at + Vector3(0, 0.8, 0), 0.75):
+		return
+	slow = 0.45
+	g.lead(func(): return lord.body.at + Vector3(0, 0.95, 0), 0.32 if not hud.soft else 0.7)
+	await until(func(): return caught, 1.75)
+	slow = 1.0
+	if caught:
+		return
+	g.lead(DOOR_UP, 0.35)
+	await until(func(): return caught, 0.5)
+	if not caught:
+		g.unlead()
+
+# 붙잡혔다. 쫓기기 시작한 곳이나 문 앞에서 다시 한다
 var caught := false
 var fails := 0
-func _caught() -> void:
+func _caught(at_door: bool) -> void:
 	fails += 1
 	g.note("잡힘 %d" % fails)
-	untail(isul)
-	var back: Vector3 = g.cam.global_basis.z * Vector3(1, 0, 1)
-	for i in 4:
-		sfx.play("step_dress", -8.0 + i * 2.5, me() + back.normalized() * (4.2 - i * 1.1) - Vector3(0, 1.2, 0), "Hall")
-		await wait(0.34)
-	hear("바로 뒤에서 멈춘 발소리", 2.4)
+	hunting = false
 	g.free = false
-	await fade(1.0, 0.35)
-	sfx.play("breath1", -6.0)
+	mind.clear()
+	var d: Vector3 = lord.body.at - g.feet
+	lord.body.visible = false
+	lord.body.way = PackedVector3Array()
+	d.y = 0.0
+	d = d.normalized() if d.length() > 0.05 else Vector3(0, 0, -1)
+	var y: float = lord.body.at.y - g.feet.y
+	await loom(g.feet + d * 1.05 + Vector3(0, y, 0), g.feet + d * 0.62 + Vector3(0, y, 0), 0.4)
+	g.unlead()
+	sfx.play("keys", -14.0, g.feet + Vector3(0, 1.0, 0), "Hall")
 	await wait(1.9)
 	for i in 12:
-		_bulb(i, true)
-	g.place.dim("boxkit", 1.0)
-	g.place.dim("box403", 1.0)
-	g.feet = g.place.ground(Vector3(13.6, 0, -23.7))
+		_bulb(i, not at_door or i < 8)
+	if not at_door:
+		g.place.dim("boxkit", 1.0)
+		g.place.dim("box403", 1.0)
+	g.feet = g.place.ground(Vector3(-0.1, 1.33, 2.35) if at_door else Vector3(13.6, 0, -23.7))
 	g.eye_y = g.feet.y
-	g.yaw = PI / 2
+	g.yaw = PI if at_door else PI / 2
 	g.pitch = 0.0
-	isul.put(g.place.sole(Vector3(12.6, 0, -22.95)), -PI / 2)
+	isul.put(g.place.sole(Vector3(0.42, 1.33, 2.62) if at_door else Vector3(12.6, 0, -22.95)), PI if at_door else PI / 2)
+	sfx.cut_air(false, 1.5)
 	await wait(0.3)
 	g.free = true
 	await fade(0.0, 0.5)
 
-# 안쪽부터 하나씩 꺼진다. 내가 지나온 만큼 따라오고, 서 있으면 앞지른다
-var bulbs_on := false
+# 맨 안쪽 선반 앞에서 집주인이 걸어 나와 쫓아온다. 그것이 밑으로 지나가는 전구마다 꺼진다. 얼굴은 까맣다.
+# from: 처음 서는 자리 (계단 밑에서 잰 길이)
+const PACE := 1.62
+var hunting := false
+static func _at_way(w: float) -> Vector3:
+	return Vector3(w - 22.5, 0, -23.6) if w > 23.6 else Vector3(0, 0, -minf(w, 23.6))
+
+func _hunt(from: float) -> void:
+	hunting = true
+	var q := await big("lord#3")
+	q.scale = Vector3.ONE
+	q.visible = false
+	lord.body = q
+	lord.bus = "Hall"
+	lord.db = -5.0
+	if not q.foot.is_connected(lord._foot):
+		q.foot.connect(lord._foot)
+	var at_ := [1.4, 4.3, 7.2, 10.1, 13.0, 15.9, 18.8, 21.7, 23.9, 29.4, 34.1, 36.6]
+	var i := 11
+	var off := func(n: int):
+		var p := Vector3(0, 2.1, -at_[n]) if n < 8 else Vector3(at_[n] - 22.5, 2.4, -23.6)
+		sfx.play("lamp_off", -5.0, p, "Hall", 1.25)
+		_bulb(n, false)
+		if n == 10:
+			g.place.dim("boxkit", 0.0)
+			sfx.hush_near("gas")
+		if n == 9:
+			g.place.dim("box403", 0.0)
+	if from > 30.0:
+		off.call(11)
+		i = 10
+		hear("전구가 꺼지는 소리", 2.0)
+		await wait(1.0)
+		aside("d5_i20", isul)
+		await until(func(): return _way(g.feet) < 33.2, 5.5)          # 내가 선반 앞을 떠나면 그 자리에 와 선다
+	else:
+		while at_[i] > from - 0.5:
+			i -= 1
+	if not hunting or g.place == null or g.place.key != "basement":
+		return
+	q.put(_at_way(from) - Vector3(0, Place.SINK, 0), PI / 2)
+	q.visible = true
+	q.eyes_on = me
+	g.note("집주인이 나타남 %s 나 %s" % [q.at.snapped(Vector3.ONE * 0.1), g.feet.snapped(Vector3.ONE * 0.1)])
+	var w := PackedVector3Array([q.at])
+	if from > 23.6:
+		w.append(Vector3(0.0, -Place.SINK, -23.6))
+	w.append(Vector3(0.0, -Place.SINK, 0.10))
+	w.append(Vector3(0.0, 1.33 - Place.SINK, 1.95))
+	w.append(Vector3(0.0, 1.33 - Place.SINK, 2.4))
+	q.way = w
+	sfx.play("coats", -6.0, q.at + Vector3(0, 1.5, 0), "Hall")
+	var t := 0.0
+	while hunting and g.place and g.place.key == "basement" and q in g.cast:
+		t += g.dt
+		var pos := _way(q.at) if q.at.z < 0.0 else 0.0
+		q.speed = (lerpf(0.85, PACE, minf(1.0, t / 5.0)) if beat == "run" else 1.18 * slow) * pow(0.92, fails)
+		q.stoop = clampf((1.6 - pos) / 1.6, 0.0, 1.0) * 0.55
+		if i >= 0 and pos < at_[i] + 0.8:
+			off.call(i)
+			i -= 1
+		if Vector2(q.at.x - g.feet.x, q.at.z - g.feet.z).length() < 1.30:
+			g.note("따라잡힘 %s 나 %s" % [q.at.snapped(Vector3.ONE * 0.1), g.feet.snapped(Vector3.ONE * 0.1)])
+			caught = true
+			hunting = false
+			return
+		await tick()
+
+# 계단 밑에서 잰 길이
 func _way(p: Vector3) -> float:
 	return 22.5 + p.x if p.x > 1.3 or p.z < -22.4 else -p.z
 
@@ -513,25 +675,3 @@ func _bulb(i: int, on: bool) -> void:
 		if not m.has_meta("e0"):
 			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
 		m.set_shader_parameter("emission_energy", float(m.get_meta("e0")) if on else 0.0)
-
-func _bulbs() -> void:
-	bulbs_on = true
-	var at_ := [1.4, 4.3, 7.2, 10.1, 13.0, 15.9, 18.8, 21.7, 23.9, 29.4, 34.1, 36.6]
-	for i in range(11, -1, -1):
-		var t := 0.0
-		while t < 0.35 or (_way(g.feet) > at_[i] - 1.9 and t < 2.3):
-			t += await tick()
-			if g.place == null or g.place.key != "basement" or not bulbs_on:
-				return
-		if _way(g.feet) > at_[i] + 5.5 and beat == "run":          # 어둠이 나를 한참 앞질렀다
-			bulbs_on = false
-			caught = true
-			return
-		var p := Vector3(0, 2.1, -at_[i]) if i < 8 else Vector3(at_[i] - 22.5, 2.4, -23.6)
-		sfx.play("lamp_off", -5.0, p, "Hall", 1.25)
-		_bulb(i, false)
-		if i == 10:
-			g.place.dim("boxkit", 0.0)
-			sfx.hush_near("gas")
-		if i == 9:
-			g.place.dim("box403", 0.0)

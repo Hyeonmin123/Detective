@@ -21,6 +21,7 @@ func set_up() -> void:
 func night1(_first: bool) -> void:
 	await set_up()
 	await neighbours()
+	await wake_lord()
 	await alarm_()
 	_door_loop(door402, "402")
 	g.spot("402", Vector3(6.17, 9.1, -0.02), "문 열기", 1.6, 0.16, 9.0)
@@ -51,6 +52,7 @@ func hour(first: bool) -> void:
 	if first:
 		await set_up()
 		await neighbours()
+		await wake_lord()
 		set_stand()
 		g.yaw = 0.0
 		g.pitch = 0.0
@@ -63,6 +65,9 @@ func hour(first: bool) -> void:
 		lord = Lord.new(self)
 		door402.open_a = 1.42                          # 이 한 시간 동안은 안으로 열린다
 	_push_loop()
+	if taken:                                          # 붙잡혔다가 되돌아왔다
+		taken = false
+		say("again_me1")
 	if skip == 0:
 		beat = "isul"
 		await wait(1.4)
@@ -143,10 +148,13 @@ func climb() -> void:
 	await wait(1.1)
 	lord.db = -11.0
 	await lord.steps([Vector3(5.1, 8.1, HALL)], 0.86)
+	back_to = 2
+	at_back = true
 	sfx.play("coats", -15.0, Vector3(5.3, 9.0, HALL), "Hall")
 	await wait(2.1)
 	sfx.play("keys", -19.0, Vector3(5.4, 9.0, HALL), "Hall")
 	await wait(1.4)
+	await settled()
 	await lord.steps([Vector3(7.4, 8.1, HALL)], 0.86)
 	await wait(1.4)
 	await lord.steps([Vector3(2.5, 8.1, HALL)], 0.80)
@@ -166,9 +174,11 @@ func climb() -> void:
 	await wait(0.7)
 	lord.at = Vector3(2.6, 8.1, HALL)
 	await lord.steps([Vector3(5.7, 8.1, HALL + 0.05)], 0.88)
+	at_back = true
 	await wait(1.8)
 
 func my_room() -> void:
+	await settled()
 	beat = "enter"
 	# 밖으로 열리던 문이 안으로 열린다. 까만 옷자락이 오른쪽을 스치고 들어간다
 	door402.sec = 2.4
@@ -257,9 +267,10 @@ func come_out() -> void:
 	lord.body.turn_to = PI
 	g.note("발 앞에 멈춤")
 	sfx.play("coats", -20.0, Vector3(5.5, 9.2, 0.4), "Hall")
-	await wait(3.6)
+	await wait(2.6)
+	await chin(foot_lamp)
 	sfx.play("keys", -24.0, Vector3(5.5, 9.0, 0.35), "Hall")
-	await wait(3.8)
+	await wait(2.4)
 	# 403호로 간다
 	lord.body.turn_to = null
 	march([Vector3(5.95, 8.06, 0.52), Vector3(6.9, 8.06, 0.85), Vector3(9.05, 8.06, 0.95)], 0.72)
@@ -287,6 +298,69 @@ func come_out() -> void:
 	lord.bus = "Deep"
 	lord.db = -8.0
 	await lord.steps([Vector3(-2.3, 6.75, 2.3)], 0.66, 0.66)
+
+# 위에서 큰 손이 내려와 내 턱을 들어 올린다. 고개를 숙이고 버티면 놓아준다. 얼굴이 보일 만큼 들리면 붙잡힌다
+const FACE := -0.12
+func chin(foot_lamp: Light3D) -> void:
+	beat = "chin"
+	back_to = 4
+	var q: Person = lord.body
+	var soft: bool = hud.soft
+	for s in [["L", 1.0], ["R", -1.0]]:
+		q.hand_to[s[0]] = [Vector3(0, 0.35, 1), Vector3(0, 1, 0), 0.25]
+	var put := func(k: float, up: float):
+		for s in [["L", 1.0], ["R", -1.0]]:
+			q.arm[s[0]] = [k, k, Vector3(0.15 * s[1], lerpf(1.52, 1.29, k) + 0.10 * up, 0.40 - 0.10 * up)]
+	sfx.play("coats", -13.0, Vector3(5.5, 9.4, 0.5), "Hall")
+	hear("소매가 스치는 소리", 2.2)
+	await slide(0.0, 1.0, 2.2, func(k): put.call(k, 0.0))
+	sfx.cut_air(true, 0.4)
+	g.shake = 0.0 if soft else 0.25
+	sfx.play("cloth", -12.0)
+	task("고개를 숙이고 버티기", [], "chin_me1")
+	slide(-1.02, 0.35, 0.5, func(k): g.seat["hi"] = k)
+	var t := 0.0
+	var full := false
+	var e0 := foot_lamp.light_energy
+	while t < 6.0:
+		var dt := await tick()
+		t += dt
+		g.turn(Vector2(0, -dt * (0.26 + 0.05 * t) * (0.75 + 0.45 * sin(t * 2.6)) * smoothstep(0.0, 0.8, t)))
+		put.call(1.0, clampf(g.pitch + 1.02, 0.0, 1.0))
+		foot_lamp.light_energy = e0 * clampf(1.0 - (g.pitch + 1.02) / 0.05, 0.0, 1.0)          # 고개가 들리면 바짓단이 어둠에 묻힌다
+		if g.pitch > -0.965 and not full:          # 옷자락 위쪽까지 보이게 되면 온몸을 까맣게 세운다
+			full = true
+			Lord.black(q)
+		if g.pitch > FACE:
+			await _seen_face(q)
+	done()
+	g.note("버팀")
+	slide(g.pitch, -1.02, 1.0, func(k): g.seat["hi"] = k)
+	var e1 := foot_lamp.light_energy
+	slide(0.0, 1.0, 1.8, func(k): foot_lamp.light_energy = lerpf(e1, e0, k))
+	sfx.play("cloth", -14.0)
+	await slide(1.0, 0.0, 1.6, func(k): put.call(k, 0.0))
+	sfx.cut_air(false, 4.0)
+	if full:
+		await until(func(): return g.pitch < -0.80, 3.0)
+		Lord.black(q, true)
+	beat = "feet"
+	await wait(1.0)
+
+# 얼굴 자리에 까만 종이가 겹겹이 붙어 있다. 그것이 허리를 굽혀 온다
+func _seen_face(q: Person) -> void:
+	g.note("얼굴을 봄")
+	done()
+	mind.clear()
+	q.visible = false
+	q.arm = {}
+	g.seat = null
+	g.free = false
+	await loom(Vector3(5.66, g.feet.y, -0.10), Vector3(5.56, g.feet.y, 0.26), 0.7, "바로 앞")
+	await wait(2.0)
+	taken = true
+	g.again("hour.4")
+	await until(func(): return false)
 
 func four() -> void:
 	await wait(1.8)
