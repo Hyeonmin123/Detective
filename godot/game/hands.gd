@@ -7,6 +7,7 @@ const B := "J_Bip_"
 const F := ["Thumb", "Index", "Middle", "Ring", "Little"]
 const Y := Quaternion(0, 1, 0, 0)                          # 모델은 +z를, 카메라는 -z를 본다
 const SHO := Vector3(0.17, -0.25, 0.07)                    # 오른쪽 어깨 (카메라 기준)
+const REACH := 0.80                                         # 어깨에서 손목까지 뻗을 수 있는 거리
 const AWAY := Vector3(0.26, -0.62, -0.06)                  # 안 쓸 때 손목이 있는 곳
 const BEND := [1.25, 1.55, 1.0]                            # 끝까지 굽혔을 때 마디마다의 각도
 
@@ -25,6 +26,9 @@ var gest := {}                                             # 쪽 → 하는 짓 
 var pin := {}                                              # 쪽 → 장면이 정한 자세 (Callable 또는 자세)
 var rate := {"L": 11.0, "R": 11.0}
 var tt := 0.0
+var jog := 0.0                                             # 뛰는 만큼 (0~1)
+var step_ph := 0.0                                         # 걸음의 박자
+var lean := 0.0                                            # 손이 닿게 몸을 기울여야 하는 만큼 (m)
 var sho := SHO                                             # 지금 어깨 자리 (오른쪽 기준)
 
 func setup(n: Node3D) -> Hands:
@@ -172,13 +176,13 @@ func release(n: Node3D, sec := 0.42) -> void:
 	let = sec
 
 # ---------- 하는 짓 ----------
-const TIMES := {"touch": [0.20, 0.16, 0.32], "grab": [0.24, 0.20, 0.36], "knock": [0.26, 0.62, 0.36], "palm": [0.26, 0.40, 0.40], "give": [0.40, 1.10, 0.45]}
+const TIMES := {"touch": [0.24, 0.24, 0.36], "pull": [0.26, 0.90, 0.42], "key": [0.34, 1.05, 0.40], "grab": [0.24, 0.20, 0.36], "knock": [0.26, 0.62, 0.36], "palm": [0.26, 0.40, 0.40], "give": [0.40, 1.10, 0.45]}
 
 # 누른 것의 이름표로 어떤 짓인지 고른다. 손을 쓰지 않는 것이면 ""
 static func kind_of(label: String) -> String:
-	for q in [["두드리기", "knock"], ["건네기", "give"], ["붙이기", "palm"], ["손 뻗기", ""], ["손 흔들기", ""], ["앉기", ""], ["서기", ""], ["눕기", ""], ["먹기", ""], ["쓰기", ""], ["적기", ""], ["올라가기", ""], ["내려가기", ""],
+	for q in [["냉장고", ""], ["이삿짐 들", ""], ["상자 들", ""], ["소포 들", ""], ["열쇠로", "key"], ["두드리기", "knock"], ["건네기", "give"], ["붙이기", "palm"], ["손 뻗기", ""], ["손 흔들기", ""], ["앉기", ""], ["서기", ""], ["눕기", ""], ["먹기", ""], ["쓰기", ""], ["적기", ""], ["올라가기", ""], ["내려가기", ""],
 			["나가기", ""], ["내리기", ""], ["꼬리표 읽기", "touch"], ["덧칠한", "touch"], ["읽기", ""], ["문 열어 보기", "grab"], ["보기", ""], ["누르기", "touch"], ["켜기", "touch"], ["끄기", "touch"],
-			["놓기", ""], ["걸기", ""], ["계산", ""], ["열", "grab"], ["닫", "grab"], ["꺼내", "grab"], ["챙기", "grab"], ["받기", "grab"], ["들기", "grab"], ["집기", "grab"], ["넣기", "grab"], ["담기", "grab"], ["틀기", "grab"], ["뒤집기", "grab"], ["떼기", "grab"], ["들어가기", "grab"]]:
+			["놓기", ""], ["걸기", ""], ["계산", ""], ["열", "grab"], ["닫", "grab"], ["테이프", ""], ["꺼내", "grab"], ["챙기", "grab"], ["받기", "grab"], ["들기", "grab"], ["집기", "grab"], ["넣기", "grab"], ["담기", "grab"], ["틀기", "grab"], ["뒤집기", "grab"], ["떼기", "grab"], ["들어가기", "grab"]]:
 		if label.contains(q[0]):
 			return q[1]
 	return ""
@@ -210,11 +214,15 @@ func _gesture(s: String, q: Dictionary, cam: Transform3D) -> Dictionary:
 	var kind: String = q["kind"]
 	var tm: Array = q["tm"]
 	var t: float = q["t"]
+	if kind == "pull" and t > float(tm[0]) + 0.3 and c.distance_to(SHO) > 0.92 and t < float(tm[0]) + float(tm[1]):      # 문이 팔 길이보다 멀어지면 놓는다
+		q["t"] = float(tm[0]) + float(tm[1])
 	var u := t - float(tm[0])                              # 닿은 뒤 지난 시간
 	var d := c - SHO
-	var tip: float = {"touch": 0.165, "grab": 0.105, "knock": 0.09, "palm": 0.045, "give": 0.12}[kind]
+	var tip: float = {"touch": 0.165, "grab": 0.105, "knock": 0.09, "palm": 0.045, "give": 0.12, "pull": 0.100, "key": 0.150}[kind]
 	var dir := d.normalized()
-	var far := minf(d.length() - tip, 0.60)
+	var far := minf(d.length() - tip, REACH)               # 팔이 모자라면 몸을 기울인다
+	if t < float(tm[0]) + float(tm[1]) and kind != "give":
+		lean = maxf(lean, minf(d.length() - tip - REACH, 0.50))
 	var p := SHO + dir * far
 	var close := clampf(u / 0.10, 0.0, 1.0)
 	match kind:
@@ -225,6 +233,15 @@ func _gesture(s: String, q: Dictionary, cam: Transform3D) -> Dictionary:
 			var k := absf(sin(clampf(u / float(tm[1]), 0.0, 1.0) * TAU))
 			p += dir * (-0.055 + 0.055 * k)
 			return pose(s, p, Vector3(-0.35, 0.65, -0.70), Vector3(-0.75, -0.15, 0.35), [0.8, 0.95, 0.95, 0.95, 0.95], Vector2(1.0, 0.3))
+		"pull":                                              # 손잡이를 감아쥐고 돌린 다음, 문이 움직이는 대로 따라간다
+			var tw := smoothstep(0.06, 0.30, u) * 0.62 * (1.0 - smoothstep(float(tm[1]) - 0.22, float(tm[1]), u))
+			var c0 := lerpf(0.20, 0.74, close) - 0.45 * smoothstep(float(tm[1]) - 0.10, float(tm[1]), u)
+			return pose(s, p, dir + Vector3(-0.06, 0.10, 0), Vector3(-0.72, -0.68, 0).rotated(dir, tw), [lerpf(0.1, 0.55, close), c0, c0 + 0.03, c0 + 0.06, c0 + 0.09], Vector2(lerpf(0.35, 1.0, close), 0.1))
+		"key":                                               # 열쇠를 밀어 넣고 손목을 돌린다
+			var inn := smoothstep(-0.05, 0.18, u)
+			var rl := smoothstep(0.30, 0.62, u) * 1.15 - smoothstep(0.80, 1.0, u) * 0.6
+			p += dir * (-0.035 + 0.035 * inn)
+			return pose(s, p, dir + Vector3(0, 0.05, 0), Vector3(-0.98, -0.15, 0).rotated(dir, rl), [0.42, 0.62, 0.72, 0.80, 0.86], Vector2(0.95, 0.30))
 		"palm":
 			return pose(s, p, Vector3(-0.10, 0.75, -0.55), dir, [0.05, 0.02, 0.0, 0.02, 0.05], Vector2(0.0, 0.0))
 		"give":
@@ -263,6 +280,7 @@ func tick(dt: float, cam: Transform3D, thing: Transform3D) -> void:
 	transform = cam
 	let = maxf(0.0, let - dt)
 	var any := false
+	lean = 0.0
 	for s in ["L", "R"]:
 		var to := away(s)
 		var r: float = 9.0
@@ -283,6 +301,8 @@ func tick(dt: float, cam: Transform3D, thing: Transform3D) -> void:
 		elif held and is_instance_valid(held) and grip.has(s):
 			to = grip[s].duplicate()
 			to["p"] = thing * (to["at"] as Vector3)
+			if g and held == g.lifting:
+				lean = maxf(lean, minf((to["p"] as Vector3).distance_to(Vector3(-SHO.x if s == "L" else SHO.x, SHO.y, SHO.z)) - REACH, 0.50))
 			to["q"] = thing.basis.get_rotation_quaternion() * (to["rq"] as Quaternion)
 			r = 60.0 if (now[s]["p"] as Vector3).distance_to(to["p"]) < 0.03 else 16.0
 			any = true
@@ -295,12 +315,55 @@ func tick(dt: float, cam: Transform3D, thing: Transform3D) -> void:
 			to["p"] = p
 			r = 24.0
 			any = true
+		elif jog > 0.01:                                   # 뛸 때는 두 주먹이 화면 아래에서 번갈아 흔들린다
+			var w := sin(step_ph + (0.0 if s == "R" else PI))
+			to = mix(to, pose(s, Vector3(0.225 - 0.035 * w, -0.315 + 0.060 * w, -0.285 - 0.085 * w), Vector3(-0.42, 0.62 + 0.20 * w, -1), Vector3(-1, -0.12, 0.05), [0.55, 0.78, 0.80, 0.82, 0.84], Vector2(0.95, 0.15)), jog)
+			r = 14.0
+			any = true
 		now[s] = mix(now[s], to, 1.0 - exp(-dt * r))
 		any = any or (now[s]["p"] as Vector3).y > -0.52
 	visible = any
 	if any:
 		for s in ["L", "R"]:
 			_solve(s, now[s])
+	_key_()
+
+# 열쇠를 돌리는 동안 손끝에 열쇠가 있다
+var key_: Node3D
+func _key_() -> void:
+	var s := ""
+	for k in gest:
+		if gest[k]["kind"] == "key":
+			s = k
+	if s == "":
+		if key_:
+			key_.visible = false
+		return
+	if key_ == null:
+		key_ = Node3D.new()
+		var m := StandardMaterial3D.new()
+		m.albedo_color = Color(0.62, 0.55, 0.40)
+		m.metallic = 0.5
+		m.roughness = 0.45
+		for q in [[Vector3(0, 0, -0.022), Vector3(0.004, 0.004, 0.044)], [Vector3(0, -0.004, -0.036), Vector3(0.002, 0.008, 0.010)], [Vector3(0, 0, 0.010), Vector3(0.003, 0.022, 0.022)]]:
+			var b := MeshInstance3D.new()
+			var bm := BoxMesh.new()
+			bm.size = q[1]
+			b.mesh = bm
+			b.position = q[0]
+			b.material_override = m
+			b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			key_.add_child(b)
+		add_child(key_)
+	key_.visible = true
+	for b in key_.get_children():
+		(b as MeshInstance3D).layers = (sk.find_children("*", "MeshInstance3D", true, false)[0] as MeshInstance3D).layers
+	var i := tip(s, "Index")
+	var t := tip(s, "Thumb")
+	var z := -((Basis(now[s]["q"] as Quaternion) * Vector3(1.0 if s == "R" else -1.0, 0, 0)).normalized())
+	var y := (i - t).normalized()
+	y = (y - z * y.dot(z)).normalized()
+	key_.transform = Transform3D(Basis(y.cross(z), y, z), (i + t) * 0.5 - z * 0.012)
 
 func _solve(s: String, q: Dictionary) -> void:
 	var sg := 1.0 if s == "L" else -1.0                    # 모델의 왼팔은 +x
@@ -311,8 +374,17 @@ func _solve(s: String, q: Dictionary) -> void:
 	var l2: float = len_[s][1]
 	var d := w - a
 	var over := d.length() - (l1 + l2) * 0.985
-	if over > 0.0:                                         # 멀면 어깨가 따라 나간다
-		a += d.normalized() * over
+	var k1 := 1.0
+	var k2 := 1.0
+	if over > 0.0:                                         # 멀면 어깨가 조금 따라 나가고, 화면 밖의 위팔이 늘어난다. 어깨만 나가면 소매의 끝이 보인다
+		var mv := minf(over, 0.09)
+		over -= mv
+		k2 = 1.0 + minf(over * 0.35 / l2, 0.16)
+		k1 = 1.0 + minf((over - l2 * (k2 - 1.0)) / l1, 1.5)
+		mv += maxf(0.0, over - l2 * (k2 - 1.0) - l1 * (k1 - 1.0))
+		l1 *= k1
+		l2 *= k2
+		a += d.normalized() * mv
 		d = w - a
 	var r := d.length()
 	var dir := d / r
@@ -332,6 +404,8 @@ func _solve(s: String, q: Dictionary) -> void:
 	var lo: int = bone[B + s + "_LowerArm"]
 	var hn: int = bone[B + s + "_Hand"]
 	sk.set_bone_pose_position(up, sk.get_bone_global_rest(sh).affine_inverse() * a)
+	sk.set_bone_pose_position(lo, sk.get_bone_rest(lo).origin * k1)
+	sk.set_bone_pose_position(hn, sk.get_bone_rest(hn).origin * k2)
 	_aim(up, sh, qu * Quaternion().slerp(tw, 0.25))
 	_aim(lo, up, ql * Quaternion().slerp(tw, 0.75))
 	_aim(hn, lo, hq)

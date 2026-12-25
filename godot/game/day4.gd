@@ -105,10 +105,7 @@ func pack() -> void:
 	hear("테이프 붙이는 소리", 1.8)
 	await wait(1.3)
 	await do_("lift", PACK + Vector3(0, 0.2, 0), "상자 들기", "상자 들기", "", 0.3, 2.0)
-	sfx.play("box", -10.0, PACK)
-	var f := b.global_transform
-	await slide(0.0, 1.0, 0.7, func(k): b.global_transform = f.interpolate_with(g.box_at(), k))
-	g.box = b
+	await heave(b)
 
 # ================= 302호 =================
 func d4_302(first: bool) -> void:

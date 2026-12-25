@@ -428,16 +428,24 @@ func deep_run(first: bool) -> void:
 	set_clock(ck, 2, 57)
 	await do_("clock", ck.global_position, "시계 보기", "벽에 걸린 시계 보기", "", 0.3, 2.6)
 	await said("d5_me7", 0.0)
-	_bulbs()
-	hear("전구가 꺼지는 소리", 2.0)
 	g.speed_k = 2.0
 	tail_fast = 3.2
-	tail(isul, 1.1)
-	g.spot("up", Vector3(0.0, 2.45, 2.95), "올라가기", 2.2, 0.6, 40.0)
-	task("계단까지 뛰기", ["up"])
-	await press("up")
-	g.unspot("up")
-	done()
+	beat = "run"
+	did.erase("up")
+	while true:
+		caught = false
+		_bulbs()
+		hear("전구가 꺼지는 소리", 2.0)
+		tail(isul, 1.1)
+		g.spot("up", Vector3(0.0, 2.45, 2.95), "올라가기", 2.2, 0.6, 40.0)
+		task("계단까지 뛰기", ["up"])
+		await until(func(): return did.has("up") or caught)
+		g.unspot("up")
+		done()
+		if not caught:
+			break
+		await _caught()
+	beat = ""
 	bulbs_on = false
 	g.free = false
 	untail(isul)
@@ -446,6 +454,35 @@ func deep_run(first: bool) -> void:
 	await fade(1.0, 0.35)
 	g.keep_color = null
 	clear_made()
+
+# 어둠에 따라잡혔다. 발소리가 바로 뒤까지 와서 멈추고 화면이 까매진다. 쫓기기 시작한 곳에서 다시 뛴다
+var caught := false
+var fails := 0
+func _caught() -> void:
+	fails += 1
+	g.note("잡힘 %d" % fails)
+	untail(isul)
+	var back: Vector3 = g.cam.global_basis.z * Vector3(1, 0, 1)
+	for i in 4:
+		sfx.play("step_dress", -8.0 + i * 2.5, me() + back.normalized() * (4.2 - i * 1.1) - Vector3(0, 1.2, 0), "Hall")
+		await wait(0.34)
+	hear("바로 뒤에서 멈춘 발소리", 2.4)
+	g.free = false
+	await fade(1.0, 0.35)
+	sfx.play("breath1", -6.0)
+	await wait(1.9)
+	for i in 12:
+		_bulb(i, true)
+	g.place.dim("boxkit", 1.0)
+	g.place.dim("box403", 1.0)
+	g.feet = g.place.ground(Vector3(13.6, 0, -23.7))
+	g.eye_y = g.feet.y
+	g.yaw = PI / 2
+	g.pitch = 0.0
+	isul.put(g.place.sole(Vector3(12.6, 0, -22.95)), -PI / 2)
+	await wait(0.3)
+	g.free = true
+	await fade(0.0, 0.5)
 
 # 안쪽부터 하나씩 꺼진다. 내가 지나온 만큼 따라오고, 서 있으면 앞지른다
 var bulbs_on := false
@@ -466,8 +503,12 @@ func _bulbs() -> void:
 		var t := 0.0
 		while t < 0.35 or (_way(g.feet) > at_[i] - 1.9 and t < 2.3):
 			t += await tick()
-			if g.place == null or g.place.key != "basement":
+			if g.place == null or g.place.key != "basement" or not bulbs_on:
 				return
+		if _way(g.feet) > at_[i] + 5.5 and beat == "run":          # 어둠이 나를 한참 앞질렀다
+			bulbs_on = false
+			caught = true
+			return
 		var p := Vector3(0, 2.1, -at_[i]) if i < 8 else Vector3(at_[i] - 22.5, 2.4, -23.6)
 		sfx.play("lamp_off", -5.0, p, "Hall", 1.25)
 		_bulb(i, false)

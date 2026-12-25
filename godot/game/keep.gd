@@ -39,6 +39,15 @@ static func read(slot: String) -> Dictionary:
 			return d
 	return {}
 
+# 본 결말을 적어 둔다. 새로 시작해도 남는다
+static func see_end(k: String) -> void:
+	var d := read("seen")
+	d[k] = true
+	write("seen", d)
+
+static func ends_seen() -> int:
+	return read("seen").keys().filter(func(k): return k != "v").size()
+
 static func _sum(b: PackedByteArray) -> PackedByteArray:
 	var h := HashingContext.new()
 	h.start(HashingContext.HASH_MD5)

@@ -245,7 +245,7 @@ func _choose() -> String:
 	var main := [["일곱 밤 적기", "일곱 밤", "seven"], ["다른 사람 이름 적기", "", "names"]]
 	var names := [["강태오 적기", "강태오", "name:강태오"], ["이설 적기", "이설", "name:이설"], ["문정훈 적기", "문정훈", "name:문정훈"]]
 	sfx.play("paper", -5.0)
-	hud.paper = {"kind": "ledger", "a": 0.0, "rows": rows, "opts": main, "choose": false, "own": true, "quit": "펜 내려놓기"}
+	hud.paper = {"kind": "ledger", "a": 0.0, "rows": rows, "opts": main, "choose": false, "own": true, "lit": g.save.get("lit", false) or Keep.ends_seen() > 0, "quit": "펜 내려놓기"}
 	await slide(0.0, 1.0, 0.4, func(k): hud.paper["a"] = k)
 	var v := ""
 	while v == "":

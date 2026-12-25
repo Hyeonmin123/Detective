@@ -51,6 +51,7 @@ func shut(quiet := false) -> void:
 	g.place.gate(id, true, a0, b0)
 
 func tick(dt: float) -> void:
+	_shove(dt)
 	if k == want:
 		return
 	var was := k
@@ -66,6 +67,31 @@ func turned() -> Transform3D:
 # 닫혔을 때 p에 있던 것이 지금 있는 자리
 func on_leaf(p: Vector3) -> Vector3:
 	return turned() * p
+
+# 열린 문짝은 뚫고 지나갈 수 없고, 문이 움직이면 나를 밀어낸다
+const GAP := 0.25
+func _shove(dt: float) -> void:
+	if k < 0.03 or g.seat != null or absf(g.feet.y - a0.y) > 1.2:
+		return
+	var h := Vector2(hinge.x, hinge.z)
+	var t3 := turned() * b0
+	var t := Vector2(t3.x, t3.z)
+	var p := Vector2(g.feet.x, g.feet.z)
+	var r := p - h
+	var w := h.distance_to(t)
+	if want < k and r.length() < w + GAP:                  # 닫히는 문이 쓸고 갈 자리에 서 있으면 문 끝 밖으로 비켜선다
+		var full := (Vector2(b0.x, b0.z) - h).angle_to(t - h)
+		var mine := (Vector2(b0.x, b0.z) - h).angle_to(r)
+		if mine * full > 0.0 and absf(mine) < absf(full) + 0.2:
+			_push(r.normalized() * minf(w + GAP - r.length(), dt * 2.4))
+			return
+	var c := Geometry2D.get_closest_point_to_segment(p, h, t)
+	var off := p - c
+	if off.length() < GAP and off.length() > 0.001:
+		_push(off.normalized() * (GAP - off.length()))
+
+func _push(v: Vector2) -> void:
+	g.feet = g.place.step(g.feet, Vector3(v.x, 0, v.y))
 
 # 내가 문간에 서 있어서 닫을 수 없다
 func blocked() -> bool:

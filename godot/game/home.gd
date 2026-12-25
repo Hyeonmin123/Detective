@@ -41,6 +41,24 @@ func _door_loop(d: Door, id: String) -> void:
 			q["on"] = not q.get("lock", false) and not (is_open and d.blocked())
 		await tick()
 
+# 상자를 두 손으로 잡아 안아 든다. 바닥에 있으면 무릎을 굽혔다 편다
+func heave(b: Node3D, bend := 0.72) -> void:
+	g.arms.hold(b, Transform3D(Basis(), g.BOX_OFF), "two")
+	g.lifting = b
+	var c0: float = g.crouch
+	await slide(0.0, 1.0, 0.42, func(k): g.crouch = lerpf(c0, bend, k))
+	sfx.play("box", -10.0, b.global_position)
+	var from := b.global_transform
+	await slide(0.0, 1.0, 0.75, func(k):
+		g.crouch = lerpf(bend, 0.0, k)
+		b.global_transform = from.interpolate_with(g.box_at(), k))
+	g.box = b
+	g.lifting = null
+
+# 손잡이를 잡고 문이 움직이는 대로 따라간다
+func pull_door(d: Door, knob: Vector3) -> void:
+	g.arms.do("pull", func(): return d.on_leaf(knob), "", d.sec * 0.86)
+
 func villa_ready() -> void:
 	var t := time_now()
 	g.clocks(CLOCKS, t[0], t[1])

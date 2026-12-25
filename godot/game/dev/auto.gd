@@ -88,6 +88,9 @@ func _tick() -> void:
 		return
 	if h.black > 0.5:
 		return
+	if args.has("caught") and _beat() == "run" and g.act.fails < 1:          # 일부러 안 뛰고 잡혀 본다
+		_idle(dt)
+		return
 	if g.led:
 		aim = Vector2.ZERO
 		on_for = on_for + dt if g.keys_led and g.hover != "" else 0.0
@@ -243,6 +246,15 @@ func _walk(p: Vector3, dt: float) -> void:
 	var see := far if g.feet.distance_to(far) > 0.5 else p
 	var up := clampf(see.y - g.feet.y, -0.8, 0.8)
 	_look(Vector3(see.x, g.eye().y - 0.14 + up * 0.22, see.z), dt, 0.75)
+	for d: Door in g.doors.values():                      # 열린 문짝을 돌아간다
+		if d.k > 0.03 and absf(d.a0.y - g.feet.y) < 1.2:
+			var h2 := Vector2(d.hinge.x, d.hinge.z)
+			var t3: Vector3 = d.turned() * d.b0
+			var tp := Vector2(t3.x, t3.z)
+			var out := (tp - h2).normalized()
+			if Geometry2D.segment_intersects_segment(h2, tp + out * 0.2, Vector2(g.feet.x, g.feet.z), Vector2(a.x, a.z)) != null:
+				var by := tp + out * 0.42
+				a = Vector3(by.x, a.y, by.y)
 	var w := Vector2(a.x - g.feet.x, a.z - g.feet.z).normalized()
 	g.auto_in = w.rotated(g.yaw)
 
@@ -364,6 +376,8 @@ func _paper(dt: float) -> void:
 
 func _snap(dt: float) -> void:
 	if snap == "":
+		return
+	if args.has("hand") and not g.arms.visible:          # 손이 보이는 동안만 찍는다
 		return
 	snap_t += dt
 	if snap_t < snap_every:

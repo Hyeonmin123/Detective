@@ -440,10 +440,12 @@ func stairs(first: bool) -> void:
 	await press("402")
 	done()
 	g.unspot("402")
+	g.arms.do("key", Vector3(6.17, 9.06, 0.05))
 	sfx.play("keys", -8.0)
 	await wait(0.7)
 	sfx.play("unlock", -8.0, Vector3(6.17, 9.05, 0.0), "Hall")
 	await wait(0.6)
+	pull_door(door402, Vector3(6.17, 9.1, 0.05))
 	door402.open()
 	g.spot("parcel", PARCEL + Vector3(0, 0.25, 0), "이삿짐 들기", 1.8, 0.22, 9.0)
 	task("이삿짐 들기", ["parcel"])
@@ -455,10 +457,7 @@ func stairs(first: bool) -> void:
 # 바닥의 상자를 두 팔로 안아 든다
 func lift_box() -> void:
 	g.place.gate("parcel", false)
-	sfx.play("box", -10.0, box.global_position)
-	var from := box.global_transform
-	await slide(0.0, 1.0, 0.7, func(k): box.global_transform = from.interpolate_with(g.box_at(), k))
-	g.box = box
+	await heave(box)
 	box = null
 
 # 3층에 올라설 즈음 위에서 발소리가 들리고, 이설이 난간을 짚으며 내려온다. 나는 마음대로 움직인다
@@ -593,6 +592,7 @@ func room(first: bool) -> void:
 	await wait(0.45)
 	sfx.play("tape", -4.0, floor_at)
 	hear("테이프 뜯는 소리", 1.6)
+	rip(floor_at + Vector3(0, 0.34, 0))
 	await wait(0.5)
 	var op: Node3D = g.prop("BoxOpen")
 	g.add_child(op)
@@ -613,6 +613,15 @@ func room(first: bool) -> void:
 	sfx.play("box", -6.0, floor_at)
 	box.queue_free()
 	box = null
+
+# 두 손으로 상자를 누르고 테이프를 옆으로 뜯는다
+func rip(p: Vector3) -> void:
+	var t0: float = hud.clock
+	var x: Vector3 = g.cam.global_basis.x * Vector3(1, 0, 1)
+	g.arms.do("palm", p - x.normalized() * 0.16, "L", 0.75)
+	g.arms.do("grab", func():
+		var u := smoothstep(0.24, 0.85, hud.clock - t0)
+		return p + x.normalized() * (-0.06 + 0.30 * u) + Vector3(0, 0.05 + 0.12 * u, 0), "R", 0.70)
 
 func unpack(floor_at: Vector3) -> void:
 	var put := {}
@@ -708,6 +717,9 @@ func water(first: bool) -> void:
 		g.crouch = 0.62 * k)
 	await wait(0.45)
 	sfx.play("fridge_open", -8.0, Vector3(6.2, 8.8, -1.3))
+	var fb := Hands.bounds(fd)                                # 손잡이는 문짝 앞, 경첩에서 먼 쪽 가장자리에 있다
+	var hd := Vector3(fb.position.x + 0.03, fb.get_center().y + 0.08, fb.end.z - 0.01)
+	g.arms.do("pull", func(): return fd.global_transform * hd, "", 0.8)
 	fridge_glow(true)
 	await slide(0.0, 1.0, 0.75, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
 	taeo = await g.bring("taeo", Vector3(5.62, 8.10, -0.42), 0.35)
@@ -746,6 +758,7 @@ func water(first: bool) -> void:
 	var soft: bool = hud.soft
 	var t := 0.95 if soft else 0.42
 	sfx.play("fridge_shut", -5.0, Vector3(6.2, 8.8, -1.3))
+	g.arms.do("pull", func(): return fd.global_transform * hd, "", t)
 	slide(0.62, 0.05, t + 0.35, func(k): g.crouch = k)
 	g.lead(func(): return taeo.eye_pos(), 0.62 if soft else 0.26)
 	await slide(1.0, 0.0, t, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))

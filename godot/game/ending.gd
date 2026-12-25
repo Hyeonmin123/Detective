@@ -21,6 +21,7 @@ func run(from: String) -> void:
 	if whole:
 		g.gray = false
 	await call(st, true)
+	Keep.see_end(st)
 	if String(g.save.get("retry", "")) in ["", "pm", "end1", "end2", "end3"]:
 		g.save["retry"] = "n7_table"
 	g.store(g.save["retry"])

@@ -121,10 +121,7 @@ func d2_home(_first: bool) -> void:
 	isul.eyes_on = Vector3(2.2, 1.35, 6.6)
 	await do_("parcel", SHELF + Vector3(0, 0.12, -0.1), "소포 들기", "택배함에 온 소포 보기", "", 0.24, 1.8)
 	say("d2_me4")
-	sfx.play("box", -10.0, SHELF)
-	var from := box.global_transform
-	await slide(0.0, 1.0, 0.7, func(k): box.global_transform = from.interpolate_with(g.box_at(), k))
-	g.box = box
+	await heave(box, 0.0)
 	g.lit(null)
 	room_door()
 	_light_loop()

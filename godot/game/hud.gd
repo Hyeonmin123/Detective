@@ -103,7 +103,10 @@ func _draw() -> void:
 		_draw_paper()
 		if pen_hand and pen_hand.visible:
 			layer()
-			RenderingServer.canvas_item_add_texture_rect(G, pen_hand.rect, pen_hand.vp.get_texture().get_rid(), false, Color(1, 1, 1, paper["a"]))
+			var tx_ := pen_hand.vp.get_texture().get_rid()
+			for q in [[Vector2(3.0, 5.0), 0.16], [Vector2(5.5, 8.5), 0.10], [Vector2(1.5, 2.6), 0.14]]:      # 종이에 지는 그림자
+				RenderingServer.canvas_item_add_texture_rect(G, Rect2(pen_hand.rect.position + q[0], pen_hand.rect.size), tx_, false, Color(0, 0, 0, q[1] * paper["a"]))
+			RenderingServer.canvas_item_add_texture_rect(G, pen_hand.rect, tx_, false, Color(1, 1, 1, paper["a"]))
 	if black > 0.0:
 		fill(FULL, Color(0, 0, 0, black))
 	if white > 0.0:
@@ -658,8 +661,14 @@ func _draw_ledger() -> void:
 	dr(Rect2(64, 40, 0.6, 214), ln)
 	for i in 8:
 		dr(Rect2(14, 57 + i * 28.0, PW - 28, 0.6), ln)
-	tf(MJ, 16, 281, "직접 쓰기", 9.0, Color(rd, 0.8 * a))
-	dr(Rect2(64, 284, PW - 80, 0.6), ln)
+	if paper.get("lit", false):                      # 다른 결말을 한 번 본 뒤에는 이 줄이 눈에 들어온다
+		var q := 0.5 + 0.5 * sin(clock * 2.6)
+		dr(Rect2(12, 263, PW - 24, 25), Color(0.98, 0.93, 0.74, (0.30 + 0.30 * q) * a))
+		tf(MJB, 16, 281, "직접 쓰기", 9.4, rd)
+		dr(Rect2(64, 283.6, PW - 80, 1.2), Color(rd, (0.65 + 0.35 * q) * a))
+	else:
+		tf(MJ, 16, 281, "직접 쓰기", 9.0, Color(rd, 0.8 * a))
+		dr(Rect2(64, 284, PW - 80, 0.6), ln)
 	if paper.has("own_t"):
 		var ot: String = paper["own_t"]
 		var done_ := ot.left(ceili(ot.length() * float(paper["own_k"])))

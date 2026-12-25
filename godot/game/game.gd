@@ -65,6 +65,7 @@ var box: Node3D:                      # 두 팔로 안은 상자
 		box = v
 		if box and arms:
 			arms.hold(box, Transform3D(Basis(), BOX_OFF), "two")
+var lifting: Node3D                   # 바닥에서 들어 올리는 중인 상자. 두 손이 내 쪽 모서리를 잡고 따라간다
 const BOX_OFF := Vector3(0, -0.60, -0.40)
 var arms: Hands                       # 내 손 (hands.gd)
 var _arm_l := -1
@@ -418,6 +419,7 @@ func leave() -> void:
 	doors.clear()
 	goals = []
 	crouch = 0.0
+	lifting = null
 	sfx.hush_near()
 	seat = null
 	bus_run = 0.0
@@ -751,6 +753,11 @@ func _camera(delta: float) -> void:
 	if shake > 0.0:
 		shake = maxf(0.0, shake - delta * 1.6)
 		b = b * Basis(Vector3.RIGHT, sin(sway * 41.0) * 0.012 * shake * shake)
+	if act and hover_free():
+		lean_k = lerpf(lean_k, arms.lean, 1.0 - exp(-delta * (9.0 if arms.lean > lean_k else 5.0)))
+	else:
+		lean_k = 0.0
+	p += b * Vector3(0, 0, -1) * lean_k
 	cam.transform = Transform3D(b, p)
 	fov = lerpf(fov, fov_to, 1.0 - exp(-delta * 4.0))
 	cam.fov = fov
@@ -770,8 +777,10 @@ func _camera(delta: float) -> void:
 		carry.global_transform = cam.transform * Transform3D(Basis(), Vector3(0, -0.22 * (1.0 - e), 0) + sw) * carry_xf
 	if box:
 		box.global_transform = box_at()
-	var th: Node3D = carry if carry else box
-	arms.tick(delta, cam.transform, cam.transform.affine_inverse() * th.global_transform if th else Transform3D())
+	var th: Node3D = carry if carry else (box if box else lifting)
+	arms.jog = move_toward(arms.jog, 1.0 if (running or speed_k > 1.0) and vel.length() > 1.6 and act and hud.paper.is_empty() else 0.0, delta / 0.35)
+	arms.step_ph = bob * PI
+	arms.tick(delta, cam.transform, cam.transform.affine_inverse() * (Transform3D(Basis(Vector3.UP, yaw), th.global_position) if th == lifting else th.global_transform) if th else Transform3D())
 	if arms.visible:
 		var al: int = PLAYER_LAYER.get(zone_at(feet), 8)
 		if al != _arm_l:
@@ -792,6 +801,11 @@ func _jar() -> void:
 		var u := cam.unproject_position(c + cam.global_basis.y * float(keep_color[2])) / sz
 		r = Vector4(a.x, a.y, absf(b.x - a.x), absf(u.y - a.y))
 	pm.set_shader_parameter("keep", r)
+
+# 몸을 기울여도 되는 때: 앉아 있거나 머리가 어딘가에 붙은 장면이 아니다
+var lean_k := 0.0
+func hover_free() -> bool:
+	return seat == null and speed_k <= 1.0
 
 # 두 팔로 안은 상자의 자리
 func box_at() -> Transform3D:
@@ -914,7 +928,13 @@ func press() -> void:
 	if hover != "":
 		var id := hover
 		note("[누름] " + id + " (" + String(spots[id]["label"]) + ")")
-		arms.do(Hands.kind_of(String(spots[id]["label"])), spot_at(id))
+		var lb := String(spots[id]["label"])
+		if doors.has(id) and lb != "열쇠로 열기":               # 손잡이를 잡고 문이 움직이는 대로 따라간다
+			var d: Door = doors[id]
+			var p0: Vector3 = d.turned().affine_inverse() * spot_at(id)
+			arms.do("pull", func(): return d.on_leaf(p0), "", d.sec * 0.86)
+		else:
+			arms.do(Hands.kind_of(lb), spot_at(id))
 		act.act(id)
 
 # ---------- 손 ----------
