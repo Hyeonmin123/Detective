@@ -140,10 +140,10 @@ func _speak(id: String, from: Variant, more: float, auto: bool) -> void:
 	await quiet()
 	var l: Dictionary = book[id]
 	_utter(id, from)
-	hud.line_c = {"who": WHO[l["who"]], "t": l["t"], "at": hud.clock, "until": hud.clock + secs(id) + 0.35}
+	hud.line_c = {"who": WHO[l["who"]], "t": l["t"], "at": hud.clock, "until": hud.clock + secs(id) + (1.2 if auto else 0.35)}
 	g.note(WHO[l["who"]] + ": " + l["t"])
 	if auto:
-		await wait(secs(id) + more)
+		await wait(secs(id) + 0.85 + more)
 	else:
 		await _held(hud.line_c, id, more, from)
 	line_to = hud.clock

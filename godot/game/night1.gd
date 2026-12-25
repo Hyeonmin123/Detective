@@ -377,6 +377,7 @@ func ledger(first: bool) -> void:
 	g.free = true
 	traces()
 	beat = "ledger"
+	_stay_up()
 	g.spot("book", ledger_book.global_position, "장부 챙기기", 1.7, 0.14)
 	task("문고리에 걸린 장부 챙기기", ["book"])
 	await press("book")

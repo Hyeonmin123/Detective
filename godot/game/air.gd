@@ -35,7 +35,7 @@ func _list() -> Array:
 		"alley_day":
 			out.append(["tube_s", "tube", Vector3(-5.4, 2.4, 11.6), 2.0, 1.0, "Room", 1.0, "", "store"])
 			out.append(["cooler", "cooler", Vector3(-8.6, 1.0, 12.2), 2.0, 1.4, "Room", 1.0, "", "store"])
-			out.append(["dryer", "dryer", Vector3(6.4, 1.0, 3.9), 8.0, 1.6, "Room", 1.0, "", "laundry"])
+			out.append(["dryer", "dryer", Vector3(6.4, 1.0, 3.9), 13.0, 1.6, "Room", 1.0, "", "laundry"])
 			out.append(["tube_l", "tube", Vector3(5.6, 2.4, 4.2), 1.0, 1.0, "Room", 0.99, "", "laundry"])
 		"basement":
 			for i in 12:

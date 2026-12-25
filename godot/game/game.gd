@@ -737,14 +737,14 @@ func _apart() -> void:
 
 func _footstep() -> void:
 	match zone_at(feet):
-		"alley_night": sfx.play("step_road", -19.0, null, "Out")
-		"store": sfx.play("step_floor", -17.0)
-		"bus": sfx.play("step_floor", -20.0, null, "", 0.92)
-		"room402", "room401", "room403", "room302", "home": sfx.play("step_floor", -22.0, null, "", 0.9)
-		"alley_day", "alley_morning", "roof_sunset", "roof_dawn": sfx.play("step_road", -19.0, null, "Out")
-		"laundry": sfx.play("step_floor", -17.0)
-		"basement": sfx.play("step_road", -18.0, null, "Hall", 0.92)
-		"office": sfx.play("step_floor", -17.0)
+		"alley_night": sfx.play("step_road", -15.0, null, "Out")
+		"store": sfx.play("step_floor", -14.0)
+		"bus": sfx.play("step_floor", -17.0, null, "", 0.92)
+		"room402", "room401", "room403", "room302", "home": sfx.play("step_floor", -18.0, null, "", 0.9)
+		"alley_day", "alley_morning", "roof_sunset", "roof_dawn": sfx.play("step_road", -15.0, null, "Out")
+		"laundry": sfx.play("step_floor", -14.0)
+		"basement": sfx.play("step_road", -14.0, null, "Hall", 0.92)
+		"office": sfx.play("step_floor", -14.0)
 		_:
 			sfx.play("step_stair" if feet.x < -0.1 else "step_shoe", -12.0 if feet.x < -0.1 else -13.0, null, "Hall")
 	_nth += 1

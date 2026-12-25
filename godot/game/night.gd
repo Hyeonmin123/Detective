@@ -555,12 +555,21 @@ func take_book() -> void:
 	g.place.gate("down", true, Vector3(-0.08, 8.1, 1.3), Vector3(-0.08, 8.1, 5.3))
 	g.free = true
 	beat = "ledger"
+	_stay_up()
 	await do_("book", ledger_book.global_position, "장부 챙기기", "문고리에 걸린 장부 챙기기", "", 0.14, 1.7)
 	sfx.play("paper", -6.0)
 	g.take(ledger_book, LEDGER_IN)
 	g.layers(ledger_book, 1 | 4)
 	hang_door()
 	g.place.find("MY_SHOES").visible = false
+
+# 장부를 적기 전에 내려가려 하면 까닭을 한 번 말한다
+func _stay_up() -> void:
+	while beat == "ledger" and g.zone_at(g.feet) == "villa":
+		if g.feet.x < 0.35 and g.feet.y > 7.9 and g.feet.z > 1.2:
+			say("ledger_me0")
+			return
+		await tick()
 
 # 방으로 들어가 불을 켠다
 func go_inside() -> void:
