@@ -25,6 +25,7 @@ cd art && npm install && node export_se.mjs
 | `game/place.gd`, `lamps.gd` | 장소 모델, 빛, 걸을 수 있는 바닥, 길 찾기 |
 | `game/door.gd` | 여닫는 문 |
 | `game/person.gd` | 사람의 걸음(평지, 계단), 고개, 입, 앉기, 손에 든 것 |
+| `game/hands.gd`, `penhand.gd` | 내 손. `g.arms.do("palm", 자리)`처럼 부르면 그 자리로 뻗는다. 장부에 적을 때는 펜을 쥔 손이 글자를 따라간다 |
 | `game/hud.gd` | 자막, 할 일, 처음 화면, 멈춤, 설정, 계약서 |
 | `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가, `game/voice/`의 목소리는 `art/voice/`가 만든다 |
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
@@ -72,6 +73,8 @@ cd art && npm install && node export_se.mjs
 `art/scene/se/`의 코드가 `godot/se/place/`에 `장소.glb`와 `장소.json`(빛)으로 나온다. 1분이 안 걸리므로 커밋하지 않는다. 장소 이름을 주면 그것만 내보낸다. 사람은 `godot/se/people/`에 있다.
 
 모델만 찍어 보려면 `godot --path godot res://main.tscn -- --proto=se_look --jobs=일감.json`을 쓴다. 일감을 적는 법은 `proto/se_look.gd` 첫머리에 있다.
+
+골목과 옥상의 물건은 `yard.js`, 실내의 물건은 `indoor.js`에 모여 있다. `yardsheet`와 `indoorsheet`를 뽑으면 한 판에 늘어놓은 것을 볼 수 있다. 게임에는 쓰지 않으니 이름을 주고 `OUT=다른폴더`로 뽑는다. 장소에 물건을 더하면 걷는 바닥도 다시 굽는다.
 
 ### 분위기
 

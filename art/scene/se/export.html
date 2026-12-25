@@ -20,7 +20,7 @@ const out = {};
 try {
   const { PLACES } = await import('./places.js');
   for (const [name, make] of Object.entries(PLACES)) {
-    if (only?.length && !only.includes(name)) continue;
+    if (only?.length ? !only.includes(name) : ['yardsheet', 'indoorsheet'].includes(name)) continue;
     const t0 = performance.now(), g = await make(); g.name = name;
     const m = merge(g); const lights = collectLights(m); prepare(m);
     let tri = 0, n = 0; m.traverse(o => { if (o.isMesh) { n++; tri += o.geometry.index.count / 3; } });
