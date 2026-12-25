@@ -226,6 +226,8 @@ func stop() -> void:
 func walking() -> bool:
 	return not way.is_empty()
 
+var hand_to := {}                    # 손 → [손끝 방향, 손바닥 방향, 구부린 만큼]. 팔을 뻗은 만큼만 듣는다
+
 func reach(side: String, k: float, p := Vector3.INF) -> void:
 	arm[side][1] = k
 	if p != Vector3.INF:
@@ -337,6 +339,9 @@ func tick(delta: float) -> void:
 			if s == "R" and wave > 0.0:
 				p.x += sin(tt * 9.0) * 0.07 * wave
 			_arm(s, smoothstep(0.0, 1.0, q[0]), p)
+			if hand_to.has(s):
+				var t: Array = hand_to[s]
+				_hand_to(s, smoothstep(0.0, 1.0, q[0]), t[0], t[1], t[2])
 	_hair(delta)
 	_face(delta)
 	if held != null and not is_instance_valid(held):
@@ -462,6 +467,24 @@ func _arm(s: String, k: float, p: Vector3) -> void:
 		var want := Vector3(-sg, 0, 0)          # 손바닥이 앞을 보면 검지는 몸 안쪽
 		want = (want - up_ * want.dot(up_)).normalized()
 		_turn(hn, Quaternion(up_, side.signed_angle_to(want, up_) * palm * k))
+
+# 손끝이 f를, 손바닥이 n을 보게 돌리고 손가락을 c만큼 구부린다 (세상 기준 방향)
+func _hand_to(s: String, k: float, f: Vector3, n: Vector3, c: float) -> void:
+	var hn: int = bone[B + s + "_Hand"]
+	var inv := sk.global_basis.inverse()
+	f = (inv * f).normalized()
+	n = inv * n
+	n = (n - f * n.dot(f)).normalized()
+	var sd := n.cross(f) if s == "L" else f.cross(n)
+	var f0 := _hand_dir(s, hn)
+	var s0 := sk.get_bone_global_pose(bone[B + s + "_Index1"]).origin - sk.get_bone_global_pose(bone[B + s + "_Little1"]).origin
+	s0 = (s0 - f0 * s0.dot(f0)).normalized()
+	var q := (Basis(f, sd, f.cross(sd)) * Basis(f0, s0, f0.cross(s0)).inverse()).get_rotation_quaternion()
+	_turn(hn, Quaternion().slerp(q, k))
+	var ax := f.cross(n)
+	for fi in ["Index", "Middle", "Ring", "Little"]:
+		for j in 3:
+			_turn(bone[B + s + "_" + fi + str(j + 1)], Quaternion(ax, c * k * [0.75, 0.9, 0.6][j]))
 
 func _hand_dir(s: String, hn: int) -> Vector3:
 	return (sk.get_bone_global_pose(bone[B + s + "_Middle1"]).origin - sk.get_bone_global_pose(hn).origin).normalized()

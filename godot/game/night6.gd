@@ -280,23 +280,26 @@ func _beside() -> void:
 	await wait(3.0)
 	# 내 손을 들어 무게를 재 보고, 내려놓지 않는다. 내 손목은 그것의 두 손 사이에 있다
 	var lay := {"y": 0.0}
-	it_.reach("L", 1.0, Vector3(0.06, 0.80, 0.34))
-	it_.reach("R", 1.0, Vector3(-0.06, 0.80, 0.34))
-	g.arms.pin_at("R", func(): return (it_.hand_pos("L") + it_.hand_pos("R")) * 0.5 + b * Vector3(0.02, 0.045, 0.10), b, Vector3(-0.18, -0.06, -1), Vector3(-0.10, -1, 0), [0.25, 0.20, 0.24, 0.30, 0.36], Vector2(0.35, 0.2))
+	var hold_ := func(k: float):                       # 두 손은 내 가슴 앞, 눈에 보이는 높이에 온다
+		lay["y"] = k
+		var inv: Transform3D = it_.sk.global_transform.affine_inverse()
+		var y := -0.235 + 0.085 * k
+		it_.reach("L", 1.0, inv * (a + b * Vector3(0.165, y + 0.062, -0.355)))
+		it_.reach("R", 1.0, inv * (a + b * Vector3(-0.150, y - 0.045, -0.365)))
+	hold_.call(0.0)
+	it_.hand_to["L"] = [b * Vector3(-1, -0.10, 0.02), b * Vector3(0, -1, 0.1), 0.42]       # 위에서 덮고
+	it_.hand_to["R"] = [b * Vector3(1, -0.05, 0.12), b * Vector3(0, 1, 0), 0.30]           # 아래에서 받친다
+	g.arms.pin_at("R", func(): return a + b * Vector3(0.030, -0.222 + 0.085 * float(lay["y"]), -0.255), b, Vector3(-0.30, 0.02, -1), Vector3(-0.05, -1, 0.02), [0.22, 0.12, 0.14, 0.20, 0.26], Vector2(0.35, 0.2))
 	g.arms.rate["R"] = 3.0
 	sfx.play("cloth", -12.0)
 	hear("내 손을 들어 올리는 소리", 2.4)
-	var weigh := func(k: float):
-		lay["y"] = k
-		it_.reach("L", 1.0, Vector3(0.06, 0.80 + 0.10 * k, 0.34))
-		it_.reach("R", 1.0, Vector3(-0.06, 0.80 + 0.10 * k, 0.34))
 	await slide(0.0, 1.0, 1.6, func(k): g.seat["at"] = a + Vector3(0.02, -0.065 + 0.012 * k, -0.02))
 	g.arms.rate["R"] = 11.0
 	for i in 3:
 		sfx.play("breath1", -15.0, near_, "", 0.72)
 		if i == 0:                                         # 두 번 들었다 놓으며 무게를 잰다
 			for q in [1.0, 0.25, 1.0]:
-				await slide(lay["y"], q, 1.15, weigh)
+				await slide(lay["y"], q, 1.15, hold_)
 			await wait(0.75)
 		else:
 			await wait(4.2)

@@ -456,6 +456,7 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	q.auto_layer = false
 	for sd in ["L", "R"]:
 		q.arm[sd] = [0.0, 0.0, Vector3.ZERO]
+	q.hand_to.clear()
 	q.wave = 0.0
 	q.palm = 0.0
 	q.stoop = 0.0
