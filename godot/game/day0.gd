@@ -518,7 +518,7 @@ func leave_isul() -> void:
 	sfx.play("glass_open", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
 	await wait(0.6)
 	isul.reach("R", 0.0)
-	await isul.walk([Vector3(10.95, 0.0, 3.3)], 0.95)
+	await isul.go(g.place.ground(Vector3(10.95, 0.0, 3.3)), 0.95)
 	g.send_off(isul)
 	_glass(1.0, 0.0, 0.8)
 	await wait(0.6)

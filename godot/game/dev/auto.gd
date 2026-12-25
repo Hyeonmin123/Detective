@@ -252,9 +252,17 @@ func _walk(p: Vector3, dt: float) -> void:
 			var t3: Vector3 = d.turned() * d.b0
 			var tp := Vector2(t3.x, t3.z)
 			var out := (tp - h2).normalized()
-			if Geometry2D.segment_intersects_segment(h2, tp + out * 0.2, Vector2(g.feet.x, g.feet.z), Vector2(a.x, a.z)) != null:
-				var by := tp + out * 0.42
-				a = Vector3(by.x, a.y, by.y)
+			var b := Vector2(g.feet.x, g.feet.z)
+			for q: Vector3 in way.slice(0, 5):
+				var c := Vector2(q.x, q.z)
+				if Geometry2D.segment_intersects_segment(h2, tp + out * 0.2, b, c) != null:
+					var by := tp + out * 0.42
+					if by.distance_to(Vector2(g.feet.x, g.feet.z)) < 0.25:          # 문 끝까지 왔으면 건너편으로 돌아선다
+						var n := Vector2(-out.y, out.x)
+						by = tp + out * 0.15 + n * (0.5 if n.dot(c - tp) > 0.0 else -0.5)
+					a = Vector3(by.x, a.y, by.y)
+					break
+				b = c
 	var w := Vector2(a.x - g.feet.x, a.z - g.feet.z).normalized()
 	g.auto_in = w.rotated(g.yaw)
 
@@ -272,6 +280,7 @@ func _try(id: String, dt: float) -> bool:
 
 # 가까이에서 말하거나 다가오는 사람이 있으면 서서 본다
 var sat := false
+var wrongs := 0
 var tap_t := 0.0
 # 장부 걸기를 다르게 해 본다. --hang=out 은 복도에 나가서, --hang=far 는 나가서 문까지 닫고, --hang=open 은 문을 열어 둔 채 방 안에서
 func _hang(dt: float) -> bool:
@@ -345,6 +354,14 @@ func _paper(dt: float) -> void:
 		if h.paper["choose"] and paper_t > 2.0:
 			var want := String(args.get("pick", "")).split(",")
 			var ops: Array = h.paper["opts"]
+			if wrongs < int(args.get("wrong", "0")):          # --wrong=4: 일부러 틀린 것을 네 번 적어 본다
+				for o in ops.size():
+					if ops[o][2] == "":
+						wrongs += 1
+						h.chose.emit(o)
+						if args.has("outside"):          # --outside=4: 네 번째로 틀렸을 때의 문밖 발소리를 들어 본다
+							g.act.outside(int(args["outside"]))
+						return
 			var n := 0
 			for i in ops.size():
 				if String(ops[i][2]) in want:

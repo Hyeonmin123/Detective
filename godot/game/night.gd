@@ -601,7 +601,8 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 	var t0: float = hud.clock
 	var asked := false
 	var out := ""
-	var miss := rows.size()
+	var had := rows.size()          # 앞선 밤에 적은 줄은 세지 않는다
+	var miss := had
 	while out == "":
 		await tick()
 		if g.goals.is_empty() and hud.clock - t0 > 45.0:          # 한참 못 찾으면 볼 곳을 알려 준다
@@ -631,8 +632,8 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 				out = await write_(q["opts"])
 				if out == "" and rows.size() > miss and g.zone_at(g.feet) == "room402":            # 틀린 것을 적었다
 					miss = rows.size()
-					if miss >= 2:
-						outside(miss)
+					if miss - had >= 2:
+						outside(miss - had)
 			break
 	for q in it:
 		g.unspot("it:" + q["id"])
