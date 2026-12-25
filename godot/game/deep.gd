@@ -53,7 +53,9 @@ func deep(_first: bool) -> void:
 	g.save["moontag"] = true
 	await do_("morning", g.place.find("MORNINGDOOR").global_position + Vector3(-0.05, 1.05, 0.0), "문 열어 보기", "벽에 기대어 있는 유리문 열어 보기", "", 0.4, 1.8)
 	sfx.play("steel_lock", -9.0, Vector3(0.9, 1.0, -19.2))
-	await said("d5_me3", 0.5)
+	await said("d5_me3", 0.3)
+	isul.eyes_on = me
+	await line("d5_i19", isul, 0.5)
 
 # ================= 403호 =================
 func deep_403(first: bool) -> void:
@@ -321,6 +323,9 @@ func _fifth_week() -> void:
 		rows.append({"d": r[0], "t": r[1], "k": 1.0, "s": "영수함.", "sk": 1.0})
 	g.free = true
 	await fade(0.0, 1.0)
+	# 엄마를 적지 않으려고 남의 것을 적은 밤이다
+	await said("d5_me8", 0.2)
+	await said("d5_me9", 0.2)
 	await do_("ph", func(): return ph.global_position + Vector3(0, 0.08, 0), "사진 뒤집기", "엄마 사진 뒤집어 놓기", "", 0.16, 1.9)
 	sfx.play("put_frame", -9.0, ph.global_position)
 	await glide(ph, Transform3D(Basis(Vector3.UP, -0.45) * Basis(Vector3.RIGHT, -PI / 2 + 0.02), Vector3(6.28, 8.958, -5.42)), 0.6)
@@ -390,7 +395,8 @@ func deep_run(first: bool) -> void:
 	var look := func(): return bae.eye_pos()
 	cue = {"look": look}
 	isul.eyes_on = look
-	await line("d5_b1", bae, 0.8)
+	await line("d5_b1", bae, 0.5)
+	await line("d5_b2", bae, 0.8)
 	g.spot("bae", look, "", 0.0, 0.2, 14.0)
 	g.goals = ["bae"]
 	await until(func(): return in_view(bae.eye_pos(), 0.6), 6.0)
@@ -405,7 +411,8 @@ func deep_run(first: bool) -> void:
 	hear("수첩에 적는 소리", 2.2)
 	await wait(1.6)
 	bae.eyes_on = func(): return isul.eye_pos()
-	await wait(1.8)
+	await wait(0.6)
+	await line("d5_b3", bae, 0.9)
 	bae.eyes_on = Vector3(9.0, 1.05, -23.7)
 	sfx.play("pen", -11.0, Vector3(8.9, 1.1, -23.7))
 	await wait(1.5)

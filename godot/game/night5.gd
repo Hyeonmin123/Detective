@@ -157,7 +157,7 @@ func n5_ledger(first: bool) -> void:
 	sfx.bed({"indoor": -12.0, "wind": -14.0}, 1.0)
 	await wait(1.2)
 	await said("n5_me2", 0.4)
-	var it := [{"id": "white", "at": NAMES, "label": "하얀 벽 보기", "reach": 2.2, "in": "room401", "opts": [["이설 적기", "이설", "isul"], ["내 이름 적기", my_name(), "noname"]]}]
+	var it := [{"id": "white", "at": NAMES, "label": "하얀 벽 보기", "reach": 2.2, "in": "room401", "say": ["n5_me5"], "opts": [["이설 적기", "이설", "isul"], ["내 이름 적기", my_name(), "noname"]]}]
 	it.append_array(same_items([], "room402"))
 	plan = ["it:white"]
 	after = []

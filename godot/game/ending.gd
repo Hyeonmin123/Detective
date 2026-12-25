@@ -310,7 +310,15 @@ func _box_room() -> void:
 	g.place.use_floor("basement_402")
 	g.place.find("MINE").visible = false
 	g.place.find("BANCHAN").visible = false
+	bath_on = true
+	bath_lamp(false)
 	place_all()
+	if lost("clock") or behind_door(spot_of("clock")) != "":          # 시계는 보이는 데 있다
+		var it := item("clock")
+		var s: String = free_spots("clock").filter(func(q): return behind_door(q) == "")[0]
+		for n in nodes_of(it):
+			(n as Node3D).visible = true
+			(n as Node3D).global_transform = rest_at(it, 0, s)
 	for it in ITEMS:
 		for n in nodes_of(it):
 			(n as Node3D).global_position += off

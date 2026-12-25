@@ -118,21 +118,26 @@ func _flutter() -> void:
 
 # 탁자와 의자에 놓았던 물건은 다른 데로 옮겨 둔다
 func clear_table() -> void:
-	var put: Dictionary = g.save.get("put", {}).duplicate()
-	var def := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
+	all_back = true
+	var put := {}
 	var bad := ["table1", "table2", "chair"]
-	for k in def:
-		put[k] = put.get(k, def[k])
+	for k in PUT0:
+		put[k] = spot_of(k)
 	put["cups"] = "table1"
 	for it in ITEMS:
-		if it[0] != "cups" and put[it[0]] in bad:
-			for s in [def[it[0]]] + (it[3] as Array):
-				if not s in bad and not s in put.values():
-					put[it[0]] = s
+		var id: String = it[0]
+		if id == "cups":
+			continue
+		var others := put.keys().filter(func(k): return k != id).map(func(k): return put[k])
+		if put[id] in bad or put[id] in others or (id in ["photo", "clock"] and behind_door(put[id]) != ""):          # 사진과 시계는 보이는 데 있다
+			for s in [PUT0[id]] + (it[3] as Array):
+				if not s in bad and not s in others and behind_door(s) == "":
+					put[id] = s
 					break
 	for it in ITEMS:
 		var ns := nodes_of(it)
 		for i in ns.size():
+			(ns[i] as Node3D).visible = true
 			(ns[i] as Node3D).global_transform = rest_at(it, i, put[it[0]])
 	clock_at = PUTS[put["clock"]][0] + Vector3(0, 0.07, 0)
 	photo_at = PUTS[put["photo"]][0] + Vector3(0, 0.09, 0)

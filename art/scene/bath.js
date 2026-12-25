@@ -52,14 +52,21 @@ export function postitTex(hi = false) {
   }, { seed: 211 });
 }
 
-export function bathroom({ lit = true, postitHi = false }) {
+// postit: 거울의 쪽지. rack: 세면대와 변기 사이의 작은 수납장 (물건을 올려 둘 수 있다)
+export function bathroom({ lit = true, postitHi = false, postit = true, rack = false, door = null }) {
   const g = new THREE.Group();
   const { x0, x1, z0, z1, ceil } = BATH;
   const tileW = M({ map: wallTile([(z1 - z0) / 0.25, (ceil - BY) / 0.4]) });
   // 바닥, 벽 타일 (안쪽 면), 천장 판
   add(g, new THREE.PlaneGeometry(x1 - x0, z1 - z0), M({ map: floorTile([5, 10]) }), [(x0 + x1) / 2, BY, (z0 + z1) / 2], [-PI / 2, 0, 0], { cast: false });
   add(g, new THREE.PlaneGeometry(z1 - z0, ceil - BY), tileW, [x0 + 0.001, (ceil + BY) / 2, (z0 + z1) / 2], [0, PI / 2, 0], { cast: false });
-  add(g, new THREE.PlaneGeometry(z1 - z0, ceil - BY), M({ map: wallTile([(z1 - z0) / 0.25, (ceil - BY) / 0.4]) }), [x1 - 0.001, (ceil + BY) / 2, (z0 + z1) / 2], [0, -PI / 2, 0], { cast: false });
+  // 문 쪽 벽. door를 주면 [z 시작, z 끝, 높이]만큼 비운다
+  for (const [a, b, y0, y1] of door ? [[z0, door[0], BY, ceil], [door[1], z1, BY, ceil], [door[0], door[1], door[2], ceil]] : [[z0, z1, BY, ceil]]) {
+    const w = b - a, h = y1 - y0, q = new THREE.PlaneGeometry(w, h), uv = q.attributes.uv;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, (z1 - b + uv.getX(i) * w) / (z1 - z0), (y0 - BY + uv.getY(i) * h) / (ceil - BY));      // 줄눈이 이어지게
+    add(g, q, tileW, [x1 - 0.001, (y0 + y1) / 2, (a + b) / 2], [0, -PI / 2, 0], { cast: false });
+  }
+  if (door) for (const z of door.slice(0, 2)) bx(g, [x1 - 0.004, BY, z - (z === door[0] ? 0.05 : 0)], [x1 + 0.012, door[2] + 0.05, z + (z === door[0] ? 0 : 0.05)], MP({ color: 0xe0ded6, shininess: 20 }), { cast: false });
   add(g, new THREE.PlaneGeometry(x1 - x0, ceil - BY), M({ map: wallTile([(x1 - x0) / 0.25, (ceil - BY) / 0.4]) }), [(x0 + x1) / 2, (ceil + BY) / 2, z0 + 0.001], [0, 0, 0], { cast: false });
   add(g, new THREE.PlaneGeometry(x1 - x0, ceil - BY), M({ map: wallTile([(x1 - x0) / 0.25, (ceil - BY) / 0.4]) }), [(x0 + x1) / 2, (ceil + BY) / 2, z1 - 0.001], [0, PI, 0], { cast: false });
   bx(g, [x0, ceil, z0], [x1, ceil + 0.02, z1], M({ map: canvasTex(16, (gg, n) => { gg.fillStyle = '#ecece6'; gg.fillRect(0, 0, n, n); gg.fillStyle = '#c8c8c0'; gg.fillRect(0, 0, n, 1); }, { repeat: [1, 12] }) }));
@@ -86,9 +93,11 @@ export function bathroom({ lit = true, postitHi = false }) {
   // 거울 (김이 서려 아무것도 비치지 않는다) + 포스트잇
   rb(g, [0.0, 1.08, bz - 0.3], [0.02, 1.88, bz + 0.3], MP({ color: 0xd0d0d0 }), 0.008);
   bx(g, [0.02, 1.1, bz - 0.28], [0.022, 1.86, bz + 0.28], MP({ map: fogTex(), shininess: 60, specular: 0x444444 }), { cast: false });
+  if (postit) {
   const pi = bx(g, [0.022, 1.66, bz + 0.12], [0.0235, 1.74, bz + 0.2], M({ map: postitTex(postitHi) }), { cast: false });
   pi.rotation.x = 0.05;
   g.userData.postit = new THREE.Vector3(0.023, 1.70, bz + 0.16);
+  }
   // 유리 선반: 칫솔 컵, 비누
   rb(g, [0.0, 1.0, bz - 0.25], [0.12, 1.012, bz + 0.25], ps1(new THREE.MeshPhongMaterial({ color: 0xc8e0e0, transparent: true, opacity: 0.5, shininess: 90 })), 0.004);
   lathe(g, [[0, 0], [0.03, 0], [0.034, 0.1], [0.031, 0.1], [0.027, 0.004], [0, 0.004]], 10, MP({ color: 0x8ac0d0, shininess: 60 }), [0.06, 1.012, bz - 0.15]);
@@ -107,6 +116,16 @@ export function bathroom({ lit = true, postitHi = false }) {
   rb(g, [0.0, 0.66, 6.85], [0.04, 0.72, 6.97], chrome, 0.01);
   cyl(g, 0.055, 0.055, 0.1, 12, M({ color: 0xf8f8f4 }), [0.08, 0.64, 6.91], [PI / 2, 0, 0]);
 
+  // ---- 수납장: 세면대와 변기 사이, 위 칸은 비어 있다 ----
+  if (rack) {
+    const pl = MP({ color: 0xe2e0d6, shininess: 30 }), a = 5.83, b = 6.18, dx = 0.27;
+    rb(g, [0.004, 0.70, a], [dx, 0.72, b], pl, 0.006, 1);
+    rb(g, [0.004, 0.70, a], [0.014, 0.78, b], pl, 0.004, 1);
+    for (const z of [a, b - 0.016]) bx(g, [0.004, BY, z], [dx - 0.01, 0.70, z + 0.016], pl);
+    for (const y of [0.02, 0.36]) bx(g, [0.004, y, a + 0.016], [dx - 0.012, y + 0.014, b - 0.016], pl);
+    for (const [i, c] of [0xd8c8b0, 0x9ab0b8, 0xc8c0b4].entries()) rb(g, [0.04, 0.374 + i * 0.062, a + 0.04], [0.23, 0.432 + i * 0.062, b - 0.04], M({ map: TEX.fabric([(c >> 16) & 255, (c >> 8) & 255, c & 255], [1, 1], 215 + i, 10) }), 0.02, 2);
+    for (const [z, c, h] of [[a + 0.09, 0x4a90a8, 0.20], [a + 0.20, 0xe8e0d0, 0.24]]) lathe(g, [[0, 0], [0.036, 0], [0.038, h * 0.8], [0.02, h * 0.9], [0.013, h], [0, h]], 12, MP({ color: c, shininess: 60 }), [0.12, 0.034, z]);
+  }
   // ---- 샤워 (z=4.45 벽, 방 쪽) ----
   rb(g, [0.6, 0.95, z0], [0.8, 1.05, z0 + 0.06], chrome, 0.02);                              // 수전
   cyl(g, 0.012, 0.012, 1.0, 8, chrome, [0.35, 1.5, z0 + 0.05]);                              // 슬라이드 바

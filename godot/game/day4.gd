@@ -59,14 +59,16 @@ func d4(_first: bool) -> void:
 	sfx.bed({"indoor": -8.0, "wind": -3.0}, 0.8)
 	await wait(1.4)
 	cue = {"look": Vector3(10.3, 1.35, 0.55)}
-	await said("d4_me4", 0.6)
+	await said("d4_me4", 0.4)
+	await said("d4_me10", 0.5)
 	cue = {}
 	moon_.eyes_on = me
 	g.lit(moon_, 0.5)
 	await line("d4_m1", moon_, 0.4)
 	await line("d4_n1")
 	moon_.feel({"brow_sad": 0.5, "mouth_down": 0.3})
-	await line("d4_m2", moon_, 0.6)
+	await line("d4_m2", moon_, 0.5)
+	await line("d4_m7", moon_, 0.6)
 	await line("d4_m3", moon_, 0.2)
 	g.lit(null)
 
@@ -95,14 +97,14 @@ const PACK := Vector3(5.10, 8.222, -3.75)
 func pack() -> void:
 	var op := add("BoxOpen", Transform3D(Basis(Vector3.UP, 0.3), PACK), 4)
 	await do_("pack", PACK + Vector3(0, 0.25, 0), "짐 담기", "방에 가서 짐 싸기", "", 0.3, 2.0)
+	await _open_all()
 	for it in ITEMS:
 		for n: Node3D in nodes_of(it):
 			if not n.visible:
 				continue
 			var from := n.global_transform
 			sfx.play(it[4], -13.0, from.origin)
-			slide(0.0, 1.0, 0.42, func(k):
-				n.global_transform = from.interpolate_with(Transform3D(from.basis, PACK + Vector3(0, 0.16, 0)), k).translated(Vector3(0, 0.35 * sin(k * PI), 0)))
+			_fly(n, from, Transform3D(from.basis, PACK + Vector3(0, 0.16, 0)), 0.42, behind_door(spot_of(it[0])) == "bath")
 			await wait(0.24)
 	await wait(0.4)
 	g.place.find("MINE").visible = false
@@ -113,6 +115,27 @@ func pack() -> void:
 	await wait(1.3)
 	await do_("lift", PACK + Vector3(0, 0.2, 0), "상자 들기", "상자 들기", "", 0.3, 2.0)
 	await heave(b)
+
+# 물건을 넣어 둔 옷장과 욕실의 문을 먼저 연다
+func _open_all() -> void:
+	var w := ITEMS.filter(func(it): return not lost(it[0])).map(func(it): return behind_door(spot_of(it[0])))
+	if "closet" in w and closet[0].want == 0.0:
+		closet_open(true)
+		await wait(0.6)
+	if "bath" in w and bath.want == 0.0:
+		bath.open()
+		await wait(0.7)
+
+# 물건 하나가 옮겨 간다. 욕실에서는 벽이 아니라 문으로 드나든다
+const BATH_WAY := Vector3(4.80, 9.15, -1.66)
+func _fly(n: Node3D, from: Transform3D, to: Transform3D, sec: float, bath_ := false) -> void:
+	var by := Transform3D(from.basis.slerp(to.basis.orthonormalized(), 0.5) if from.basis.is_equal_approx(from.basis.orthonormalized()) else from.basis, BATH_WAY)
+	if bath_:
+		await slide(0.0, 1.0, sec * 0.8, func(k): n.global_transform = from.interpolate_with(by, k))
+		await slide(0.0, 1.0, sec * 0.8, func(k): n.global_transform = by.interpolate_with(to, k))
+	else:
+		await slide(0.0, 1.0, sec, func(k): n.global_transform = from.interpolate_with(to, k).translated(Vector3(0, 0.33 * sin(k * PI), 0)))
+	n.global_transform = to
 
 # ================= 302호 =================
 func d4_302(first: bool) -> void:
@@ -210,11 +233,14 @@ func d4_roof(_first: bool) -> void:
 	await reach_to("i_", RAIL + Vector3(0, 1.2, 0), func(): return near(isul.at, 2.3), "난간에 선 이설에게 가기")
 	g.lit(isul, 0.18, Color(1.0, 0.72, 0.52))
 	await wait(0.8)
+	await line("d4_n7", null, 0.5)
+	await line("d4_i7", isul, 1.0)
 	await line("d4_i1", isul, 0.4)
 	await line("d4_n3", null, 0.5)
 	await line("d4_i2", isul, 0.6)
 	await line("d4_n4", null, 0.4)
-	await line("d4_i3", isul, 0.7)
+	await line("d4_i3", isul, 0.5)
+	await line("d4_i8", isul, 0.7)
 	await line("d4_i4", isul, 0.6)
 	await line("d4_n5", null, 0.6)
 	await line("d4_i5", isul, 0.6)
@@ -300,12 +326,10 @@ func unpack(b: Node3D) -> void:
 			if n.visible:
 				all.append([n, n.global_transform, it[4]])
 				n.global_transform = Transform3D(n.global_basis, PACK + Vector3(0, 0.14, 0))
+	await _open_all()
 	for q in all:
-		var n: Node3D = q[0]
 		var to: Transform3D = q[1]
-		var from := n.global_transform
-		slide(0.0, 1.0, 0.46, func(k):
-			n.global_transform = from.interpolate_with(to, k).translated(Vector3(0, 0.30 * sin(k * PI), 0)) if k < 1.0 else to)
+		_fly(q[0], (q[0] as Node3D).global_transform, to, 0.46, in_bath(to.origin))
 		await wait(0.40)
 		sfx.play(q[2], -13.0, to.origin)
 	await wait(0.3)

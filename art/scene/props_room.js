@@ -283,7 +283,8 @@ export function bed() {
 
 // ======================= 붙박이 옷장 =======================
 // 로컬: 폭 w(x), 깊이 d(z), 높이 h. open = 오른쪽 문을 연 각도(0이면 닫힘)
-export function closet({ w = 1.4, d = 0.62, h = 2.3, open = 0 }) {
+// split: 왼쪽 칸에만 옷을 걸고 오른쪽 칸은 물건을 놓는 선반으로 둔다. 문 두 짝은 게임이 여닫는다 (CLOSET_L, CLOSET_R)
+export function closet({ w = 1.4, d = 0.62, h = 2.3, open = 0, split = false }) {
   const g = new THREE.Group();
   const hw = w / 2;
   const panel = MP({ map: TEX.plain([226, 222, 212], 3), shininess: 22 });
@@ -301,12 +302,22 @@ export function closet({ w = 1.4, d = 0.62, h = 2.3, open = 0 }) {
     cyl(g, 0.012, 0.012, w - 0.04, 8, hm, [0, 1.78, d / 2], [0, 0, PI / 2]);
     const r = rnd(13);
     const cols = [0x2a2a30, 0xd8d0c0, 0x5a6a80, 0x8a3a3a, 0xe8e4dc, 0x3a4a3a, 0x9a8a70];
-    for (let x = -hw + 0.1; x < hw - 0.1; x += 0.06 + r() * 0.05) {
+    for (let x = -hw + 0.1; x < (split ? -0.07 : hw - 0.1); x += 0.06 + r() * 0.05) {
       const len = 0.6 + r() * 0.45;
       tube(g, [[x, 1.79, d / 2], [x, 1.76, d / 2]], 0.004, hm, 2, 4);
       puff(g, [0.02, len / 2, 0.2], [0.5, 0.3, 0.4], M({ color: cols[(r() * cols.length) | 0] }), [x, 1.74 - len / 2, d / 2], [0, 0, (r() - 0.5) * 0.05]);
     }
     for (let i = 0; i < 3; i++) rb(g, [-hw + 0.08 + i * 0.4, 1.88, 0.06], [-hw + 0.4 + i * 0.4, 1.96 + (i % 2) * 0.04, d - 0.08], M({ color: cols[i + 2] }), 0.02);
+  }
+  if (split) {
+    const bd = M({ color: 0xa79c88 });
+    bx(g, [-0.009, 0.08, 0.01], [0.009, 1.86, d - 0.03], bd);
+    for (const y of [0.56, 1.02, 1.48]) bx(g, [0.009, y, 0.01], [hw - 0.02, y + 0.016, d - 0.05], bd);
+    // 왼쪽 바닥: 여행 가방, 오른쪽 맨 아래와 맨 위 칸: 상자와 개어 둔 옷
+    rb(g, [-hw + 0.08, 0.08, 0.10], [-0.10, 0.44, 0.40], MP({ map: TEX.fabric([64, 70, 84], [1, 1], 131, 10), shininess: 12 }), 0.03, 3);
+    tube(g, [[-0.50, 0.44, 0.25], [-0.49, 0.475, 0.25], [-0.29, 0.475, 0.25], [-0.28, 0.44, 0.25]], 0.009, M({ color: 0x20222a }), 10, 5);
+    rb(g, [0.12, 0.08, 0.12], [0.52, 0.30, 0.44], M({ color: 0x9a7a52 }), 0.006, 1);
+    for (const [i, c] of [0x7a8494, 0xc8beaa, 0x6a4a44].entries()) rb(g, [0.16 + i * 0.006, 1.496 + i * 0.05, 0.12], [0.50 - i * 0.01, 1.542 + i * 0.05, 0.42], M({ color: c }), 0.018, 2);
   }
   // 문 두 짝: 경첩은 바깥쪽
   const dw = (w - 0.044) / 2;
@@ -320,7 +331,8 @@ export function closet({ w = 1.4, d = 0.62, h = 2.3, open = 0 }) {
     slab(door, dw - 0.12, 0.9, 0.001, 0.01, 0.003, panel, [(x0 + x1) / 2, 0.55, 0.02]);
     const inner = side < 0 ? x1 - 0.04 : x0 + 0.04;
     rb(door, [inner - 0.01, 0.95, 0.02], [inner + 0.01, 1.35, 0.045], hm, 0.008, 2);
-    if (side > 0) door.name = 'ClosetDoorR';
+    if (split) { door.name = side < 0 ? 'CLOSET_L' : 'CLOSET_R'; door.userData.keep = true; }
+    else if (side > 0) door.name = 'ClosetDoorR';
     if (side > 0 && open > 0) door.rotation.y = open;
     g.add(door);
   }

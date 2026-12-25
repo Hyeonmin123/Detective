@@ -318,7 +318,7 @@ func entry(t: String, on := true) -> void:
 
 # ================= 가족사진 =================
 # 사진을 집어 들고 눈앞에서 들여다본다. ids: 보면서 드는 생각
-func hold_photo(ids: Array) -> void:
+func hold_photo(ids: Array, back := true) -> void:
 	var n: Node3D = g.place.find("IT_PHOTO")
 	var from := n.global_transform
 	var xf := Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0.0, -0.070, -0.300))       # 액자의 밑이 기준점이다
@@ -335,7 +335,7 @@ func hold_photo(ids: Array) -> void:
 	await wait(0.9)
 	for id in ids:
 		await said(id, 0.2)
-	ask(["E"], "내려놓기")
+	ask(["E"], "내려놓기" if back else "숨길 곳 찾기")
 	did.erase("paper")
 	hud.holding = true
 	await until(func(): return did.has("paper"))
@@ -343,6 +343,9 @@ func hold_photo(ids: Array) -> void:
 	unask()
 	on[0] = false
 	g.arms.release(n)
+	if not back:
+		g.free = true
+		return
 	var at_ := n.global_transform
 	await slide(0.0, 1.0, 0.45, func(k): n.global_transform = at_.interpolate_with(from, k))
 	sfx.play("put_frame", -13.0, from.origin)
@@ -386,7 +389,7 @@ func unit_door(no: String, x: float, y: float, label := "") -> Door:
 	d.snd_shut = "steel_shut"
 	d.bus = "Hall"
 	d.db = -14.0
-	behind(no, d)
+	behind_unit(no, d)
 	if label != "":
 		g.spot(no, Vector3(x + 0.37, y + 1.0, 0.0), label, 1.6, 0.16, 9.0)
 		_door_loop(d, no)
@@ -497,8 +500,10 @@ func in_bed() -> void:
 
 # 불을 끄고 눕는다. 하루가 끝난다
 func lie_down(guide := "") -> void:
+	tidy()                                     # 자기 전까지 물건을 다른 데로 옮겨 놓을 수 있다
 	await close_up()
-	await do_("bed", Vector3(4.25, 8.85, -5.45), "눕기", "자기", guide, 0.3, 1.9)
+	await do_("bed", Vector3(4.38, 8.85, -5.12), "눕기", "자기", guide, 0.26, 1.9)
+	await tidied()
 	g.free = false
 	if g.room_dark == false and g.sun < 0.6:
 		sfx.play("switch", -13.0, SWITCH)
@@ -608,6 +613,18 @@ func alarm_() -> void:
 	var at: Vector3 = (g.place.find("IT_CLOCK") as Node3D).global_position + Vector3(0, 0.07, 0)
 	in_bed()
 	sfx.bed({"indoor": -12.0, "wind": -16.0}, 1.5)
+	if lost("clock"):                          # 시계를 장부에 적어 버렸다. 이웃들이 나가는 문소리에 겨우 깬다
+		g.free = true
+		beat = "alarm"
+		_light_loop()
+		for q in [[Vector3(2.35, 9.1, 0.0), 0.0], [Vector3(5.8, 6.4, 0.0), 1.1]]:
+			await wait(q[1])
+			sfx.play("steel_open", -5.0, q[0], "Wall")
+		hear("이웃집 문이 열리는 소리", 2.6)
+		fade(0.0, 1.4)
+		await wait(1.6)
+		say("alarm_me1")
+		return
 	sfx.near("alarm", "alarm", at, 0.0, 1.4)
 	hear("알람 소리", 2.6)
 	g.free = true
@@ -618,6 +635,7 @@ func alarm_() -> void:
 	await wait(0.6)
 	g.spot("alarm", at, "알람 끄기", 1.7, 0.12)
 	task("알람 끄기", ["alarm"])
+	behind("alarm", spot_of("clock"))
 	await press("alarm")
 	g.unspot("alarm")
 	done()
@@ -852,10 +870,87 @@ func go_inside() -> void:
 	done()
 
 func put_at(id: String) -> Array:
-	var put: Dictionary = g.save.get("put", {})
-	var def := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
-	var s: String = put.get(id, def[id])
+	var s := spot_of(id)
 	return [PUTS[s][0] + Vector3(0, 0.05, 0), PUTS[s][2]]
+
+# 방에 놓은 물건 하나를 가까이 가서 본다. 옷장이나 욕실에 있으면 문부터 연다
+func at_item(id: String, label: String, t: String) -> void:
+	g.spot(id, put_at(id)[0], label, 1.9, 0.16, 12.0)
+	task(t, [id])
+	behind(id, spot_of(id))
+	await press(id)
+	g.unspot(id)
+	done()
+
+# ================= 집주인이 방 안에서 하는 일 =================
+# 자리 → [서는 데, 소리, 세기, 들리는 것]. 문밖에서는 소리로만 어디로 갔는지 알 수 있다
+const BY := {
+	"table": [Vector3(5.60, 8.22, -4.70), "put_hard", 1.0, "탁자에서 달그락거리는 소리"],
+	"drawer": [Vector3(6.05, 8.22, -3.60), "put_hard", 1.0, "서랍장에서 달그락거리는 소리"],
+	"shelf": [Vector3(6.05, 8.22, -3.55), "put_book", 1.0, "선반에서 달그락거리는 소리"],
+	"sink": [Vector3(5.98, 8.22, -2.60), "put_cup", 0.0, "싱크대에서 달그락거리는 소리"],
+	"sill": [Vector3(5.12, 8.22, -6.40), "put_pot", 0.0, "창가에서 달그락거리는 소리"],
+	"bed": [Vector3(4.80, 8.22, -5.60), "bed", -1.0, "침대가 눌리는 소리"],
+	"chair": [Vector3(5.60, 8.22, -4.50), "chair", 0.0, "의자를 끄는 소리"],
+	"closet": [Vector3(4.75, 8.22, -4.00), "wood_open", -1.0, "옷장 문이 열리는 소리"],
+	"bath": [Vector3(5.05, 8.22, -1.70), "wood_open", 0.0, "욕실 문이 열리는 소리"],
+}
+# 내가 물건을 둔 자리로 곧장 간다
+func rummage(spot: String) -> void:
+	var k := spot.rstrip("12")
+	var q: Array = BY[k]
+	await lord.steps([q[0]], 0.82)
+	await wait(0.7)
+	if k == "closet":
+		sfx.play("latch", 0.0, q[0] + Vector3(-0.6, 1.0, 0), "Wall")
+		await wait(0.4)
+	sfx.play(q[1], q[2], q[0] + Vector3(0, 0.9, 0), "Wall")
+	hear(q[3], 2.6)
+	await wait(1.3)
+	if k == "closet":
+		sfx.play("coats", -3.0, q[0] + Vector3(-0.8, 1.1, 0), "Wall")
+	elif k == "bath":
+		await lord.steps([Vector3(4.2, 8.22, -1.5)], 0.86)
+	await wait(1.3)
+
+# 열어 본 문은 닫지 않고 간다. 욕실은 불까지 켜져 있다
+func left_open(spot: String) -> void:
+	match behind_door(spot):
+		"closet": closet_open(true, true)
+		"bath": bath.open(true)
+
+# 집주인이 쓰고 다른 데 두고 간 물건. 내가 어디에 뒀는지 기억해야 알아차린다
+var shifted := {}                              # {id, was}
+func shift(id: String, to: Array) -> void:
+	if lost(id):
+		return
+	var was := spot_of(id)
+	var free_ := free_spots(id).filter(func(s): return s != was)
+	for s in to + free_:
+		if s in free_ and behind_door(s) == "":
+			shifted = {"id": id, "was": was}
+			put_to(id, s)
+			var it := item(id)
+			var ns := nodes_of(it)
+			for i in ns.size():
+				(ns[i] as Node3D).global_transform = rest_at(it, i, s)
+			g.note("[옮겨짐] %s: %s → %s" % [it[1], PUTS[was][2], PUTS[s][2]])
+			return
+
+# 있는 것을 적으면 그것도 정말 없어진다. 없어진 다음에는 나도 그것을 잊는다
+func lose(id: String) -> void:
+	if lost(id):
+		return
+	var l: Array = g.save.get("lost", []).duplicate()
+	l.append(id)
+	g.save["lost"] = l
+	for n in nodes_of(item(id)):
+		(n as Node3D).visible = false
+	g.unspot("it:" + id)
+	if shifted.get("id", "") == id:
+		g.unspot("it:gap")
+	g.note("[잃음] " + String(item(id)[1]))
+	await said("lose_me1" if l.size() == 1 else "lose_me2", 0.2)
 
 # 적을 것: {id, at, label, say 누르면 하는 생각, opts [[단추, 적히는 글, 값]]}. 값이 ""이면 모자람
 # same이 있으면 그대로 있는 물건이다. 처음 볼 때는 그대로라고 말하고, 그래도 다시 누르면 장부를 편다 [확정 2026-12-25]
@@ -868,6 +963,8 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 		g.spot("it:" + q["id"], q["at"], q["label"], q.get("reach", 1.9), 0.13)
 		if q.has("in"):
 			g.spots["it:" + q["id"]]["in"] = q["in"]
+		if q.has("spot"):
+			behind("it:" + q["id"], q["spot"])
 	g.spot("skip", hang_at, "안 적고 장부 걸기", 1.7, 0.14)
 	g.spots["skip"]["in"] = "room402"
 	task(t, [], guide)
@@ -897,7 +994,13 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 			if q.has("same") and not found.has(id):
 				found[id] = true
 				await said(q["same"], 0.15)
-				g.spots[id]["label"] = q["opts"][0][0]
+				if g.spots.has(id) and q["id"] != "photo":
+					g.spots[id]["label"] = q["opts"][0][0]
+				if q["id"] == shifted.get("id", ""):          # 옮겨 둔 것을 찾았다. 빈자리는 이제 볼 일이 없다
+					g.unspot("it:gap")
+				break
+			if q["id"] == "photo" and q.has("same"):          # 가족사진은 적지 않는다
+				await said("same_photo_no", 0.15)
 				break
 			for s in q.get("say", []):
 				if not found.has(s):
@@ -908,9 +1011,11 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 						await said(s, 0.15)
 			if not q.get("opts", []).is_empty():
 				out = await write_(q["opts"])
-				if out == "" and rows.size() > miss and g.zone_at(g.feet) == "room402":            # 틀린 것을 적었다
+				if out == "" and rows.size() > miss:            # 있는 것을 적었다. 그것도 없어진다
 					miss = rows.size()
-					if miss - had >= 2:
+					if q.has("lose"):
+						await lose(q["lose"])
+					if miss - had >= 2 and g.zone_at(g.feet) == "room402":
 						outside(miss - had)
 			break
 	for q in it:
@@ -925,10 +1030,16 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 func same_items(skip: Array, in_ := "") -> Array:
 	var out := []
 	for q in ITEMS:
-		if q[0] in skip:
+		if q[0] in skip or lost(q[0]):
 			continue
 		var n: String = "컵" if q[0] == "cups" else q[1]
-		var d := {"id": q[0], "at": put_at(q[0])[0], "label": n + " 보기", "same": "same_" + q[0], "opts": [[n + " 적기", n, ""]]}
+		var d := {"id": q[0], "at": put_at(q[0])[0], "spot": spot_of(q[0]), "label": n + " 보기", "same": "same_" + q[0], "opts": [[n + " 적기", n, ""]], "lose": q[0]}
+		if q[0] == shifted.get("id", ""):          # 내가 둔 데가 아닌 데 있다. 원래 둔 자리는 비어 있다
+			d["same"] = "moved_" + q[0]
+			var e := {"id": "gap", "at": PUTS[shifted["was"]][0] + Vector3(0, 0.05, 0), "spot": shifted["was"], "label": "빈자리 보기", "same": "gap_" + q[0], "opts": d["opts"], "lose": q[0]}
+			if in_ != "":
+				e["in"] = in_
+			out.append(e)
 		if q[0] == "photo":
 			d["same"] = "same_photo3" if day_ < 2 else ("same_photo1" if paid("mom") else "same_photo")
 		if in_ != "":

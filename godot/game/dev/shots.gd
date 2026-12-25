@@ -48,6 +48,10 @@ func setup(g, a: Dictionary) -> void:
 			g.place.find(h).visible = false
 		for h in j.get("show", []):
 			g.place.find(h).visible = true
+		for it in Home.ITEMS:                 # "put": {물건: 자리}
+			if j.get("put", {}).has(it[0]):
+				for i in (it[2] as Array).size():
+					(g.place.find(it[2][i]) as Node3D).global_transform = Home.rest_at(it, i, j["put"][it[0]])
 		for h in j.get("doors", {}):
 			(g.place.find(h) as Node3D).rotate_y(deg_to_rad(float(j["doors"][h])))
 		for q in j.get("people", []):

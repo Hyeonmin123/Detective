@@ -36,7 +36,7 @@ func _door_loop(d: Door, id: String) -> void:
 			if id == "402" and (g.spots.has("hang") or g.spots.has("skip")):      # 장부 거는 자리와 겹치지 않게
 				at_.x = 5.62
 			q["at"] = d.on_leaf(at_)
-			q["label"] = "문 닫기" if is_open else q["home"][1]
+			q["label"] = q.get("open", "문 닫기") if is_open else q["home"][1]
 			q["reach"] = maxf(float(q["home"][2]), 1.95) if is_open else q["home"][2]
 			q["on"] = not q.get("lock", false) and not (is_open and d.blocked())
 		await tick()
@@ -73,7 +73,7 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	d.snd_shut = "steel_shut"
 	d.bus = "Hall"
 	d.db = -15.0
-	behind(no, d)
+	behind_unit(no, d)
 	await p.go(g.place.ground(Vector3(x + 0.42, 8.1, 0.98)), 0.7, 0.5)
 	d.open()
 	await wait(1.0)
@@ -94,7 +94,7 @@ func neighbours() -> void:
 			(g.place.parts["room" + no] as Node3D).visible = false
 
 # 옆집 문이 열려 있는 동안 그 집의 방을 보인다. 방이 없으면 문틈으로 바깥이 비친다
-func behind(no: String, d: Door) -> void:
+func behind_unit(no: String, d: Door) -> void:
 	if not Place.ROOMS.has(no):
 		return
 	var pl: Place = g.place
@@ -253,6 +253,83 @@ func villa_ready() -> void:
 	room_light(false)
 	sensor(false)
 	sensor_loop()
+	room_doors()
+
+# 욕실 문과 옷장. 402호가 있는 장면이면 언제나 여닫을 수 있다
+const BATH_KNOB := Vector3(4.86, 9.17, -1.36)
+var bath: Door
+var closet: Array[Door] = []
+func room_doors(live := true) -> void:
+	bath = g.door("bath", ["BATHDOOR"], Vector3(4.775, 8.1, -1.998), Vector3(0, 0, 0.696), -1.5)
+	bath.snd_open = "wood_open"
+	bath.snd_shut = "wood_shut"
+	bath.db = -13.0
+	bath.sec = 0.9
+	closet = [g.door("closet_l", ["CLOSET_L"], Vector3(4.07, 8.1, -3.32), Vector3(0, 0, -0.678), -1.62),
+		g.door("closet_r", ["CLOSET_R"], Vector3(4.07, 8.1, -4.68), Vector3(0, 0, 0.678), 1.62)]
+	for d in closet:
+		d.sec = 0.75
+	bath_lamp(false)
+	if not live:
+		return
+	g.spot("bath", BATH_KNOB, "욕실 문 열기", 1.55, 0.15, 6.0)
+	g.spots["bath"]["in"] = "room402"
+	g.spots["bath"]["open"] = "욕실 문 닫기"
+	_door_loop(bath, "bath")
+	g.spot("closet", Vector3(4.11, 9.36, -4.0), "옷장 열기", 1.7, 0.16, 6.0)
+	g.spots["closet"]["in"] = "room402"
+	_closet_loop()
+	_bath_loop()
+
+func closet_open(on: bool, quiet := false) -> void:
+	if (closet[0].want > 0.0) == on:
+		return
+	for d in closet:
+		if on:
+			d.open(quiet)
+		else:
+			d.shut(quiet)
+	if quiet:
+		return
+	if on:                                  # 가벼운 문짝 둘과 안에 걸린 옷
+		sfx.play("latch", -15.0, Vector3(4.1, 9.2, -4.0))
+		await wait(0.3)
+		sfx.play("cloth", -17.0, Vector3(3.8, 9.3, -3.7))
+	else:
+		await wait(0.66)
+		sfx.play("wood_shut", -19.0, Vector3(4.1, 9.2, -4.0))
+
+func _closet_loop() -> void:
+	var q: Dictionary = g.spots["closet"]
+	while g.spots.get("closet") == q:
+		if did.has("closet"):
+			did.erase("closet")
+			closet_open(closet[0].want == 0.0)
+		var on := closet[0].want > 0.0
+		q["label"] = "옷장 닫기" if on else "옷장 열기"
+		q["at"] = closet[1].on_leaf(Vector3(4.11, 9.36, -4.04)) if on else Vector3(4.11, 9.36, -4.0)
+		await tick()
+
+# 욕실 등은 문이 열려 있거나 안에 사람이 있을 때만 켜진다
+var bath_on := true
+func bath_lamp(on: bool) -> void:
+	if on == bath_on:
+		return
+	bath_on = on
+	g.place.dim("bath", 1.0 if on else 0.0, "room402")
+	for m in g.place.mats("GLOW_BATH"):
+		if not m.has_meta("e0"):
+			m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+		m.set_shader_parameter("emission_energy", m.get_meta("e0") if on else 0.0)
+
+func in_bath(p: Vector3) -> bool:
+	return p.y > 7.9 and p.y < 10.4 and p.x > 3.4 and p.x < 4.78 and p.z > -2.7 and p.z < -0.02
+
+func _bath_loop() -> void:
+	var here: Place = g.place
+	while g.place == here and g.doors.get("bath") == bath:
+		bath_lamp(bath.k > 0.0 or bath.want > 0.0 or in_bath(g.feet))
+		await tick()
 
 # 402호 문. 복도 쪽으로 열린다. ang을 바꾸면 안으로도 열린다
 func hang_door(ang := -1.5) -> void:
@@ -299,7 +376,7 @@ func sensor_loop() -> void:
 		var t := await tick()
 		if g.place != here or not sensor_auto:
 			continue
-		var on: bool = g.zone_at(g.feet) == "room402" and g.feet.z > -1.35
+		var on: bool = g.zone_at(g.feet) == "room402" and g.feet.z > -1.35 and not in_bath(g.feet)
 		if taeo and taeo in g.cast and taeo.visible and taeo.at.y > 7.9 and taeo.at.z > -1.35 and taeo.at.z < 0.15:
 			on = true
 		left = 4.0 if on else left - t
@@ -353,12 +430,12 @@ func in_room(first: bool) -> void:
 
 # 물건: [이름, 부르는 이름, 노드들, 놓을 수 있는 곳, 놓는 소리]. 놓고 떠올리는 말이 있으면 lines.json의 item_*
 const ITEMS := [
-	["cups", "파란 컵 두 개", ["IT_CUP1", "IT_CUP2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "put_cup"],
-	["plant", "화분", ["IT_PLANT"], ["table1", "table2", "drawer1", "drawer2", "sink", "sill"], "put_pot"],
-	["clock", "탁상시계", ["IT_CLOCK"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill"], "put_hard"],
-	["blanket", "담요", ["IT_BLANKET"], ["bed", "chair"], "cloth"],
-	["books", "책 세 권", ["IT_BOOK0", "IT_BOOK1", "IT_BOOK2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill", "bed"], "put_book"],
-	["photo", "가족사진", ["IT_PHOTO"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill"], "put_frame"],
+	["cups", "파란 컵 두 개", ["IT_CUP1", "IT_CUP2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill", "closet1", "closet2", "bath1", "bath2"], "put_cup"],
+	["plant", "화분", ["IT_PLANT"], ["table1", "table2", "drawer1", "drawer2", "sink", "sill", "closet1", "closet2", "bath1", "bath2"], "put_pot"],
+	["clock", "탁상시계", ["IT_CLOCK"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sink", "sill", "closet1", "closet2", "bath1", "bath2"], "put_hard"],
+	["blanket", "담요", ["IT_BLANKET"], ["bed", "chair", "closet1", "closet2"], "cloth"],
+	["books", "책 세 권", ["IT_BOOK0", "IT_BOOK1", "IT_BOOK2"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill", "bed", "bed2", "closet1", "closet2", "bath1"], "put_book"],
+	["photo", "가족사진", ["IT_PHOTO"], ["table1", "table2", "drawer1", "drawer2", "shelf1", "shelf2", "sill", "closet1", "closet2", "bath1", "bath2"], "put_frame"],
 ]
 # 놓을 곳: 이름 → [자리, 방향(도), 부르는 이름]
 const PUTS := {
@@ -366,28 +443,230 @@ const PUTS := {
 	"drawer1": [Vector3(6.55, 8.942, -3.73), -90.0, "서랍장 왼쪽"], "drawer2": [Vector3(6.55, 8.942, -3.42), -90.0, "서랍장 오른쪽"],
 	"shelf1": [Vector3(6.64, 9.764, -3.80), -90.0, "선반 왼쪽"], "shelf2": [Vector3(6.64, 9.764, -3.32), -90.0, "선반 오른쪽"],
 	"sink": [Vector3(6.60, 9.10, -2.62), -90.0, "싱크대 옆"], "sill": [Vector3(5.12, 9.172, -7.0), 0.0, "창가"],
-	"bed": [Vector3(4.02, 8.765, -5.55), 95.0, "침대 위"], "chair": [Vector3(6.05, 8.68, -4.50), 180.0, "의자 위"],
+	"bed": [Vector3(4.02, 8.765, -5.55), 95.0, "침대 위"], "bed2": [Vector3(4.12, 8.765, -6.28), 95.0, "베개 옆"], "chair": [Vector3(6.05, 8.68, -4.50), 180.0, "의자 위"],
+	"closet1": [Vector3(3.82, 9.256, -4.345), 90.0, "옷장 위 칸"], "closet2": [Vector3(3.82, 8.796, -4.345), 90.0, "옷장 아래 칸"],
+	"bath1": [Vector3(3.59, 8.94, -1.095), 90.0, "욕실 수납장"], "bath2": [Vector3(3.57, 9.05, -0.70), 90.0, "변기 물탱크"],
 }
+# 문을 열어야 보이는 자리
+static func behind_door(spot: String) -> String:
+	return spot.left(-1) if spot.begins_with("closet") or spot.begins_with("bath") else ""
+
+func shown(spot: String) -> bool:
+	match behind_door(spot):
+		"closet": return closet[0].want > 0.0
+		"bath": return bath.want > 0.0 or in_bath(g.feet)
+	return true
+
+# 402호 안의 물건이 지금 선 데서 벽에 가리지 않고 보이는가. 열린 문으로는 보인다
+const WALLS := [[Vector2(4.775, -2.72), Vector2(4.775, -0.02), "bath"], [Vector2(3.4, -2.72), Vector2(4.775, -2.72), ""],
+	[Vector2(3.4, -0.05), Vector2(6.8, -0.05), "402"], [Vector2(3.4, -3.30), Vector2(4.07, -3.30), ""], [Vector2(3.4, -4.70), Vector2(4.07, -4.70), ""]]
+func in_sight(p: Vector3) -> bool:
+	var e: Vector3 = g.eye()
+	if e.y < 7.9 or e.y > 10.8 or p.y < 7.9 or p.y > 10.8:
+		return true
+	for w in WALLS:
+		var x: Variant = Geometry2D.segment_intersects_segment(Vector2(e.x, e.z), Vector2(p.x, p.z), w[0], w[1])
+		if x == null:
+			continue
+		var d: Door = g.doors.get(w[2])
+		if d == null or d.want == 0.0:
+			return false
+		var a := Vector2(d.a0.x, d.a0.z)
+		var b := Vector2(d.b0.x, d.b0.z)
+		if Geometry2D.get_closest_point_to_segment(x, a, b).distance_to(x) > 0.08:
+			return false
+	return true
+
+# 닫힌 옷장이나 욕실 안에 있는 것은 문을 열어야 누를 수 있다. 그동안 할 일의 표시는 문을 가리킨다
+func behind(id: String, spot: String) -> void:
+	var w := behind_door(spot)
+	if w == "" or not g.spots.has(id):
+		return
+	var q: Dictionary = g.spots[id]
+	q["behind"] = w
+	while g.spots.get(id) == q:
+		var on := shown(spot)
+		q["on"] = on
+		if g.goals.has(w if on else id):
+			g.goals = g.goals.map(func(x): return (id if on else w) if x == (w if on else id) else x)
+		await tick()
+
 const SPREAD := {"cups": [Vector3(-0.075, 0, 0.0), Vector3(0.075, 0, 0.02)], "books": [Vector3.ZERO, Vector3(0, 0.028, 0), Vector3(0, 0.056, 0)]}
 const TILT := {"cups": [25.0, 150.0], "books": [90.0, 97.0, 104.0], "blanket": [0.0]}
 
 func nodes_of(it: Array) -> Array:
 	return (it[2] as Array).map(func(n): return g.place.find(n))
 
-func rest_at(it: Array, i: int, spot: String) -> Transform3D:
+static func rest_at(it: Array, i: int, spot: String) -> Transform3D:
 	var p: Array = PUTS[spot]
 	var b := Basis(Vector3.UP, deg_to_rad(float(p[1])))
 	var o: Vector3 = SPREAD[it[0]][i] if SPREAD.has(it[0]) else Vector3.ZERO
 	var t: float = TILT[it[0]][i] if TILT.has(it[0]) else 0.0
 	return Transform3D(b * Basis(Vector3.UP, deg_to_rad(t)), p[0] + b * o)
 
+const PUT0 := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
+# 물건이 놓인 자리
+func spot_of(id: String) -> String:
+	return g.save.get("put", {}).get(id, PUT0[id])
+
+# 있는 것을 장부에 적으면 그것도 정말 가져간다. 일곱째 밤에 모두 돌아온다
+func lost(id: String) -> bool:
+	return id in g.save.get("lost", []) and not all_back
+var all_back := false
+
+func item(id: String) -> Array:
+	for it in ITEMS:
+		if it[0] == id:
+			return it
+	return []
+
+func put_to(id: String, spot: String) -> void:
+	var put: Dictionary = g.save.get("put", {}).duplicate()
+	put[id] = spot
+	g.save["put"] = put
+
+# 그 물건을 놓을 수 있는 빈자리
+func free_spots(id: String) -> Array:
+	var used := ITEMS.filter(func(it): return it[0] != id and not lost(it[0])).map(func(it): return spot_of(it[0]))
+	return (item(id)[3] as Array).filter(func(s): return not s in used)
+
 func place_all() -> void:
-	var put: Dictionary = g.save.get("put", {})
-	var def := {"cups": "table1", "plant": "sill", "clock": "drawer1", "blanket": "bed", "books": "shelf1", "photo": "drawer2"}
 	g.place.find("MINE").visible = true
 	(g.place.find("MOMNOTE") as Node3D).visible = false
 	for it in ITEMS:
 		var ns := nodes_of(it)
 		for i in ns.size():
-			(ns[i] as Node3D).visible = true
-			(ns[i] as Node3D).global_transform = rest_at(it, i, put.get(it[0], def[it[0]]))
+			(ns[i] as Node3D).visible = not lost(it[0])
+			(ns[i] as Node3D).global_transform = rest_at(it, i, spot_of(it[0]))
+
+# ---------- 집어 들고 놓기 ----------
+const HOLD := {
+	"cups": Transform3D(Basis(), Vector3(0.06, -0.24, -0.46)),
+	"plant": Transform3D(Basis(), Vector3(0.10, -0.42, -0.58)),
+	"clock": Transform3D(Basis(), Vector3(0.13, -0.25, -0.46)),
+	"blanket": Transform3D(Basis(), Vector3(0.06, -0.42, -0.62)),
+	"books": Transform3D(Basis(Vector3(1, 0, 0), 0.7), Vector3(0.10, -0.22, -0.48)),
+	"photo": Transform3D(Basis(Vector3(1, 0, 0), -0.25), Vector3(0.05, -0.24, -0.50)),
+}
+var in_hand: Node3D                    # 손에 든 물건 (한데 묶은 것)
+
+func hold_item(it: Array) -> void:
+	var id: String = it[0]
+	var ns := nodes_of(it)
+	in_hand = Node3D.new()
+	in_hand.name = "HOLD_" + id
+	g.add_child(in_hand)
+	for i in ns.size():
+		var n: Node3D = ns[i]
+		n.reparent(in_hand, false)
+		var o: Vector3 = SPREAD[id][i] if SPREAD.has(id) else Vector3.ZERO
+		n.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(TILT[id][i] if TILT.has(id) else 0.0)), o)
+	sfx.play("cloth" if id == "blanket" else "box", -16.0)
+	g.take(in_hand, HOLD.get(id, Transform3D(Basis(), Vector3(0.12, -0.27, -0.50))))
+
+# 놓을 자리를 고를 때까지. 문이 닫힌 옷장과 욕실은 문을 가리킨다
+func where(open_: Array) -> String:
+	for s in open_:
+		g.spot("put:" + s, (PUTS[s][0] as Vector3) + Vector3(0, 0.05, 0), "%s에 놓기" % PUTS[s][2], 1.9, 0.12, 6.0)
+		g.spots["put:" + s]["behind"] = behind_door(s)
+		did.erase("put:" + s)
+	var got := ""
+	while got == "":
+		var to := []
+		for s in open_:
+			var on := shown(s)
+			g.spots["put:" + s]["on"] = on
+			var q: String = "put:" + s if on else behind_door(s)
+			if not q in to:
+				to.append(q)
+		if g.goals != to:
+			g.goals = to
+		await tick()
+		for s in open_:
+			if did.has("put:" + s):
+				got = s
+	did.erase("put:" + got)
+	for s in open_:
+		g.unspot("put:" + s)
+	return got
+
+func put_item(it: Array, spot: String) -> void:
+	g.drop()
+	var mine: Node3D = g.place.find("MINE")
+	var ns := nodes_of(it)
+	for i in ns.size():
+		(ns[i] as Node3D).reparent(mine, true)
+		glide(ns[i], rest_at(it, i, spot), 0.38)
+	put_to(it[0], spot)
+	await wait(0.36)
+	sfx.play(it[4], -8.0, PUTS[spot][0])
+	in_hand.queue_free()
+	in_hand = null
+
+# 손에 든 물건 하나를 놓을 데로 옮긴다. 하던 할 일은 놓고 나서 이어진다
+func move_item(id: String, t: String) -> void:
+	var it := item(id)
+	var open_ := free_spots(id)
+	hold_item(it)
+	var was := [hud.task, g.goals]
+	var mine := {"t": t, "at": hud.clock}
+	hud.task = mine
+	g.goal_at = hud.clock
+	g.note("[할 일] " + t)
+	var on := [true]
+	var keep := func():                  # 손에 든 동안 다른 할 일이 끼어들면 놓은 뒤로 미룬다
+		while on[0]:
+			if hud.task != mine:
+				was[0] = hud.task
+				was[1] = g.goals
+				hud.task = mine
+			for q in ["bed", "402"]:
+				if g.spots.has(q):
+					if q == "402":
+						g.spots[q]["lock"] = true
+					else:
+						g.spots[q]["on"] = false
+			await tick()
+	keep.call()
+	var s := await where(open_)
+	on[0] = false
+	if g.spots.has("402"):
+		g.spots["402"]["lock"] = false
+	if g.spots.has("bed"):
+		g.spots["bed"]["on"] = true
+	hud.task = was[0]
+	g.goals = was[1] if hud.task.has("t") else []
+	g.goal_at = hud.clock
+	await put_item(it, s)
+
+# 저녁의 방. 자기 전까지 물건을 집어 다른 데로 옮길 수 있다
+var tidying := false
+func tidy() -> void:
+	if tidying:
+		return
+	tidying = true
+	var here: Place = g.place
+	while tidying and g.place == here:
+		for it in ITEMS:
+			var id: String = "mv:" + it[0]
+			if lost(it[0]) or in_hand != null:
+				g.unspot(id)
+				continue
+			var s := spot_of(it[0])
+			if not g.spots.has(id):
+				var n: String = "컵" if it[0] == "cups" and not (g.place.find("IT_CUP1") as Node3D).visible else it[1]
+				g.spot(id, (PUTS[s][0] as Vector3) + Vector3(0, 0.05, 0), n + " 옮기기", 1.7, 0.12, 6.0)
+			g.spots[id]["on"] = shown(s) and g.free and lines_on == 0
+			if did.has(id):
+				did.erase(id)
+				for q in ITEMS:
+					g.unspot("mv:" + q[0])
+				await move_item(it[0], "%s 놓을 곳 고르기" % (it[1] if it[0] != "cups" else "컵"))
+				break
+		await tick()
+	for it in ITEMS:
+		g.unspot("mv:" + it[0])
+
+func tidied() -> void:
+	tidying = false
+	await until(func(): return in_hand == null)

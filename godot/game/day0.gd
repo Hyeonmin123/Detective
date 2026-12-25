@@ -331,9 +331,10 @@ func contract() -> void:
 	await line("office_b5", bae)
 	await line("office_n3")
 	bae.feel({"smile": 0.1})
-	await wait(0.7)
 	await line("office_b6", bae, 0.5)
+	await line("office_n4")
 	bae.feel({"smile": 0.35})
+	await line("office_b11", bae, 0.6)
 	await line("office_b7", bae)
 	g.spot("name_", PAPER, "이름 쓰기", 1.7, 0.14)
 	task("계약서에 이름 쓰기", ["name_"], "office_me3")
@@ -623,8 +624,8 @@ func rip(p: Vector3) -> void:
 		return p + x.normalized() * (-0.06 + 0.30 * u) + Vector3(0, 0.05 + 0.12 * u, 0), "R", 0.70)
 
 func unpack(floor_at: Vector3) -> void:
-	var put := {}
 	var used := []
+	g.save["put"] = {}
 	for it in ITEMS:
 		var id: String = it[0]
 		g.spot("box", floor_at + Vector3(0, 0.28, 0), "%s 꺼내기" % it[1], 1.8, 0.25)
@@ -632,58 +633,19 @@ func unpack(floor_at: Vector3) -> void:
 			task("%s 꺼내기" % it[1], ["box"])
 		await press("box")
 		g.unspot("box")
-		var ns := nodes_of(it)
-		var hold := Node3D.new()
-		hold.name = "HOLD_" + id
-		g.add_child(hold)
-		for i in ns.size():
-			var n: Node3D = ns[i]
+		for n: Node3D in nodes_of(it):
 			n.visible = true
-			n.reparent(hold, false)
-			var o: Vector3 = SPREAD[id][i] if SPREAD.has(id) else Vector3.ZERO
-			n.transform = Transform3D(Basis(Vector3.UP, deg_to_rad(TILT[id][i] if TILT.has(id) else 0.0)), o)
-		sfx.play("cloth" if id == "blanket" else "box", -16.0)
-		g.take(hold, HOLD.get(id, Transform3D(Basis(), Vector3(0.12, -0.27, -0.50))))
-		var open_ := (it[3] as Array).filter(func(s): return not s in used)
-		for s in open_:
-			g.spot("put:" + s, (PUTS[s][0] as Vector3) + Vector3(0, 0.05, 0), "%s에 놓기" % PUTS[s][2], 1.9, 0.12, 6.0)
-		task("%s 놓을 곳 고르기" % it[1], open_.map(func(s): return "put:" + s))
-		var got := [""]
-		await until(func():
-			for s in open_:
-				if did.has("put:" + s):
-					got[0] = s
-					return true
-			return false)
-		did.erase("put:" + String(got[0]))
-		for s in open_:
-			g.unspot("put:" + s)
+		hold_item(it)
+		task("%s 놓을 곳 고르기" % it[1])
+		var s := await where((it[3] as Array).filter(func(q): return not q in used))
 		done()
-		used.append(got[0])
+		used.append(s)
 		if used.size() == 2:
 			isul_back()
-		put[id] = got[0]
-		g.drop()
-		var mine: Node3D = g.place.find("MINE")
-		for i in ns.size():
-			(ns[i] as Node3D).reparent(mine, true)
-			glide(ns[i], rest_at(it, i, got[0]), 0.38)
-		await wait(0.36)
-		sfx.play(it[4], -8.0, PUTS[got[0]][0])
-		hold.queue_free()
+		await put_item(it, s)
 		if book.has("item_" + id):
 			say("item_" + id)
 		await wait(0.3)
-	g.save["put"] = put
-
-const HOLD := {
-	"cups": Transform3D(Basis(), Vector3(0.06, -0.24, -0.46)),
-	"plant": Transform3D(Basis(), Vector3(0.10, -0.42, -0.58)),
-	"clock": Transform3D(Basis(), Vector3(0.13, -0.25, -0.46)),
-	"blanket": Transform3D(Basis(), Vector3(0.06, -0.42, -0.62)),
-	"books": Transform3D(Basis(Vector3(1, 0, 0), 0.7), Vector3(0.10, -0.22, -0.48)),
-	"photo": Transform3D(Basis(Vector3(1, 0, 0), -0.25), Vector3(0.05, -0.24, -0.50)),
-}
 
 # ================= 냉장고와 태오 (놀람 1) =================
 func water(first: bool) -> void:

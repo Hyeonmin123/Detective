@@ -148,11 +148,18 @@ func _tick() -> void:
 			_try(id, dt)
 		return
 	var hop := _door(id)
+	var w: String = g.spots[id].get("behind", "")          # 닫힌 옷장이나 욕실 안에 있으면 문부터 연다
+	if hop == "" and w != "" and id != w and not g.spots[id]["on"] and g.spots.has(w):
+		hop = w
 	if hop != "":
 		id = hop
 		p = g.spot_at(id)
 		d = g.eye().distance_to(p)
 	var reach: float = g.spots[id]["reach"]
+	if (":" in id or w != "" and id != w) and not g.act.in_sight(p):          # 벽 너머에 있으면 방 안으로 들어가서 본다
+		on_for = 0.0
+		_walk(Vector3(4.30, 9.1, -1.62) if g.spots[id].get("behind", "") == "bath" else Vector3(4.95, 9.1, -4.0), dt)
+		return
 	if (d < reach * 0.82 or (d < reach and way.size() <= 1)) and g.spots[id].get("in", g.zone_at(g.feet)) == g.zone_at(g.feet):
 		way = PackedVector3Array()
 		_look(p, dt)
@@ -191,6 +198,7 @@ func _night(dt: float) -> bool:
 
 # 찾는 동안 누를 차례 (night.gd의 plan). 한 번은 틀리게 적어 본다. --none=3 이면 셋째 밤에 아무것도 안 적고 건다
 var pick_t := 0.0
+var moved := false
 func _plan() -> Array:
 	if _beat() != "search":
 		return []
@@ -198,15 +206,39 @@ func _plan() -> Array:
 		return ["skip"]
 	return (g.act.plan as Array).filter(func(q): return g.spots.has(q))
 
+# 이삿짐을 놓을 데. --hide 면 옷장과 욕실에도 놓는다
+const HIDE := {"파란 컵 두 개": "closet1", "화분": "bath2", "탁상시계": "bath1", "담요": "chair", "책 세 권": "bed", "가족사진": "table2"}
+func _put() -> String:
+	var t := String(g.hud.task.get("t", ""))
+	var to: Dictionary = HIDE if args.has("hide") else PICK
+	for k in to:
+		if t.begins_with(k) and g.spots.has("put:" + to[k]):
+			return "put:" + to[k]
+	for s in (["closet2", "closet1", "bath1"] if args.has("hide") else ["shelf2", "drawer1", "table2"]):          # 사진 숨기기
+		if g.spots.has("put:" + s):
+			return "put:" + s
+	for s in g.spots:
+		if String(s).begins_with("put:") and g.spots[s]["on"]:
+			return s
+	return ""
+
 func _goal() -> String:
+	if g.act.get("in_hand") != null:
+		moved = true
+	if g.act.get("in_hand") != null and g.spots.keys().any(func(q): return String(q).begins_with("put:")):
+		return _put()
 	if _beat() == "search":
 		var p := _plan()
 		return p[0] if p.size() else ""
 	for q in g.goals:
 		if String(q).begins_with("put:"):
-			for k in PICK:
-				if String(g.hud.task.get("t", "")).begins_with(k) and g.spots.has("put:" + PICK[k]):
-					return "put:" + PICK[k]
+			return _put()
+	if args.has("move") and not moved and g.spots.has("mv:" + String(args["move"])) and g.act.lines_on == 0:          # 저녁에 물건 하나를 옮겨 본다 --move=plant
+		var m: String = "mv:" + String(args["move"])
+		if not g.spots[m]["on"]:
+			var w := Home.behind_door(g.act.spot_of(args["move"]))
+			return w if w != "" and g.spots.has(w) else m
+		return m
 	for q in g.goals:
 		if g.spots.has(q) and g.spots[q]["on"] and float(g.spots[q]["reach"]) > 0.0:
 			return q

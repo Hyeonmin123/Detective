@@ -28,8 +28,16 @@ func n3(_first: bool) -> void:
 	lord.bus = "Wall"
 	lord.db = 0.0
 	lord.at = Vector3(5.9, 8.22, -0.7)
-	await lord.steps([Vector3(5.7, 8.22, -3.0)], 0.85)
-	await wait(3.6)
+	# 침대에 누워 내 책을 읽는다
+	await rummage("bed")
+	if not lost("books"):
+		for i in 3:
+			sfx.play("page", 3.0, Vector3(4.2, 8.9, -6.0), "Wall")
+			if i == 0:
+				hear("책장을 넘기는 소리", 2.4)
+			await wait([2.6, 3.1, 1.8][i])
+	await lord.steps([Vector3(5.8, 8.22, -1.2)], 0.82)
+	await wait(0.6)
 	# 내 방에서 나와 옆으로 간다
 	lord.hide_()
 	await walk_out([Vector3(6.30, 8.06, 0.90), Vector3(8.95, 8.06, 0.98)])
@@ -167,15 +175,16 @@ func n3_ledger(first: bool) -> void:
 		b.name = "BatRoll"
 	wall("403")
 	cue = {}
+	shift("books", ["bed2", "bed", "table1", "table2"])
 	await take_book()
 	room_door()
 	set_room(false)
 	_light_loop()
-	var it := [{"id": "wall", "at": Vector3(9.05, 9.35, 0.0), "label": "403호 자리의 벽 보기", "reach": 1.9, "in": "villa", "say": ["n3_me5"], "opts": [["403호 적기", "403호", "x"]]}]
+	var it := [{"id": "wall", "at": Vector3(9.05, 9.35, 0.0), "label": "403호 자리의 벽 보기", "reach": 1.9, "in": "villa", "say": ["n3_me5", "n3_me8"], "opts": [["403호 적기", "403호", "x"]]}]
 	it.append_array(same_items([], "room402"))
 	plan = ["it:wall"]
 	after = ["n3_me3", "n3_me6"]
-	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it)
+	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it, "n3_me7")
 	if v != "none":
 		if g.zone_at(g.feet) != "room402":
 			await go_home_("방으로 들어가기")

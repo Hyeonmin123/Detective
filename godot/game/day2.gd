@@ -89,7 +89,11 @@ func d2_home(_first: bool) -> void:
 	isul.eyes_on = me
 	isul.reach("R", 0.0)
 	await wait(0.5)
-	await line("d2_i2", isul, 0.6)
+	await line("d2_i2", isul, 0.4)
+	await line("d2_n5")
+	isul.feel({"brow_sad": 0.35, "mouth_down": 0.2})
+	await line("d2_i3", isul, 0.9)
+	isul.feel({})
 	isul.follow = false
 	isul.eyes_on = Vector3(2.2, 1.35, 6.6)
 	await do_("parcel", SHELF + Vector3(0, 0.12, -0.1), "소포 들기", "택배함에 온 소포 보기", "", 0.24, 1.8)
@@ -103,7 +107,7 @@ func d2_home(_first: bool) -> void:
 	g.layers(box, 4)
 	await unpack_food(box)
 	g.save["food"] = true
-	await lie_down()
+	await lie_down("d2_me10")
 	await minded()
 
 func parcel_() -> Node3D:
@@ -160,5 +164,6 @@ func unpack_food(box: Node3D) -> void:
 	made.erase(op)
 	# 아빠 제사 이야기에 가족사진을 다시 본다. 오늘 밤 이 사진에서 아빠가 없어진다
 	await said("d2_me6", 0.2)
-	await do_("photo", put_at("photo")[0], "가족사진 보기", "가족사진 보기", "", 0.16, 1.9)
-	await hold_photo(["d2_me7", "d2_me8"])
+	await at_item("photo", "가족사진 보기", "가족사진 보기")
+	await hold_photo(["d2_me7", "d2_me8", "d2_me9"], false)
+	await move_item("photo", "가족사진 숨길 곳 고르기")

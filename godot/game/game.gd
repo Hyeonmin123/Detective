@@ -249,6 +249,13 @@ func start(slot: String) -> void:
 	if save.is_empty() and from != "" and _args.has("put"):          # 확인용: 앞에서 고른 것을 정해 두고 시작한다 --put=mom,isul
 		for k in String(_args["put"]).split(","):
 			save[k] = true
+	if save.get("put", {}).is_empty() and from != "":          # 확인용: 물건 자리와 잃은 것 --spots=clock:bath1,photo:closet2 --lost=clock
+		if _args.has("spots"):
+			save["put"] = {}
+			for q in String(_args["spots"]).split(","):
+				save["put"][q.get_slice(":", 0)] = q.get_slice(":", 1)
+		if _args.has("lost"):
+			save["lost"] = Array(String(_args["lost"]).split(","))
 	gray = save.get("color", false)
 	gray_k = 0.0
 	while _args.has("auto") and _todo.size():          # 찍을 때마다 때가 같게
@@ -922,6 +929,10 @@ func _find() -> void:
 			continue
 		var sp := cam.unproject_position(p)
 		var inside := Rect2(8, 8, 304, 224).has_point(sp)
+		if (":" in id or s.has("behind")) and act.has_method("in_sight") and not act.in_sight(p):          # 벽 너머의 물건은 누를 수 없다
+			if inside and goal and d < float(s["far"]):
+				seen[id] = {"at": sp, "far": true, "goal": true}
+			continue
 		if d < float(s["reach"]):
 			var rr := maxf(sp.distance_to(cam.unproject_position(p + cam.global_basis.x * float(s["r"]))), 15.0)
 			var dd := sp.distance_to(mid)

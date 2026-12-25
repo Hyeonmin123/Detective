@@ -59,6 +59,11 @@ func n4(_first: bool) -> void:
 	await lord.steps([Vector3(5.8, 8.22, -1.5)], 0.9)
 	await wait(1.0)
 	await _eat()
+	if not lost("plant"):                          # 화분에 물도 준다
+		sfx.play("pour", -2.0, PUTS[spot_of("plant")][0], "Wall")
+		hear("화분에 물을 주는 소리", 2.4)
+		await wait(2.8)
+	await rummage(spot_of("photo"))
 	beat = "door"
 	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
 	under(false)
@@ -136,11 +141,13 @@ func n4_ledger(first: bool) -> void:
 		await after_four(4)
 		_eaten()
 	cue = {}
+	shift("plant", ["sink", "table1", "table2", "drawer1", "drawer2"])
+	left_open(spot_of("photo"))
 	await take_book()
 	await go_inside()
 	var pick := [["엄마 적기", "엄마", "mom"], ["색깔 적기", "색깔", "color"]]
 	var it := same_items(["photo"])
-	it.append({"id": "photo", "at": put_at("photo")[0], "label": "가족사진 보기", "say": ["@see_photo", "n4_me5"], "opts": pick})
+	it.append({"id": "photo", "at": put_at("photo")[0], "spot": spot_of("photo"), "label": "가족사진 보기", "say": ["@see_photo", "n4_me5"], "opts": pick})
 	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
 	it.append({"id": "ban", "at": STACK + Vector3(0, 0.12, 0), "label": "반찬통 보기", "say": ["n4_me4", "n4_me5"], "opts": pick})
 	plan = ["it:note", "it:ban", "it:photo"]

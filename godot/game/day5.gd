@@ -54,6 +54,8 @@ func d5(_first: bool) -> void:
 	await line("d5_i4", isul, 1.2)
 	await line("d5_n1", null, 1.6)
 	sfx.cut_air(false, 5.0)
+	await line("d5_n6", null, 0.4)
+	await line("d5_i18", isul, 0.6)
 	# 새까맣게 덧칠한 자리. 이설이 손으로 가린다
 	g.spot("blot", BLOT, "덧칠한 자리 보기", 1.9, 0.35, 12.0)
 	task("벽에 새까맣게 덧칠한 자리 보기", ["blot"])

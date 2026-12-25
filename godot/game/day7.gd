@@ -89,7 +89,8 @@ func _talk() -> void:
 	await line("d7_n2", null, 1.6)
 	# 화내지 않는다
 	bae.feel({"smile": 0.35})
-	await line("d7_b5", bae, 0.8)
+	await line("d7_b5", bae, 0.5)
+	await line("d7_b6", bae, 0.8)
 	cue = {}
 	g.lit(null)
 

@@ -194,6 +194,9 @@ func my_room() -> void:
 	lord.db = 2.0
 	lord.at = Vector3(5.8, 8.22, -0.6)
 	shadow(5.95, 5.60, 1.6)
+	await rummage(spot_of("cups"))               # 컵을 둔 자리로 곧장 간다
+	if behind_door(spot_of("cups")) != "":
+		say("hide_me1")
 	await lord.steps([Vector3(5.9, 8.22, -2.4)], 0.82)
 	sfx.play("tap_run", 7.0, Vector3(6.5, 9.1, -2.8), "Wall")
 	hear("방 안에서 수도꼭지를 트는 소리", 2.6)
@@ -372,7 +375,8 @@ func traces() -> void:
 		c.set_meta("at0", c.global_transform)
 	var mid := Vector3(6.07, 0, -6.15)
 	c.global_transform = Transform3D(Basis(), mid + Vector3(-0.30, 0, -0.06)) * Transform3D(Basis(Vector3.UP, 0.62), Vector3.ZERO) * Transform3D(Basis(), -mid) * (c.get_meta("at0") as Transform3D)
-	if g.save.get("put", {}).get("blanket", "bed") == "bed":
+	left_open(spot_of("cups"))
+	if spot_of("blanket") == "bed":
 		var b: Node3D = g.place.find("IT_BLANKET")
 		var x := b.global_transform
 		b.global_transform = Transform3D(Basis(Vector3.UP, 0.38) * x.basis, x.origin + Vector3(0.10, 0, 0.22))
@@ -383,7 +387,7 @@ func search() -> String:
 		var id: String = q[0]
 		var p := put_at(id)
 		if id == "cups":
-			it.append({"id": "cups", "at": p[0], "label": "%s 보기" % p[1], "say": ["ledger_me2"], "opts": [["파란 컵 적기", "파란 컵", "cup"]]})
+			it.append({"id": "cups", "at": p[0], "spot": spot_of(id), "label": "%s 보기" % p[1], "say": ["ledger_me2"], "opts": [["파란 컵 적기", "파란 컵", "cup"]]})
 			it.append({"id": "cup", "at": WASHED + Vector3(0, 0.04, 0), "label": "컵 보기", "say": ["ledger_me2"], "opts": [["파란 컵 적기", "파란 컵", "cup"]]})
 	it.append_array(same_items(["cups"]))
 	after = ["ledger_me3"]

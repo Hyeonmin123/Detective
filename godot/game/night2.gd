@@ -33,8 +33,10 @@ func n2(_first: bool) -> void:
 	lord.bus = "Wall"
 	lord.db = 0.0
 	lord.at = Vector3(5.9, 8.22, -0.7)
-	await lord.steps([Vector3(5.7, 8.22, -3.0)], 0.85)
-	await wait(8.0)
+	# 오늘은 물도 마시지 않는다. 내가 사진을 숨긴 데로 바로 간다
+	await rummage(spot_of("photo"))
+	say("hide_me1")
+	await wait(8.5)
 	# 그 빛이 꺼진다. 안에서 누가 문구멍에 눈을 댔다. 문 밑은 아직 환하다
 	feet_in(true)
 	sfx.cut_air(true, 0.35)
@@ -86,17 +88,19 @@ func see_note() -> void:
 	await said("n2_me8", 0.2)
 
 func see_photo() -> void:
-	await hold_photo(["n2_me4", "n2_me9"])
+	await hold_photo(["n2_me4", "n2_me9", "n2_me10"])
 
 func n2_ledger(first: bool) -> void:
 	if first:
 		past_rows(2)
 		await after_four(2)
 		things(3)
+	shift("clock", ["table1", "table2", "drawer1", "drawer2"])
+	left_open(spot_of("photo"))
 	await take_book()
 	await go_inside()
 	var it := same_items(["photo"])
-	it.append({"id": "photo", "at": put_at("photo")[0], "label": "가족사진 보기", "say": ["@see_photo"], "opts": [["사진의 빈자리 적기", "아빠", "dad"]]})
+	it.append({"id": "photo", "at": put_at("photo")[0], "spot": spot_of("photo"), "label": "가족사진 보기", "say": ["@see_photo"], "opts": [["사진의 빈자리 적기", "아빠", "dad"]]})
 	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
 	plan = ["it:plant", "it:plant", "it:note", "it:photo"]
 	after = ["n2_me5", "n2_me7"]
