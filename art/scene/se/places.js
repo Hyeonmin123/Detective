@@ -8,4 +8,5 @@ import { home } from './home.js';
 import { basement } from './deep.js';
 import { roof } from './roof.js';
 import { bus } from './bus.js';
-export const PLACES = { bus, props, sheet: propSheet, villa, room402, room401, room403, room302, store, laundry, alley_night: () => alley('night'), alley_day: () => alley('day'), alley_morning: () => alley('morning'), home, basement, roof_sunset: () => roof('sunset'), roof_dawn: () => roof('dawn') };
+import { yardSheet } from './yard.js';
+export const PLACES = { yardsheet: yardSheet, bus, props, sheet: propSheet, villa, room402, room401, room403, room302, store, laundry, alley_night: () => alley('night'), alley_day: () => alley('day'), alley_morning: () => alley('morning'), home, basement, roof_sunset: () => roof('sunset'), roof_dawn: () => roof('dawn') };
