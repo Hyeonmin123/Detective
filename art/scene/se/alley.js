@@ -2,7 +2,6 @@
 import { THREE, PI, F, M, MP, TEX, canvasTex, grp, rng, paint, brick, tiles, speck, cloth, wall, pane, words, board, label, lamp, glow, smudge, crack, basic, once, alphaBoard } from './kit2.js';
 import { add, bx, rb, slab, cyl, tube, lathe, sph, puff, crease, blob } from '../kit.js';
 import { keep } from '../gltf.js';
-import { car } from '../outside.js';
 import { movingBox } from './props.js';
 import * as Y from './yard.js';
 import { store, storeFront, laundry, laundryFront, STORE, WASH } from './shops.js';
@@ -113,7 +112,7 @@ export function alley(time = 'night') {
   for (const [x, w, h, s, d] of [[-5.25, 1.9, 5.2, 1, false], [5.2, 1.7, 3.6, 2, true], [-3.95, 1.1, 2.6, 3, false]]) { const q = grp(vb, [x, -0.62, 0.01]); q.add(Y.ivy(w, h, s, d)); q.userData.chunk = 'ivy'; }
   for (const [x, z, y] of [[-2.75, -9.6, 7.98], [-1.95, -9.6, 7.38], [2.65, -0.2, 7.98]]) G(Y.crow(), x, z, x < 0 ? 1.2 : -1.9, gy(z) + y); for (const x of [-3.2, -2.9, 2.4, 3.9]) at(vb, Y.crow(), [x, 11.9, -0.02], x * 0.1);
   const cv = grp(g, [-2.35, gy(-1.0), 0.3]); cyl(cv, 0.035, 0.035, 2.7, 8, MP({ color: 0xc87020 }), [0, 1.35, 0]); add(cv, new THREE.SphereGeometry(0.55, 20, 10, 0, PI * 2, 0, 0.75), MP({ color: 0x8a9aa8, shininess: 100, specular: 0xcccccc }), [0.05, 2.25, 0.05], [PI / 2, 0, -0.6]); add(cv, new THREE.TorusGeometry(0.38, 0.03, 6, 24), MP({ color: 0xc87020 }), [0.27, 2.62, 0.37], [0, 0.6, 0]);
-  const cc = car({ color: 0xb8bab8 }); at(g, cc, [8.6, -0.09, 23.5], 0); at(g, car({ color: 0x2c3a4a }), [15.2, -0.09, 23.5], 0);
+  const cc = Y.sedan({ color: 0xb8bab8 }); at(g, cc, [8.6, -0.09, 23.5], 0); at(g, Y.sedan({ color: 0x2c3a4a }), [15.2, -0.09, 23.5], 0);
   // 큰길 건너편 건물들과 뒤쪽 언덕 동네의 그림자
   for (const [x, w, f, k, s] of [[-26, 9, 3, 4, 21], [-16, 8, 4, 1, 22], [-7, 7, 3, 3, 23], [1, 9, 5, 0, 24], [11, 8, 3, 2, 25], [20, 9, 4, 4, 26]]) { const q = grp(g, [x + w, 0, 36], PI); house(q, { w, d: 7, floors: f, kind: k, seed: s, time, roof: s % 2 === 0, chunk: 'thS' }); } for (const [x, z, w, f, k, s, dx] of [[-18.05, 14, 9, 3, 1, 31, 0.4], [10.3, 14.4, 8, 4, 3, 32, 0.6]]) house(grp(g, [x, 0, z]), { w, d: 7, floors: f, kind: k, seed: s, time, doorX: dx }); L({ w: 7.0, d: 7, floors: 3, kind: 0, seed: 33, doorX: 0.5 }, -7.4, 7.5); R({ w: 7.6, d: 7.5, floors: 2, kind: 2, seed: 34, doorX: 0.4 }, -8.9, 11.2);
   // 집과 집 사이의 좁은 틈

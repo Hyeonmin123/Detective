@@ -57,11 +57,11 @@ const RIM := """
 shader_type spatial;
 render_mode unshaded, cull_disabled;
 void fragment() {
-	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	vec3 n = normalize(NORMAL);
 	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
-	float r = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 2.2);
+	float r = pow(1.0 - clamp(abs(dot(n, VIEW)), 0.0, 1.0), 2.2);
 	float side = 0.40 + 0.35 * dot(n, up) + 0.25 * abs(n.x);
-	vec3 c = vec3(0.004, 0.005, 0.007) + vec3(0.070, 0.088, 0.108) * r * side + vec3(0.010, 0.012, 0.015) * max(0.0, dot(n, normalize(up + vec3(0.7, 0.0, 0.3))));
+	vec3 c = vec3(0.006, 0.008, 0.010) + vec3(0.30, 0.37, 0.45) * r * side + vec3(0.045, 0.054, 0.066) * max(0.0, dot(n, normalize(up + vec3(0.7, 0.0, 0.3))));
 	ALBEDO = c;
 }
 """
@@ -84,8 +84,11 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 		_none.albedo_color = Color(0, 0, 0, 0)
 	for mi: MeshInstance3D in body.find_children("*", "MeshInstance3D", true, false):
 		var k := String(mi.name)
-		if k.contains("PAPER"):
-			mi.visible = false
+		if k.contains("PAPER"):                      # 얼굴 자리도 까만 덩어리로만 보인다
+			mi.visible = not legs
+			mi.transform = Transform3D()
+			mi.material_override = _black
+			mi.layers = 8
 		elif k.contains("SHOE_"):
 			mi.layers = 8
 		elif k == "LORD_BODY":
@@ -112,6 +115,7 @@ func seen(p: Vector3, yaw: float, layer: int) -> void:
 		var k := String(mi.name)
 		if k.contains("PAPER"):
 			mi.visible = true
+			mi.material_override = null
 			mi.transform = Transform3D()
 		elif k == "LORD_BODY":
 			for i in mi.mesh.get_surface_count():

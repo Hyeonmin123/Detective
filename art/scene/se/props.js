@@ -40,7 +40,7 @@ export function book(i = 0) {
 }
 export function photoFrame(n = 3, { w = 0.23, hang = false } = {}) {       // n: 사진에 남은 사람 수
   const g = grp(null, [0, 0, 0], 0, 'PhotoFrame'), q = grp(g, [0, w * 0.40, 0]); if (!hang) q.rotation.x = -0.20; const h = w * 0.767, t = 0.016, m = woodM([128, 84, 52]); for (const [a, b] of [[[-w / 2 - t, -h / 2 - t, 0], [w / 2 + t, -h / 2, 0.016]], [[-w / 2 - t, h / 2, 0], [w / 2 + t, h / 2 + t, 0.016]], [[-w / 2 - t, -h / 2, 0], [-w / 2, h / 2, 0.016]], [[w / 2, -h / 2, 0], [w / 2 + t, h / 2, 0.016]]]) rb(q, a, b, m, 0.004, 2);
-  bx(q, [-w / 2 - 0.004, -h / 2 - 0.004, 0.001], [w / 2 + 0.004, h / 2 + 0.004, 0.005], M({ color: 0x4a3a2c })); for (const k of [1, 2, 3]) { const p = named(label(q, pic('photo' + k), w, h, [0, 0, 0.0056]), 'PHOTO_' + k); p.visible = k === n; } if (!hang) { const l = bx(q, [-0.02, -h / 2 - 0.004, -0.004], [0.02, h * 0.3, 0], M({ color: 0x4a3a2c })); l.rotation.x = 0.42; l.position.z -= 0.032; } return g;
+  bx(q, [-w / 2 - 0.004, -h / 2 - 0.004, 0.001], [w / 2 + 0.004, h / 2 + 0.004, 0.005], M({ color: 0x4a3a2c })); for (const k of [1, 2, 3]) { const p = named(label(q, pic('photo' + k), w, h, [0, 0, 0.0056]), 'PHOTO_' + k); p.userData.keep = true; p.visible = k === n; } if (!hang) { const l = bx(q, [-0.02, -h / 2 - 0.004, -0.004], [0.02, h * 0.3, 0], M({ color: 0x4a3a2c })); l.rotation.x = 0.42; l.position.z -= 0.032; } return g;
 }
 // ---------- 받은 것, 쓰는 것 ----------
 export const BAN = ['콩자반', '멸치볶음', '깻잎'];

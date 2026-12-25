@@ -22,7 +22,7 @@ const SETS := {
 	# 결말 '빈방': 403호 상자 자리에 402호를 넣은 지하
 	"basement_402": {"parts": [["basement", Vector3.ZERO], ["room402", Vector3(2.7, 0.30, -32.02)]], "seed": Vector3(0.0, 0.0, -2.0), "show": ["BOX402__hide"], "cut": AABB(Vector3(2.62, 0.2, -33), Vector3(3.46, 3, 8.02)),
 		"skip": ["DOOR_DEEP", "DOOR_BOX", "GLASS_403", "FRONTDOOR", "MINE", "BANCHAN", "FRIDGE_DOOR"], "box": AABB(Vector3(-2, -0.5, -33), Vector3(18, 5, 37))},
-	"home": {"parts": [["home", Vector3.ZERO]], "seed": Vector3(2.0, 0.0, 3.4), "skip": ["HOMEDOOR"], "box": AABB(Vector3(-2, -1.0, -2), Vector3(10, 4, 16))},
+	"home": {"parts": [["home", Vector3.ZERO]], "seed": Vector3(2.0, 0.0, 3.4), "skip": ["HOMEDOOR"], "box": AABB(Vector3(-5.35, -1.0, -26.2), Vector3(14, 4, 54.2))},
 }
 
 func _init() -> void:

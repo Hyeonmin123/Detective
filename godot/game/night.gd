@@ -318,7 +318,7 @@ func entry(t: String, on := true) -> void:
 func hold_photo(ids: Array) -> void:
 	var n: Node3D = g.place.find("IT_PHOTO")
 	var from := n.global_transform
-	var xf := Transform3D(Basis(), Vector3(0.0, -0.012, -0.215))
+	var xf := Transform3D(Basis(Vector3.RIGHT, 0.16), Vector3(0.0, -0.070, -0.300))       # 액자의 밑이 기준점이다
 	g.free = false
 	sfx.play("put_frame", -16.0, from.origin)
 	g.arms.hold(n, xf, "edge")

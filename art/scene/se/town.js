@@ -2,7 +2,6 @@
 // 골목에서 어디를 봐도, 무상빌라의 어느 창이나 옥상에서 내려다봐도 빈 곳이 없게 채운다. 좌표는 골목(alley.js)과 같다
 import { THREE, PI, F, M, MP, TEX, canvasTex, grp, rng, paint, brick, tiles, speck, wall, pane, words, board, label, lamp, glow, smudge, basic, once } from './kit2.js';
 import { add, bx, rb, cyl, tube } from '../kit.js';
-import { car } from '../outside.js';
 import * as Y from './yard.js';
 
 // 창이 그려진 벽 한 칸 = 한 층(2.8) × 4.6. 가까이 갈 수 없는 집에만 쓴다
@@ -60,7 +59,7 @@ export function town(g, time, { gy, RISE, ground, asph, house, pole, wires }) {
   { let x = 30, i = 0; for (const [w, f, k] of [[9, 4, 1], [8, 3, 3], [10, 5, 0], [9, 3, 4], [9, 4, 2], [9, 3, 1]]) { block(g, [x + w, 0, 36], PI, w, 9, f, k, 121 + i, N); block(g, [-x, 0, 36], PI, w, 9, 7 - f, (k + 2) % 5, 131 + i++, N); x += w; } for (let j = 0; j < 14; j++) block(g, [-66 + j * 10 + 9, -0.5, 49 + (j * 7 % 3)], PI, 9, 9, 3 + (j * 5 % 4), (j * 3) % 5, 141 + j, N); }
   // 큰길의 두 끝을 막아 선 건물
   for (const s of [-1, 1]) for (let j = 0; j < 4; j++) block(g, [s * 86, 0, s < 0 ? 40 - j * 9 + 9 : 13 + j * 9 - 9], s < 0 ? PI / 2 : -PI / 2, 9, 9, 4 + j % 2, (j + (s > 0 ? 2 : 0)) % 5, 161 + j + s * 5, N);
-  for (const [x, z, c] of [[-22, 23.5, 0xa8a49a], [-31, 23.5, 0x6a2a28], [27, 23.5, 0x2a3a34], [-9, 32.6, 0x8a8e92], [16, 32.6, 0xc8c4b4], [36, 32.6, 0x24303a]]) { const k = car({ color: c }); k.position.set(x, -0.09, z); k.rotation.y = z > 30 ? PI : 0; const h = grp(g); h.userData.chunk = 'cars'; h.add(k); }
+  for (const [x, z, c] of [[-22, 23.5, 0xa8a49a], [-31, 23.5, 0x6a2a28], [27, 23.5, 0x2a3a34], [-9, 32.6, 0x8a8e92], [16, 32.6, 0xc8c4b4], [36, 32.6, 0x24303a]]) { const k = Y.sedan({ color: c }); k.position.set(x, -0.09, z); k.rotation.y = z > 30 ? PI : 0; const h = grp(g); h.userData.chunk = 'cars'; h.add(k); }
   // 무상빌라의 옆 골목 (오른쪽: 402호 창 아래)과 왼쪽 골목
   const lane = (x0, x1, z0, z1) => ground(rd, x0, x1, z0, z1, (z) => hill(z) + 0.03, asph(), 2.4, 20, 1); lane(10.5, 13.5, -62, -9.4); lane(-9.9, -6.5, -62, -15.2);
   const R = (x, z0, o) => { const h = grp(g, [x, hill(z0 + o.w / 2) + 0.06, z0], -PI / 2); house(h, { ...o, time, chunk: 'thR' }); }, L = (x, z1, o) => { const h = grp(g, [x, hill(z1 - o.w / 2) + 0.06, z1], PI / 2); house(h, { ...o, time, chunk: 'thL' }); };
@@ -68,11 +67,30 @@ export function town(g, time, { gy, RISE, ground, asph, house, pole, wires }) {
   L(-10.1, -15.6, { w: 7.4, d: 7.5, floors: 2, kind: 1, seed: 45, doorX: 0.6 }); L(-10.1, -23.8, { w: 7.6, d: 7.5, floors: 3, kind: 3, seed: 46, doorX: 0.3 }); L(-10.1, -32.2, { w: 7.8, d: 7.5, floors: 2, kind: 2, seed: 47, doorX: 0.5 });
   for (const [x, w, f, k, s] of [[-5.6, 7.4, 3, 2, 48], [2.2, 7.6, 2, 4, 49]]) house(grp(g, [x, hill(-34) + 0.06, -33.6]), { w, d: 7, floors: f, kind: k, seed: s, time, chunk: 'thL' });
   pole(g, 13.35, hill(-22.4), -22.4, N, { arm: -1, power: 60, tag: 'street4' }); pole(g, -6.75, hill(-19.5), -19.5, N, { arm: -1, power: 55, tag: 'street5' }); pole(g, 13.35, hill(-44), -44, false, { arm: -1 }); wires(g, [13.35, hill(-22.4), -22.4], [13.35, hill(-44), -44], 4); wires(g, [13.35, hill(-22.4), -22.4], [9.4, RISE + 1.2, -9.8], 3); wires(g, [-6.75, hill(-19.5), -19.5], [-2.15, gy(-9.6), -9.6], 3);
-  { const h = grp(g); h.userData.chunk = 'cars'; const k = car({ color: 0x5a6068 }); k.position.set(12.4, hill(-31) + 0.03, -31.5); k.rotation.y = PI / 2; h.add(k); const u = (o, x, z, a) => { o.position.set(x, hill(z) + 0.03, z); o.rotation.y = a; h.add(o); }; u(Y.jars(), 11.0, -18.4, PI / 2); u(Y.bike(), 13.0, -25.2, 0.1); u(Y.clothesBin(), 13.45, -19.4, -PI / 2); u(Y.crates(3, 4), 10.95, -26.6, 0); u(Y.garden(2, 5), -9.6, -22.0, PI / 2); u(Y.sofa(), -9.4, -28.0, PI / 2); }
+  { const h = grp(g); h.userData.chunk = 'cars'; const k = Y.sedan({ color: 0x5a6068 }); k.position.set(12.4, hill(-31) + 0.03, -31.5); k.rotation.y = PI / 2; h.add(k); const u = (o, x, z, a) => { o.position.set(x, hill(z) + 0.03, z); o.rotation.y = a; h.add(o); }; u(Y.jars(), 11.0, -18.4, PI / 2); u(Y.bike(), 13.0, -25.2, 0.1); u(Y.clothesBin(), 13.45, -19.4, -PI / 2); u(Y.crates(3, 4), 10.95, -26.6, 0); u(Y.garden(2, 5), -9.6, -22.0, PI / 2); u(Y.sofa(), -9.4, -28.0, PI / 2); }
   // 옆 동네의 지붕들과 뒤쪽 언덕 동네
   let s = 201; const rr = rng(77); for (let i = 0; i < 4; i++) for (let j = 0; j < 7; j++) { const z = -4 - j * 9.4 - rr() * 1.2, w = 7 + rr() * 1.6; if (i === 0 && j === 0) { block(g, [22.6, hill(z), z], 0, w, 8, 2, 1, s++, N); continue; } block(g, [22.4 + i * 10.6 + rr(), hill(z), z], rr() < 0.5 ? 0 : 0.04, w, 7.4, 2 + (rr() < 0.35 ? 1 : 0) + (i > 2 ? 1 : 0), rr() * 5 | 0, s++, N); block(g, [-28.4 - i * 10.6 - rr(), hill(z), z], rr() < 0.5 ? 0 : -0.04, w, 7.4, 2 + (rr() < 0.4 ? 1 : 0) + (i > 2 ? 1 : 0), rr() * 5 | 0, s++, N); }
   for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) { const z = -45 - j * 10 - rr(); block(g, [-20 + i * 9.6 + (j % 2) * 3, hill(z) + 0.2, z], 0, 7.6 + rr(), 7, 2 + (rr() * 2 | 0), rr() * 5 | 0, s++, N); }
   // 먼 아파트 단지와 산
   const A = rng(31); for (const [a0, n] of [[0.28, 6], [1.15, 7], [2.45, 5], [3.55, 5], [5.35, 5]]) for (let i = 0; i < n; i++) { const a = a0 + i * 0.145 + A() * 0.03, R0 = 97 + A() * 7; tower(g, Math.cos(a) * R0, Math.sin(a) * R0, 13 + A() * 5, 30 + A() * 17, time, i); }
   { const h = grp(g); h.userData.chunk = 'ridge'; const C = { day: [0x8b9690, 0xa3aaa4], morning: [0x8c8478, 0xb0a08a], night: [0x0c0f16, 0x12151d] }[time]; ridge(h, 116, -20, 21, C[0], 1.3); ridge(h, 122, -20, 33, C[1], 4.1); }
+}
+// 엄마 집 골목(home.js)의 둘레. 북쪽 끝은 집이 막아선 막다른 골목이고, 남쪽 끝은 차가 가로막아 선 갈림길이다. 땅은 y=G
+export function homeTown(g, G, { ground, asph, house }) {
+  const rd = grp(g); rd.userData.chunk = 'road2'; const tl = M({ map: tiles(8, 8, [156, 148, 136], 1230, '#7a7468', 14) }), H = (x, z, ry, o) => house(grp(g, [x, G, z], ry), { time: 'day', chunk: 'hm' + (z > 0 ? 'S' : 'N'), ...o });
+  ground(rd, -95, 95, -95, 95, () => G - 0.05, M({ map: paint([116, 108, 94], 1230, { n: 256, amp: 9, stains: 16, cracks: 6 }) }), 4, 4, 4);
+  ground(rd, -60, 60, 28, 33.4, () => G - 0.004, asph(), 2.4, 3, 12); ground(rd, -60, 60, 33.4, 34.3, () => G + 0.05, tl, 2, 1, 8); bx(rd, [-60, G - 0.05, 33.36], [60, G + 0.052, 33.42], M({ color: 0x9a968a }));
+  // 골목에 이어지는 집들과 뒤가 비어 보이던 자리
+  H(-5.3, 22.9, PI / 2, { w: 4.6, floors: 2, kind: 3, seed: 52, doorX: 0.4 }); H(-5.3, 27.8, PI / 2, { w: 4.6, floors: 2, kind: 1, seed: 53, doorX: 0.6 }); H(-0.16, 17.3, -PI / 2, { w: 5.0, floors: 2, kind: 2, seed: 54, doorX: 0.35 }); H(-0.16, 22.6, -PI / 2, { w: 5.2, floors: 1, kind: 4, seed: 55, doorX: 0.6 });
+  H(-5.3, -19.9, PI / 2, { w: 6.0, floors: 1, kind: 1, seed: 56, doorX: 0.4 }); H(-0.16, -25.9, -PI / 2, { w: 6.4, floors: 2, kind: 0, seed: 57, doorX: 0.6 });
+  // 북쪽 막다른 집과 남쪽 갈림길 건너편 집들
+  H(-7.2, -25.95, 0, { w: 9.0, floors: 2, kind: 3, seed: 58, doorX: 0.52 }); { let x = -33.5, i = 0; for (const [w, f, k] of [[7.4, 2, 2], [7.0, 3, 4], [7.6, 2, 0], [7.2, 2, 3], [7.8, 3, 1], [7.0, 2, 2], [7.4, 2, 4]]) { x += w + 0.35; H(x, 34.35, PI, { w, floors: f, kind: k, seed: 61 + i++, doorX: 0.3 + (i % 3) * 0.2 }); } }
+  // 갈림길에 세워 둔 차와 길가 말뚝
+  { const h = grp(g); h.userData.chunk = 'cars'; for (const [x, z, c] of [[-2.75, 27.35, 0xc8c4b4], [8.5, 32.3, 0x5a6068], [-15, 32.3, 0x6a2a28]]) { const k = Y.sedan({ color: c }); k.position.set(x, G, z); h.add(k); } for (const x of [-5.02, -0.44]) { cyl(rd, 0.075, 0.085, 0.82, 12, MP({ color: 0x3a3e3c, shininess: 40 }), [x, G + 0.43, 27.35]); cyl(rd, 0.079, 0.079, 0.07, 12, M({ color: 0xd8b830 }), [x, G + 0.68, 27.35]); } }
+  { const h = grp(g); h.userData.chunk = 'cars'; const u = (o, x, z, a) => { o.position.set(x, G + 0.05, z); o.rotation.y = a; h.add(o); }; u(Y.garden(2, 5), -4.9, -23.0, PI / 2); u(Y.jars(), -1.0, -25.2, 0); u(Y.clothesBin(), -0.55, 20.0, -PI / 2); u(Y.bike(), -4.9, 20.4, 0.08); }
+  // 뒷줄의 집들과 그 너머 동네
+  let s = 301; const rr = rng(79); for (let i = 0; i < 4; i++) for (let j = 0; j < 9; j++) { const z = 26 - j * 9.2 - rr(); block(g, [9.4 + i * 10.4 + rr(), G, z], 0, 7.2 + rr() * 1.6, 7.6, 2 + (rr() < 0.35 ? 1 : 0) + (i > 2 ? 1 : 0), rr() * 5 | 0, s++, false); block(g, [-21.6 - i * 10.4 - rr(), G, z], 0, 7.2 + rr() * 1.6, 7.6, 2 + (rr() < 0.4 ? 1 : 0) + (i > 2 ? 1 : 0), rr() * 5 | 0, s++, false); }
+  for (let j = 0; j < 3; j++) for (let i = 0; i < 6; i++) { block(g, [-34 + i * 10.6 + (j % 2) * 3, G, -36 - j * 10 - rr()], 0, 7.8 + rr(), 7.4, 2 + (rr() * 2 | 0) + (j > 1 ? 1 : 0), rr() * 5 | 0, s++, false); block(g, [-26 + i * 10.6 + (j % 2) * 3, G, 46 + j * 10 + rr()], PI, 7.8 + rr(), 7.4, 2 + (rr() * 2 | 0) + (j > 1 ? 1 : 0), rr() * 5 | 0, s++, false); }
+  const A = rng(37); for (const [a0, n] of [[1.1, 6], [2.7, 5], [4.35, 6], [5.7, 4]]) for (let i = 0; i < n; i++) { const a = a0 + i * 0.145 + A() * 0.03, R0 = 99 + A() * 7; tower(g, Math.cos(a) * R0, Math.sin(a) * R0, 13 + A() * 5, 28 + A() * 17, 'day', i); }
+  { const h = grp(g); h.userData.chunk = 'ridge'; ridge(h, 116, -20, 21, 0x8b9690, 2.1); ridge(h, 122, -20, 33, 0xa3aaa4, 0.7); }
 }
