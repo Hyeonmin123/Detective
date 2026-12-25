@@ -6,6 +6,7 @@ extends Node
 
 var g
 var bad := 0
+var talk := true
 
 func setup(game, a: Dictionary) -> void:
 	g = game
@@ -152,6 +153,8 @@ func until(f: Callable, sec := 60.0) -> bool:
 		await frames(1)
 		if g._todo.is_empty():          # 장소를 읽는 동안은 시간을 재지 않는다
 			n -= 1
+		if talk and n % 20 == 0 and g.act and g.act.waiting():      # 사람처럼 눌러서 다음 말로 넘긴다
+			await click(Vector2(160, 120))
 	return f.call()
 
 func run() -> void:
@@ -166,6 +169,16 @@ func run() -> void:
 	ok(g.hud.soft != s0 or g.hud.captions == false, "설정을 바꿀 수 있다")
 	g.hud.soft = s0
 	g.hud.captions = true
+	var v0: Dictionary = g.hud.vol.duplicate()
+	var b0: float = g.hud.bright
+	var bar := func(t: String) -> Vector2: return Vector2(g.hud.BAR.position.x + g.hud.BAR.size.x * 0.25, button(t).y)
+	for q in [["전체 소리", "all"], ["화면 밝기", "bright"]]:
+		await click(bar.call(q[0]))
+		await frames(3)
+		ok(absf(g.hud.value(q[1]) - 0.25) < 0.06, "막대로 맞춘다: %s %.2f" % [q[0], g.hud.value(q[1])])
+	g.hud.vol = v0
+	g.hud.bright = b0
+	g.hud._save_settings()
 	await tap(KEY_ESCAPE)
 	await click(button("시작"))
 	ok(g.hud.page == 1, "시작하기 전에")
@@ -183,8 +196,19 @@ func run() -> void:
 	ok(g.hud.clock == c0, "멈추면 시간이 멎는다")
 	await click(button("계속하기"))
 	ok(not g.hud.pause, "계속하기")
+	talk = false
+	ok(await until(func(): return g.act.waiting(), 30.0), "말이 끝나면 누를 때까지 기다린다")
+	await frames(90)
+	ok(g.act.waiting(), "누르지 않으면 넘어가지 않는다")
+	var t0: float = g.act.turn_at
+	await click(Vector2(160, 120))
+	await frames(4)
+	ok(g.act.turn_at != t0, "누르면 다음 말로 넘어간다")
+	talk = true
 	await until(func(): return g.spots.has("bell"))
 	for i in 200:
+		if not g.spots.has("bell"):
+			break
 		if g.hover == "bell":
 			break
 		var p: Vector3 = g.cam.global_transform.affine_inverse() * g.spot_at("bell")
@@ -210,7 +234,16 @@ func run() -> void:
 	await frames(45)
 	key(KEY_W, false)
 	await frames(10)
-	ok(f0.distance_to(g.feet) > 1.2, "W로 걷는다 %.2f m" % f0.distance_to(g.feet))
+	var w0: float = f0.distance_to(g.feet)
+	ok(w0 > 1.2, "W로 걷는다 %.2f m" % w0)
+	f0 = g.feet
+	key(KEY_SHIFT, true)
+	key(KEY_W, true)
+	await frames(45)
+	key(KEY_W, false)
+	key(KEY_SHIFT, false)
+	await frames(10)
+	ok(f0.distance_to(g.feet) > w0 * 1.4, "Shift를 누르면 달린다 %.2f m" % f0.distance_to(g.feet))
 	f0 = g.feet
 	key(KEY_D, true)
 	await frames(30)

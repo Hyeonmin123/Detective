@@ -96,7 +96,7 @@ func deep_403(first: bool) -> void:
 	g.spot("i_", func(): return isul.eye_pos(), "", 0.0, 0.2, 8.0)
 	g.goals = ["i_"]
 	cue = {"look": func(): return isul.eye_pos()}
-	line("d5_i10", isul)
+	aside("d5_i10", isul)
 	var t := 0.0
 	while t < 0.8:
 		t = t + g.dt if in_view(isul.eye_pos(), 0.5) and not in_view(Vector3(x, 1.6, -25.2), 0.95) else 0.0

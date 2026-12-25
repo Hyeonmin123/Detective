@@ -1,5 +1,5 @@
 # 「세」의 목소리 2단계: 고른 소리(take/<id>.flac)를 다듬어 게임에 넣는다. 내 말(me)은 소리가 없다
-#   1. read.py  사람이 녹음한 목소리(who/<사람>.flac)로, act.json의 말투대로 대사를 읽힌다
+#   1. read.py  고르신 수퍼톤 목소리로 대사를 여러 번 읽는다
 #   2. make.py  → godot/game/voice/<id>.ogg, lines.json (글, 길이, 입 움직임)      pip install soundfile scipy
 #      make.py <id…>  그 줄의 소리만 새로 만든다.  make.py --text  글만 옮긴다. 아직 소리가 없는 줄은 자막만 나온다
 import os, sys, json, numpy as np, soundfile as sf

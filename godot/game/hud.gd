@@ -827,7 +827,7 @@ func _draw_before() -> void:
 
 const CREDITS := [
 	["효과음", "Red Library, SSE Library (USC, Sunset Editorial)", "The Designer's Choice (Nicholas A. Judy)", "various-sound-effects (Auldhame)"],
-	["목소리", "Mozilla Common Voice에 목소리를 내어 주신 분들", "VoxCPM2 (OpenBMB)"],
+	["목소리", "Supertonic 3 (수퍼톤). AI 음성입니다"],
 	["사람 모델", "VRoid 견본 모델 (pixiv)", "Microsoft Rocketbox 아바타 (움직임)"],
 	["글꼴", "IBM Plex Sans KR, 나눔명조, 나눔손글씨 펜"],
 	["엔진", "Godot Engine"],

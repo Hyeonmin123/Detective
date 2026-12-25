@@ -1,32 +1,24 @@
-# 1단계: 사람이 직접 녹음한 목소리(who/<사람>.flac)를 견본으로, act.json의 말투대로 우리 대사를 읽힌다
-#   who/의 녹음은 Mozilla Common Voice 한국어(CC0)에서 가져왔다. 어느 파일인지는 소리_출처.md에 있다
-#   pip install voxcpm torchaudio transformers soundfile scipy      모델은 openbmb/VoxCPM2 (Apache 2.0). CPU에서는 config.json의 dtype을 float32로 바꾸면 빠르다
-#   python read.py <VoxCPM2 폴더> <한국어 CTC 폴더> <나올 폴더> <씨앗> [사람이나 id, 쉼표로]      → <id>_<씨앗>.wav.  들어 보고 고른 것을 take/<id>.flac에 둔다
-# 짧은 말은 앞(a)이나 뒤(b)에 말을 붙여 읽힌 다음 쓸 말만 남긴다. 한두 마디만 읽히면 말투가 어색해진다
-import sys, os, json, numpy as np, soundfile as sf, torch, torchaudio.functional as F
-from math import gcd
-from scipy.signal import resample_poly
-torch.jit.script = getattr(torch.jit, 'script', lambda f: f)
-from voxcpm import VoxCPM
-from transformers import Wav2Vec2ForCTC
-here = os.path.dirname(os.path.abspath(__file__)); torch.set_num_threads(int(os.environ.get('TH', '4')))
-A = json.load(open(f'{here}/act.json')); L = {l['id']: l for l in json.load(open(f'{here}/lines.json'))}
-vox, ctc, out, seed = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]); only = sys.argv[5].split(',') if len(sys.argv) > 5 else None; os.makedirs(out, exist_ok=True)
-m = VoxCPM(vox, enable_denoiser=False, optimize=False, device='cpu'); sr = m.tts_model.sample_rate
-c = Wav2Vec2ForCTC.from_pretrained(ctc).eval(); V = json.load(open(ctc + '/vocab.json')); H = lambda t: [k for k in t if '가' <= k <= '힣' and k in V]
-def times(x, t):                     # 글자마다 말하는 때(초)
-    g = gcd(sr, 16000); b = np.pad(resample_poly(x, 16000 // g, sr // g).astype(np.float32), (1600, 1600)); n = (b - b.mean()) / (b.std() + 1e-7)
-    with torch.no_grad(): lp = c(torch.tensor(n)[None]).logits.log_softmax(-1)
-    al, sc = F.forced_align(lp, torch.tensor([[V[k] for k in H(t)]]), blank=c.config.pad_token_id); h = len(b) / lp.shape[1] / 16000
-    return [(s.start * h - .1, s.end * h - .1) for s in F.merge_tokens(al[0], sc[0], blank=c.config.pad_token_id)]
-def quiet(x, a, b):                  # a초와 b초 사이에서 가장 조용한 곳
-    h = int(sr * .01); i0 = max(0, int(a * sr)); i1 = min(len(x) - h * 3, int(b * sr)); return min((np.sqrt((x[i:i + h * 3] ** 2).mean()), i + h) for i in range(i0, max(i0 + 1, i1), h))[1]
-for w, P in A.items():
-    for i, d in P['lines'].items():
-        f = f'{out}/{i}_{seed}.wav'
-        if (only and w not in only and i not in only) or os.path.exists(f): continue
-        a, t, b = d.get('a', ''), L[i].get('say', L[i]['t']), d.get('b', ''); torch.manual_seed(seed); np.random.seed(seed)
-        x = m.generate(text=f"({', '.join(q for q in (P['who'], d['how']) if q)}){a}{t}{b}", reference_wav_path=f'{here}/who/{w}.flac', cfg_value=2.0, inference_timesteps=8); T = times(x, a + t + b); p, q = 0, len(x); na, nt = len(H(a)), len(H(t))
-        if a: p = quiet(x, T[na - 1][1], T[na][0])
-        if b: q = quiet(x, T[na + nt - 1][1], T[na + nt][0])
-        sf.write(f, x[p:q], sr); print(i, round((q - p) / sr, 2), '초', flush=True)
+# 1단계: 고르신 수퍼톤(Supertonic 3) 목소리로 lines.json의 대사를 읽는다. 한 줄을 씨앗만 바꿔 여러 번 읽고, 고른 것을 take/<id>.flac에 둔다
+#   pip install supertonic soundfile numpy      모델은 처음 부를 때 저절로 받는다 (OpenRAIL-M, 판매하는 게임에 써도 된다)
+#   python read.py <나올 폴더> <씨앗,씨앗…> [사람이나 id, 쉼표로]      → <id>__<목소리>__<씨앗>.wav
+# "F1_F5_50"은 F1과 F5를 수퍼톤 안에서 반씩 섞은 목소리다. 만든 뒤에 높낮이, 음색, 빠르기는 손대지 않는다
+import sys, os, json, re, numpy as np, soundfile as sf
+from supertonic import TTS
+from supertonic.core import Style
+VOICE = {'isul': 'F1_F5_50', 'taeo': 'M1_M4_65', 'bae': 'M2_M5_35', 'moon': 'M5', 'mom': 'F3_F5_50', 'han': 'M3_M4_65', 'new': 'F2_F4_35', 'clerk': 'F1_F2_65', 'radio': 'M2_M3_65', 'bus': 'F2_F3_50'}
+SPEED = {'moon': 0.95, 'bus': 1.0, 'isul': 1.0}      # 읽는 빠르기. 적지 않은 사람은 수퍼톤의 기본값 1.05
+here = os.path.dirname(os.path.abspath(__file__)); out, seeds = sys.argv[1], [int(s) for s in sys.argv[2].split(',')]; only = sys.argv[3].split(',') if len(sys.argv) > 3 else None
+os.makedirs(out, exist_ok=True); tts = TTS()
+def style(n):
+    p = n.split('_'); a = tts.get_voice_style(voice_name=p[0])
+    if len(p) == 1: return a
+    b = tts.get_voice_style(voice_name=p[1]); k = int(p[2]) / 100
+    return Style((a.ttl * (1 - k) + b.ttl * k).astype(np.float32), (a.dp * (1 - k) + b.dp * k).astype(np.float32))
+def spell(t):                        # 방 번호와 숫자는 읽는 대로 적어 준다
+    D = '영일이삼사오육칠팔구'; t = re.sub(r'(\d)0(\d)호', lambda m: D[int(m[1])] + '백' + D[int(m[2])] + '호', t); return t.replace('5만', '오만').replace('4층', '사층')
+for l in json.load(open(f'{here}/lines.json')):
+    w, i = l['who'], l['id']
+    if w == 'me' or (only and w not in only and i not in only): continue
+    for s in seeds:
+        np.random.seed(s); x, _ = tts.synthesize(spell(l.get('say', l['t'])), voice_style=style(VOICE[w]), lang='ko', total_steps=12, speed=SPEED.get(w, 1.05))
+        x = np.asarray(x).squeeze(); sf.write(f'{out}/{i}__{VOICE[w]}__{s}.wav', x / np.abs(x).max() * 0.7, 44100); print(i, s, flush=True)
