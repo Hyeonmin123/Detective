@@ -278,17 +278,32 @@ func _beside() -> void:
 	lord.paper_k = 1.6
 	await slide(0.0, 1.0, 5.0, func(k): put.call(far.lerp(near_, k)))
 	await wait(3.0)
-	# 내 손을 들어 무게를 재 보고, 내려놓지 않는다
-	it_.reach("L", 1.0, Vector3(0.10, 0.86, 0.40))
-	it_.reach("R", 1.0, Vector3(-0.10, 0.88, 0.40))
+	# 내 손을 들어 무게를 재 보고, 내려놓지 않는다. 내 손목은 그것의 두 손 사이에 있다
+	var lay := {"y": 0.0}
+	it_.reach("L", 1.0, Vector3(0.06, 0.80, 0.34))
+	it_.reach("R", 1.0, Vector3(-0.06, 0.80, 0.34))
+	g.arms.pin_at("R", func(): return (it_.hand_pos("L") + it_.hand_pos("R")) * 0.5 + b * Vector3(0.02, 0.045, 0.10), b, Vector3(-0.18, -0.06, -1), Vector3(-0.10, -1, 0), [0.25, 0.20, 0.24, 0.30, 0.36], Vector2(0.35, 0.2))
+	g.arms.rate["R"] = 3.0
 	sfx.play("cloth", -12.0)
 	hear("내 손을 들어 올리는 소리", 2.4)
+	var weigh := func(k: float):
+		lay["y"] = k
+		it_.reach("L", 1.0, Vector3(0.06, 0.80 + 0.10 * k, 0.34))
+		it_.reach("R", 1.0, Vector3(-0.06, 0.80 + 0.10 * k, 0.34))
 	await slide(0.0, 1.0, 1.6, func(k): g.seat["at"] = a + Vector3(0.02, -0.065 + 0.012 * k, -0.02))
+	g.arms.rate["R"] = 11.0
 	for i in 3:
 		sfx.play("breath1", -15.0, near_, "", 0.72)
-		await wait(4.2)
+		if i == 0:                                         # 두 번 들었다 놓으며 무게를 잰다
+			for q in [1.0, 0.25, 1.0]:
+				await slide(lay["y"], q, 1.15, weigh)
+			await wait(0.75)
+		else:
+			await wait(4.2)
 	g.clocks(CLOCKS, 3, 58)
 	# 손을 제자리에 돌려놓는다
+	g.arms.rate["R"] = 2.6
+	g.arms.unpin("R")
 	it_.reach("L", 0.0)
 	it_.reach("R", 0.0)
 	sfx.play("cloth", -15.0)

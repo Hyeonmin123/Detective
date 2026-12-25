@@ -731,6 +731,17 @@ func e4_down(_first: bool) -> void:
 	var m: Person = await g.bring("moon", g.place.sole(Vector3(1.75, 5.4, 1.05)), PI / 2)
 	m.eyes_on = me
 	m.feel({"smile": 0.35})
+	# 처음 보는 아내와 아이의 손을 잡고 서 있다
+	var kid: Person = await g.bring("girl", g.place.sole(Vector3(1.80, 5.4, 0.60)), PI / 2)
+	var wf: Person = await g.bring("wife", g.place.sole(Vector3(1.75, 5.4, 0.13)), PI / 2)
+	for q in [kid, wf]:
+		q.solid = false
+		q.wave = 0.0
+	kid.feel({"smile": 0.6, "eye_joy": 0.25})
+	wf.feel({"smile": 0.45})
+	kid.eyes_on = func(): return m.eye_pos()
+	wf.eyes_on = me
+	_hold_hands(m, kid, wf)
 	# 태오가 먼저 내려간다
 	taeo = await g.bring("taeo", g.place.sole(Vector3(6.4, 0.0, 3.3)), -PI / 2)
 	taeo.solid = false
@@ -754,6 +765,14 @@ func e4_down(_first: bool) -> void:
 	bae.follow = false
 	bae.eyes_on = Vector3(8.75, 0.75, -1.7)
 	bae.feel({"mouth_down": 0.35})
+	# 관리실 문 앞에 사람들이 모여 있다
+	for q in [["halme", Vector3(8.05, 0, 1.15), 0.35], ["ajeo", Vector3(9.75, 0, 1.05), -0.45], ["chung", Vector3(7.55, 0, 1.95), 0.55]]:
+		var nb: Person = await g.bring(q[0], g.place.sole(q[1]), q[2] + PI)
+		nb.follow = false
+		nb.solid = false
+		nb.wave = 0.0
+		nb.eyes_on = func(): return bae.eye_pos()
+		nb.feel({})
 	g.free = true
 	await fade(0.0, 1.6)
 	g.spot("exit", Vector3(10.2, 1.15, 3.3), "나가기", 1.9, 0.3, 40.0)
@@ -779,9 +798,37 @@ func e4_down(_first: bool) -> void:
 	await minded()
 	clear_made()
 
+# 셋이 손을 잡는다: 아이의 두 손을 양옆 어른의 손에 맞춘다
+var held_hands := false
+var fam: Array[Person] = []
+
+func _hold_hands(m: Person, kid: Person, wf: Person) -> void:
+	held_hands = true
+	fam = [kid, wf]
+	m.reach("L", 1.0, Vector3(0.24, 0.72, 0.06))
+	kid.reach("R", 1.0, Vector3(-0.21, 0.72, 0.05))
+	kid.reach("L", 1.0, Vector3(0.21, 0.72, 0.05))
+	wf.reach("R", 1.0, Vector3(-0.24, 0.72, 0.06))
+
+func _family_home() -> void:
+	for i in fam.size():
+		var p := fam[i]
+		if not p in g.cast:
+			continue
+		p.eyes_on = null
+		p.auto_layer = true
+		p.reach("L", 0.0)
+		p.reach("R", 0.0)
+		var at: Vector3 = p.at
+		p.way = PackedVector3Array([at, g.place.sole(Vector3(4.9 - 0.5 * i, 5.4, 0.85)), Vector3(5.85, 5.42, 0.35), Vector3(5.80, 5.52, -0.70), Vector3(5.6 + 0.35 * i, 5.52, -2.7)])
+		p.speed = 1.05 - 0.12 * i
+	await wait(0.5)
+
 func _moon_home(m: Person) -> void:
 	await wait(1.6)
 	m.eyes_on = null
+	held_hands = false
+	_family_home()
 	m.auto_layer = true
 	m.solid = false
 	await m.go(g.place.ground(Vector3(6.2, 5.4, 0.95)), 1.0)

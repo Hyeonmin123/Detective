@@ -773,7 +773,7 @@ func far_dim(n: int, k: float) -> void:
 		if q[2] == n:
 			q[0].light_energy = q[1] * k
 
-# 복도에 나와 선 사람들. 아래층 사람은 멀리서 까만 뒷모습으로만 보인다
+# 복도에 나와 선 사람들. 아래층 사람은 멀리서 뒷모습으로 보인다
 func neighbours() -> void:
 	isul = await g.bring("isul", g.place.sole(Vector3(2.35, 8.1, 0.64)), 0.0)
 	isul.follow = false
@@ -791,9 +791,8 @@ func neighbours() -> void:
 	var moon_: Person = await g.bring("moon", g.place.sole(Vector3(5.8, 5.4, 0.64)), 0.0)
 	moon_.follow = false
 	others = [moon_]
-	for q in [["bae", Vector3(2.35, 5.4, 5.96)], ["clerk", Vector3(9.25, 5.4, 5.96)], ["han", Vector3(5.8, 2.7, 5.96)]]:
+	for q in [["halme", Vector3(2.35, 5.4, 5.96)], ["ajeo", Vector3(9.25, 5.4, 5.96)], ["chung", Vector3(5.8, 2.7, 5.96)]]:
 		var p: Person = await g.bring(q[0], g.place.sole(q[1]), PI)
-		p.set_layer(g.DARK)
 		p.follow = false
 		p.solid = false
 		p.wave = 0.0
@@ -801,10 +800,10 @@ func neighbours() -> void:
 		p.reach("L", 0.0)
 		p.feel({})
 		others.append(p)
-		# 그 사람이 마주 선 문 위의 불. 문과 벽이 밝아서 까만 뒷모습이 드러난다
+		# 그 사람이 마주 선 문 위의 불. 문과 벽이 밝아서 뒷모습이 드러난다
 		var n := int(round((q[1] as Vector3).y / 2.7)) + 1
 		var at: Vector3 = (q[1] as Vector3) + Vector3(0.0, 2.15, 0.25)
-		var l := lamp({"type": "omni", "color": "#cfe0b4", "energy": 9.0, "pos": [at.x, at.y, at.z], "shadow": false, "range": 3.0, "decay": 1.0}, 1)
+		var l := lamp({"type": "omni", "color": "#cfe0b4", "energy": 9.0, "pos": [at.x, at.y, at.z], "shadow": false, "range": 3.0, "decay": 1.0}, 1 | 8)
 		far_lamps.append([l, l.light_energy, n])
 
 func _light_loop() -> void:

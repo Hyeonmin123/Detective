@@ -150,15 +150,6 @@ func _tenth_paper() -> void:
 	clear_made()
 	g.leave()
 
-# 처음 보는 사람은 까만 모습으로만 나온다 (새 모델을 만들기 전까지)
-func black_(p: Person) -> void:
-	for x in p.find_children("*", "MeshInstance3D", true, false):
-		for i in (x as MeshInstance3D).mesh.get_surface_count():
-			var m := (x as MeshInstance3D).get_surface_override_material(i) as ShaderMaterial
-			if m:
-				m.set_shader_parameter("albedo_color", Color(0.03, 0.03, 0.035))
-				m.set_shader_parameter("emission_energy", 0.0)
-
 func office_door(open: bool) -> Door:
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
 	od.auto = false
@@ -183,11 +174,10 @@ func end2(_first: bool) -> void:
 	g._mood(true)
 	sfx.bed({"indoor": -6.0, "wind": -15.0}, 1.2)
 	sfx.near("clocks_", "clock", Vector3(10.2, 1.7, -2.6), -14.0, 1.2)
-	# 유리문이 열리고 처음 보는 사람이 들어와 선다. 등 뒤에 문 앞의 불빛이 있어 까맣게만 보인다
-	lamp({"type": "omni", "color": "#d8e0c0", "energy": 3.0, "pos": [9.7, 2.2, 5.2], "shadow": false, "range": 5.0, "decay": 1.0}, 1)
-	var p: Person = await g.bring("clerk#2", Vector3(11.0, -Place.SINK, 3.35), PI / 2)
-	p.set_layer(g.DARK)
-	black_(p)
+	# 유리문이 열리고 처음 보는 사람이 들어와 선다. 등 뒤에 문 앞의 불빛이 있다
+	lamp({"type": "omni", "color": "#d8e0c0", "energy": 3.0, "pos": [9.7, 2.2, 5.2], "shadow": false, "range": 5.0, "decay": 1.0}, 1 | 8)
+	lamp({"type": "omni", "color": "#ffd9a0", "energy": 1.1, "pos": [9.3, 1.9, -0.9], "shadow": false, "range": 3.2, "decay": 1.0}, 8)
+	var p: Person = await g.bring("new", Vector3(11.0, -Place.SINK, 3.35), PI / 2)
 	p.follow = false
 	p.solid = false
 	p.wave = 0.0
@@ -216,6 +206,7 @@ func end2(_first: bool) -> void:
 	p.eyes_on = null
 	cue = {}
 	await do_("wave", func(): return p.at + Vector3(0, 1.2, 0), "손 흔들기", "처음 보는 사람에게 손 흔들기", "", 0.5, 9.0)
+	g.arms.wave_(1.9)
 	sfx.play("cloth", -14.0)
 	p.eyes_on = me
 	await wait(1.1)
@@ -349,9 +340,7 @@ func _lamp_man() -> void:
 		g.place.dim("d%d" % i, 0.10)
 	sfx.play("switch", -14.0, Vector3(13.0, 2.0, -23.6), "Hall")
 	hear("멀리서 다가오는 발소리", 2.6)
-	var p: Person = await g.bring("clerk#2", g.place.sole(Vector3(14.2, 0, -23.8)), PI / 2)
-	p.set_layer(g.DARK)
-	black_(p)
+	var p: Person = await g.bring("seek", g.place.sole(Vector3(14.2, 0, -23.8)), PI / 2)
 	p.follow = false
 	p.solid = false
 	p.wave = 0.0
@@ -359,8 +348,8 @@ func _lamp_man() -> void:
 	p.step_snd = "step_floor"
 	p.step_db = -4.0
 	p.reach("R", 1.0, Vector3(-0.16, 1.18, 0.34))
+	var torch := add("Flash", Transform3D(), 1 | 8)
 	var l := Lamps.make({"type": "spot", "color": "#fff2d0", "energy": 14.0, "pos": [0, 0, 0], "target": [0, 0, -1], "shadow": false, "range": 13.0, "decay": 0.7, "angle": 0.36, "penumbra": 0.7})
-	l.light_cull_mask = 0xFFFFF & ~g.DARK
 	g.add_child(l)
 	made.append(l)
 	var flare := _flare()
@@ -369,9 +358,10 @@ func _lamp_man() -> void:
 		while is_instance_valid(l) and p in g.cast:
 			var h: Vector3 = p.hand_pos("R") + Vector3(0, 0.03, 0)
 			var dir: Vector3 = (aim["at"] - h).normalized()
-			l.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), h + dir * 0.12)
+			l.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), h + dir * 0.16)
+			torch.global_transform = Transform3D(Basis.looking_at(dir, Vector3.UP), h + dir * 0.02)
 			var k := clampf(dir.dot((me() - h).normalized()), 0.0, 1.0)          # 나를 비출수록 눈부시다
-			flare.global_transform = Transform3D(Basis().scaled(Vector3.ONE * lerpf(0.10, 1.0, pow(k, 14.0))), h + dir * 0.12)
+			flare.global_transform = Transform3D(Basis().scaled(Vector3.ONE * lerpf(0.10, 1.0, pow(k, 14.0))), h + dir * 0.17)
 			await tick()
 	hold.call()
 	g.spot("who", func(): return p.eye_pos(), "", 0.0, 0.2, 20.0)
@@ -439,7 +429,7 @@ func pm(_first: bool) -> void:
 	await card("line", "그리고, 오후", 3.2)
 	sfx.play("bus_door", -12.0)
 	sfx.bed({}, 1.2)
-	g._want(["mom", "clerk", "moon", "han"].map(func(p): return "res://se/people/%s.glb" % p))
+	g._want(["mom", "halme", "harab", "ajeo", "ajum", "chung", "worker", "boy", "girl2"].map(func(p): return "res://se/people/%s.glb" % p))
 	await g.enter("home")
 	g.feet = g.place.ground(Vector3(-1.75, -0.32, 3.75))
 	g.eye_y = g.feet.y
@@ -590,7 +580,7 @@ func _mom_out() -> void:
 # 창밖 골목. 양쪽으로 집집마다 사람들이 나와 자기 집 문을 보고 서 있다
 func _street() -> void:
 	var y := -0.27 - Place.SINK
-	for q in [["clerk", Vector3(-4.35, y, 3.6), PI / 2], ["moon", Vector3(-4.35, y, -0.4), PI / 2], ["han", Vector3(-1.35, y, -2.6), -PI / 2], ["clerk#4", Vector3(-4.35, y, -5.2), PI / 2], ["moon#2", Vector3(-1.35, y, -7.0), -PI / 2], ["han#2", Vector3(-4.35, y, -9.8), PI / 2], ["clerk#3", Vector3(-1.35, y, 7.6), -PI / 2], ["moon#3", Vector3(-4.35, y, 8.6), PI / 2]]:
+	for q in [["ajum", Vector3(-4.35, y, 3.6), PI / 2], ["harab", Vector3(-4.35, y, -0.4), PI / 2], ["girl2", Vector3(-1.35, y, -2.6), -PI / 2], ["worker", Vector3(-4.35, y, -5.2), PI / 2], ["halme", Vector3(-1.35, y, -7.0), -PI / 2], ["boy", Vector3(-4.35, y, -9.8), PI / 2], ["chung", Vector3(-1.35, y, 7.6), -PI / 2], ["ajeo", Vector3(-4.35, y, 8.6), PI / 2]]:
 		var p: Person = await g.bring(q[0], q[1], q[2])
 		p.follow = false
 		p.solid = false

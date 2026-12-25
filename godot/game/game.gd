@@ -57,7 +57,16 @@ var hover := ""
 var carry: Node3D                     # 손에 든 것
 var carry_xf := Transform3D()
 var carry_k := 0.0
-var box: Node3D                       # 두 팔로 안은 상자
+var box: Node3D:                      # 두 팔로 안은 상자
+	set(v):
+		if box and v != box and arms:
+			arms.release(box, 0.6)
+		box = v
+		if box and arms:
+			arms.hold(box, Transform3D(Basis(), BOX_OFF), "two")
+const BOX_OFF := Vector3(0, -0.60, -0.40)
+var arms: Hands                       # 내 손 (hands.gd)
+var _arm_l := -1
 
 var mood_now := {}
 var _zone_k := -1.0
@@ -100,6 +109,9 @@ func _ready() -> void:
 	cam.fov = FOV
 	cam.cull_mask = 0xFFFFF & ~MIRROR
 	add_child(cam)
+	arms = Hands.new().setup(Place.read("res://se/people/me.glb", true))
+	arms.g = self
+	add_child(arms)
 	eye_light = OmniLight3D.new()
 	eye_light.light_color = Color(0.86, 0.95, 1.0)
 	eye_light.omni_range = 4.0
@@ -134,6 +146,8 @@ func _ready() -> void:
 	hud.load_settings()
 	hud.black = 1.0
 	cl.add_child(hud)
+	hud.pen_hand = PenHand.new().setup(self)
+	add_child(hud.pen_hand)
 	hud.started.connect(start)
 	hud.to_title.connect(func(): boot = ""; get_tree().paused = false; get_tree().reload_current_scene())
 	get_viewport().size_changed.connect(_fit)
@@ -389,6 +403,7 @@ func _hands() -> void:
 
 func leave() -> void:
 	hands.clear()
+	arms.clear()
 	for p in cast:
 		remove_child(p)
 	cast.clear()
@@ -733,6 +748,13 @@ func _camera(delta: float) -> void:
 		carry.global_transform = cam.transform * Transform3D(Basis(), Vector3(0, -0.22 * (1.0 - e), 0) + sw) * carry_xf
 	if box:
 		box.global_transform = box_at()
+	var th: Node3D = carry if carry else box
+	arms.tick(delta, cam.transform, cam.transform.affine_inverse() * th.global_transform if th else Transform3D())
+	if arms.visible:
+		var al: int = PLAYER_LAYER.get(zone_at(feet), 8)
+		if al != _arm_l:
+			_arm_l = al
+			arms.layer(al)
 
 var bus_run := 0.0
 
@@ -752,7 +774,7 @@ func _jar() -> void:
 # 두 팔로 안은 상자의 자리
 func box_at() -> Transform3D:
 	var yb := Basis(Vector3.UP, yaw)
-	return Transform3D(yb, cam.position + yb * Vector3(0, -0.60 + absf(sin(bob * PI)) * 0.006 * clampf(vel.length(), 0.0, 1.0), -0.40))
+	return Transform3D(yb, cam.position + yb * (BOX_OFF + Vector3(0, absf(sin(bob * PI)) * 0.006 * clampf(vel.length(), 0.0, 1.0), 0)))
 
 # 고개를 볼 곳으로 부드럽게
 func _steer(delta: float) -> void:
@@ -870,6 +892,7 @@ func press() -> void:
 	if hover != "":
 		var id := hover
 		note("[누름] " + id + " (" + String(spots[id]["label"]) + ")")
+		arms.do(Hands.kind_of(String(spots[id]["label"])), spot_at(id))
 		act.act(id)
 
 # ---------- 손 ----------
@@ -878,12 +901,14 @@ func take(n: Node3D, xf: Transform3D) -> void:
 	carry_xf = xf
 	carry_k = 0.0
 	_cast(n, false)
+	arms.hold(n, xf)
 
 func drop() -> Node3D:
 	var n := carry
 	carry = null
 	if n:
 		_cast(n, true)
+		arms.release(n)
 	return n
 
 # 손에 든 것은 그림자를 드리우지 않는다 (몸이 없어서 물건의 그림자만 바닥에 뜬다)

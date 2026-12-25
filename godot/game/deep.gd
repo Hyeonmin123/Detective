@@ -74,6 +74,7 @@ func deep_403(first: bool) -> void:
 	await line("d5_t1", taeo, 0.4)
 	await line("d5_n2")
 	await do_("glass", GLASS, "손 뻗기", "태오에게 손 뻗기", "", 0.4, 1.8)
+	g.arms.do("palm", GLASS + Vector3(0.05, 0.02, 0), "R", 2.6)
 	sfx.play("glass_hit", -14.0, GLASS)
 	hear("손이 유리에 막힌다", 2.2)
 	await wait(1.2)

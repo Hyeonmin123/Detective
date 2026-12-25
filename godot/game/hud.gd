@@ -31,6 +31,10 @@ var captions := true
 var soft := false                    # 놀라는 장면 줄이기
 var clock := 0.0
 var busy: Array[Rect2] = []
+var pen_hand: PenHand
+var nib: Variant = null              # 글씨를 쓰는 펜 끝이 있는 자리 (penhand.gd)
+var nib_k := 900.0                   # 종이 위의 1 m가 화면에서 몇 칸인지
+var nib_move := 0.0                  # 쓰고 있으면 1
 var paper := {}                      # 계약서 {a, zoom, name, write}, 장부 {kind: "ledger", a, rows, item, choose}
 var edit: LineEdit
 
@@ -46,6 +50,7 @@ func setup(fr: Font, fm: Font, fb: Font) -> void:
 	edit = LineEdit.new()
 	edit.visible = false
 	edit.max_length = 8
+	edit.text_changed.connect(func(_t): _typed = clock)
 	edit.context_menu_enabled = false
 	edit.caret_blink = true
 	for s in ["normal", "focus", "read_only"]:
@@ -83,6 +88,7 @@ func _draw() -> void:
 	K = 1.0
 	layer()
 	edit.visible = false
+	nib = null
 	if title:
 		_draw_title()
 		return
@@ -91,6 +97,9 @@ func _draw() -> void:
 		return
 	if not paper.is_empty():
 		_draw_paper()
+		if pen_hand and pen_hand.visible:
+			layer()
+			RenderingServer.canvas_item_add_texture_rect(G, pen_hand.rect, pen_hand.vp.get_texture().get_rid(), false, Color(1, 1, 1, paper["a"]))
 	if black > 0.0:
 		fill(FULL, Color(0, 0, 0, black))
 	if white > 0.0:
@@ -477,9 +486,9 @@ func _draw_paper() -> void:
 		if not edit.has_focus():
 			edit.grab_focus()
 		tf(FR, 46, 186, "이름을 쓰세요", 8.4, Color(0.13, 0.12, 0.11, 0.62 * a))
-		var ok := edit.text.strip_edges() != ""
-		if ok:
-			_btn(Rect2(236, 173, 54, 17), "다 썼다", sign_it, true)
+		_nib(p + Vector2(7.0 * k + fw(PEN, edit.text, 19.0) * k, 20.0 * k), PW * k / 0.21, 0.0)
+		if edit.text.strip_edges() != "":
+			_btn(Rect2(46, 194, 54, 17), "다 썼다", sign_it, true)
 
 # 앞 장에 눌러쓴 글씨 자국: 같은 자리에 겹겹이 나 있어 읽을 수 없다
 const PRESS := ["ㄴㅣㅇㅅ", "ㅎㅓㄴ", "ㅇㅣㄱㅜ", "ㅈㅡㅎ", "ㅅㅜㅇㅁ", "ㄱㅣㄹㅇ", "ㅁㅏㅈ", "ㅇㅗㄴㅣ", "ㄷㅏㅎ"]
@@ -551,7 +560,10 @@ func _draw_ledger() -> void:
 	dr(Rect2(64, 284, PW - 80, 0.6), ln)
 	if paper.has("own_t"):
 		var ot: String = paper["own_t"]
-		tf(PEN, 74, 280, ot.left(ceili(ot.length() * float(paper["own_k"]))), 18.0, Color(INK, a))
+		var done_ := ot.left(ceili(ot.length() * float(paper["own_k"])))
+		tf(PEN, 74, 280, done_, 18.0, Color(INK, a))
+		if float(paper["own_k"]) > 0.0 and float(paper["own_k"]) < 1.0:
+			_nib(O + Vector2(76.0 + fw(PEN, done_, 18.0), 279.0) * K, PW * K / 0.16, 1.0)
 		if float(paper.get("own_sk", 0.0)) > 0.0:
 			_stamp(Vector2(171, 273.5), "모자람.", a * float(paper["own_sk"]), 1)
 	var rows: Array = (paper["rows"] as Array).slice(-7)
@@ -561,7 +573,10 @@ func _draw_ledger() -> void:
 		var full: String = r["t"]
 		if r["d"] != "":
 			tf(PEN, 38, y, r["d"], 17.0, Color(INK, a), 1)
-		tf(PEN, 74, y, full.left(ceili(full.length() * float(r["k"]))), 18.0, Color(INK, a))
+		var now_ := full.left(ceili(full.length() * float(r["k"])))
+		tf(PEN, 74, y, now_, 18.0, Color(INK, a))
+		if (float(r["k"]) > 0.0 and float(r["k"]) < 1.0) or r.get("pen", false):
+			_nib(O + Vector2(76.0 + fw(PEN, now_, 18.0), y - 1.0) * K, PW * K / 0.16, 1.0 if float(r["k"]) < 1.0 else 0.0)
 		if float(r["sk"]) > 0.0:
 			_stamp(Vector2(171, y - 6.5), r["s"], a * float(r["sk"]), i)
 	at()
@@ -586,8 +601,16 @@ func _draw_ledger() -> void:
 				edit.add_theme_font_size_override("font_size", int(roundf(18.0 * k * WS)))
 				if not edit.has_focus():
 					edit.grab_focus()
+				_nib(edit.position + Vector2(5.0 + fw(PEN, edit.text, 18.0) * k, 18.0 * k), PW * k / 0.16, 0.0)
 				if edit.text.strip_edges() != "":
-					_btn(Rect2(222, 208, 90, 18), "다 썼다", sign_it, true)
+					_btn(Rect2(222, 150, 90, 18), "다 썼다", sign_it, true)
+
+func _nib(p: Vector2, per_m: float, mv: float) -> void:
+	nib = p
+	nib_k = per_m
+	nib_move = maxf(mv, 1.0 - smoothstep(0.0, 0.25, clock - _typed)) if mv < 1.0 else mv
+
+var _typed := -9.0
 
 func _stamp(p: Vector2, s: String, a: float, i: int) -> void:
 	var c := Color(0.69, 0.13, 0.11, 0.86 * a)

@@ -1,0 +1,84 @@
+# 종이 위에서 글씨를 쓰는 내 손. 작은 화면에 손과 펜을 따로 그려서, 펜 끝이 hud.nib에 오게 종이 위에 얹는다
+class_name PenHand
+extends Node
+
+const SIDE := 0.30                       # 그림 한 변의 실제 길이 (m)
+var g
+var vp: SubViewport
+var cam: Camera3D
+var hand: Hands
+var pen: Node3D
+var tip := Vector2(0.5, 0.5)             # 그림 안에서 펜 끝의 자리 (0~1)
+var at := Vector2.INF                    # 펜 끝이 지금 있는 자리 (화면 좌표)
+var k := 0.0                             # 0 화면 밖 1 종이 위
+var tt := 0.0
+var visible := false
+var rect := Rect2()                      # 화면에 얹을 자리
+var size_k := 900.0                      # 1 m가 화면에서 몇 칸인지
+
+func setup(game) -> PenHand:
+	g = game
+	name = "PenHand"
+	return self
+
+func _build() -> void:
+	vp = SubViewport.new()
+	vp.size = Vector2i(720, 720)
+	vp.own_world_3d = true
+	vp.transparent_bg = true
+	vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+	add_child(vp)
+	cam = Camera3D.new()
+	cam.fov = rad_to_deg(2.0 * atan(SIDE * 0.5 / 0.75))
+	cam.near = 0.05
+	vp.add_child(cam)
+	var sun := DirectionalLight3D.new()
+	sun.rotation = Vector3(-0.9, -0.5, 0)
+	sun.light_color = Color(1.0, 0.95, 0.84)
+	sun.light_energy = 0.62
+	vp.add_child(sun)
+	hand = Hands.new().setup(Place.read("res://se/people/me.glb", true))
+	vp.add_child(hand)
+	# 새끼손가락 쪽을 종이에 대고 엄지, 검지, 중지로 펜을 쥔다
+	var p := Hands.pose("R", Vector3(0.075, -0.105, -0.70), Vector3(-0.62, 0.72, -0.10), Vector3(-0.72, -0.42, -0.62), [0.30, 0.42, 0.55, 0.78, 0.88], Vector2(0.85, 0.42))
+	hand.pin["R"] = p
+	hand.now["R"] = p
+	hand.now["L"] = Hands.away("L")
+	hand.tick(0.001, Transform3D(), Transform3D())
+	hand.set_shoulder(Vector3(0.36, -0.52, -0.30))
+	hand.tick(0.001, Transform3D(), Transform3D())
+	pen = g.prop("Pen")
+	vp.add_child(pen)
+	var a := hand.tip("R", "Index")
+	var b := hand.tip("R", "Thumb")
+	var d := Vector3(0.42, -0.16, 0.86).normalized()          # 펜대가 누운 쪽
+	var nib := a.lerp(b, 0.5) - d * 0.034 + Vector3(-0.002, 0.0, 0.0)
+	var up := Vector3(0, 1, 0)
+	pen.transform = Transform3D(Basis(-d, (up - d * up.dot(d)).normalized() * 0.72, -d.cross(up - d * up.dot(d)).normalized() * 0.72), nib + d * 0.075)
+	var q := cam.unproject_position(nib)
+	tip = q / 720.0
+
+func _process(delta: float) -> void:
+	var on: bool = g.hud.nib != null and not g.hud.pause and not g.hud.title
+	if on and vp == null:
+		_build()
+	if vp == null:
+		return
+	k = move_toward(k, 1.0 if on else 0.0, delta / 0.28)
+	var was := visible
+	visible = k > 0.0 and not g.hud.pause and g.hud.black < 0.9 and not g.hud.paper.is_empty()
+	if visible != was:
+		vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS if visible else SubViewport.UPDATE_DISABLED
+	if not visible:
+		at = Vector2.INF
+		return
+	tt += delta
+	if on:
+		size_k = g.hud.nib_k
+		var to: Vector2 = g.hud.nib
+		var mv: float = g.hud.nib_move                         # 글씨를 쓰는 동안은 펜 끝이 잘게 돈다
+		to += Vector2(sin(tt * 23.0) * 0.9, sin(tt * 31.0 + 0.7) * 2.4) * mv * size_k / 900.0
+		at = to if at == Vector2.INF else at.lerp(to, 1.0 - exp(-delta * 22.0))
+	var e := smoothstep(0.0, 1.0, k)
+	var size := Vector2.ONE * SIDE * size_k
+	rect = Rect2(at - tip * size + Vector2(70, 130) * (1.0 - e), size)

@@ -570,6 +570,7 @@ func unpack(floor_at: Vector3) -> void:
 		g.unspot("box")
 		var ns := nodes_of(it)
 		var hold := Node3D.new()
+		hold.name = "HOLD_" + id
 		g.add_child(hold)
 		for i in ns.size():
 			var n: Node3D = ns[i]
