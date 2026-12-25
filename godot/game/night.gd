@@ -66,12 +66,13 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	when = [h, m]
 	hud.black = 1.0
 	await g.enter("villa")
-	for no in rooms:
+	for no in rooms + ["401"] + (["403"] if day < 4 else []):         # 문이 열릴 옆집은 미리 붙여 둔다
 		g.place.join(no, await g.fetch("res://se/place/room%s.glb" % no))
 	await outdoors(sky_of(sun))
 	for no in Place.ROOMS:
 		if g.place.parts.has("room" + no):
 			(g.place.parts["room" + no] as Node3D).visible = no in rooms
+			(g.place.parts["room" + no] as Node3D).set_meta("always", no in rooms)
 	g.place.use_floor("villa_all")
 	if g.place.outside:
 		g.place.outside.sink(0.0)            # 넷째 날 1층 창밖을 되돌린다
@@ -79,8 +80,8 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 		hall_window(i + 1, false, 0.0)
 	for q in ["down", "parcel"]:             # 앞 장면에서 막아 둔 길을 튼다
 		g.place.gate(q, false)
-	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4]]:
-		g.place.gate(q[0], true, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
+	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4], ["403", 9.25, 8.1]]:
+		g.place.gate(q[0], q[0] != "403" or not "403" in rooms, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
 	g.hall_dark = 0.0
 	villa_ready()
 	hang_door()
@@ -385,6 +386,7 @@ func unit_door(no: String, x: float, y: float, label := "") -> Door:
 	d.snd_shut = "steel_shut"
 	d.bus = "Hall"
 	d.db = -14.0
+	behind(no, d)
 	if label != "":
 		g.spot(no, Vector3(x + 0.37, y + 1.0, 0.0), label, 1.6, 0.16, 9.0)
 		_door_loop(d, no)

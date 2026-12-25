@@ -804,12 +804,18 @@ func click(p: Vector2) -> bool:
 func over_button(p: Vector2) -> bool:
 	return hits.any(func(h): return (h[0] as Rect2).has_point(p))
 
+# 누르는 글: 상자 없이 명조로 쓰고, 가리키면 밝아지며 밑에 금색 줄이 그어진다
+const BTN := 10.4
 func _btn(r: Rect2, s: String, cb: Callable, main := false) -> void:
 	var on := r.has_point(get_viewport().get_mouse_position())
-	rr(r, 2, Color(0.88, 0.85, 0.78) if on else Color(0.03, 0.03, 0.035, 0.72), 0 if on else 1, Color(1, 1, 1, 0.35 if main else 0.14))
-	at(Vector2(r.get_center().x, r.get_center().y - 4.8), 0.82)
-	txc(0, 0, s, H("161412") if on else Color(1, 1, 1, 0.94))
-	at()
+	var w := fw(MJ, s, BTN)
+	var x := r.get_center().x - w / 2
+	var y := r.get_center().y + 3.3
+	for o in [Vector2(0.5, 0.6), Vector2(-0.3, 0.6), Vector2(0.5, -0.3), Vector2(-0.3, -0.3)]:
+		tf(MJ, x + o.x, y + o.y, s, BTN, Color(0, 0, 0, 0.7))
+	tf(MJ, x, y, s, BTN, Color(0.98, 0.95, 0.88) if on else (Color(0.90, 0.87, 0.80) if main else Color(0.72, 0.70, 0.66)))
+	if on or main:
+		dr(Rect2(x, y + 3.4, w, 0.7), Color(GOLD, 0.95 if on else 0.38))
 	hit(r, cb)
 
 func _menu(y: float, s: String, cb: Callable) -> void:

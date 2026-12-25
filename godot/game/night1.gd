@@ -10,6 +10,7 @@ func time_now() -> Array:
 func set_up() -> void:
 	hud.black = 1.0
 	await g.enter("villa")
+	await neighbours()
 	villa_ready()
 	hang_door()
 	place_all()

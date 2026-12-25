@@ -73,6 +73,7 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	d.snd_shut = "steel_shut"
 	d.bus = "Hall"
 	d.db = -15.0
+	behind(no, d)
 	await p.go(g.place.ground(Vector3(x + 0.42, 8.1, 0.98)), 0.7, 0.5)
 	d.open()
 	await wait(1.0)
@@ -84,6 +85,34 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	if p in g.cast:
 		g.send_off(p)
 	await wait(0.3)
+
+# 문이 열릴 옆집의 방을 화면이 까말 때 미리 붙여 둔다
+func neighbours() -> void:
+	for no in ["401", "403"]:
+		if not g.place.parts.has("room" + no):
+			g.place.join(no, await g.fetch("res://se/place/room%s.glb" % no))
+			(g.place.parts["room" + no] as Node3D).visible = false
+
+# 옆집 문이 열려 있는 동안 그 집의 방을 보인다. 방이 없으면 문틈으로 바깥이 비친다
+func behind(no: String, d: Door) -> void:
+	if not Place.ROOMS.has(no):
+		return
+	var pl: Place = g.place
+	if not pl.parts.has("room" + no):
+		var n: Node3D = await g.fetch("res://se/place/room%s.glb" % no)
+		if g.place != pl:
+			return
+		pl.join(no, n)
+		(pl.parts["room" + no] as Node3D).visible = false
+	var r: Node3D = pl.parts["room" + no]
+	while g.place == pl and g.doors.get(no) == d and not r.get_meta("always", false):      # always: 이 장면에서 늘 보이는 방
+		var on := d.k > 0.0 or d.want > 0.0
+		if on != r.visible:
+			r.visible = on
+			g.note("[옆집] %s %s" % [no, "보임" if on else "가림"])
+		await tick()
+	if is_instance_valid(r) and not r.get_meta("always", false) and (g.place != pl or not g.doors.has(no)):
+		r.visible = false
 
 # 관리인이 계단을 다 내려가 관리실로 들어가고 문이 닫힌다. 멀리 있거나 등지고 있어도 똑같이 한다
 func bae_home(b: Person) -> void:
@@ -309,6 +338,7 @@ func in_room(first: bool) -> void:
 		return
 	hud.black = 1.0
 	await g.enter("villa")
+	await neighbours()
 	villa_ready()
 	g.feet = g.place.ground(Vector3(5.7, 8.22, -2.0))
 	g.eye_y = g.feet.y

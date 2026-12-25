@@ -58,7 +58,7 @@ static var IN_HAND := Transform3D(Basis.from_euler(Vector3(0.35, 0.3, -0.08)), V
 
 # ================= 방망이를 든 태오 =================
 func d3_home(_first: bool) -> void:
-	await house(3, 18, 10, 0.5)
+	await house(3, 18, 10, 0.5, ["401"])
 	past_rows(3)
 	g.feet = g.place.ground(Vector3(9.75, 0, 3.2))
 	g.eye_y = g.feet.y

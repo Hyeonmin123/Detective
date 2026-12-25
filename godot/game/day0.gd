@@ -189,6 +189,7 @@ var office_door: Door
 func office(_first: bool) -> void:
 	hud.black = 1.0
 	await g.enter("villa")
+	await neighbours()
 	g.feet = g.place.ground(Vector3(9.75, 0, 3.2))
 	g.eye_y = g.feet.y
 	g.yaw = PI / 2 - 0.15
@@ -386,6 +387,7 @@ func stairs(first: bool) -> void:
 	if first:
 		hud.black = 1.0
 		await g.enter("villa")
+		await neighbours()
 		villa_ready()
 		g.place.find("KEYRING").visible = false
 		g.feet = g.place.ground(Vector3(9.3, 0, 0.8))
