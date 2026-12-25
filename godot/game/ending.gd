@@ -157,6 +157,7 @@ func _tenth_paper() -> void:
 	g.leave()
 
 func office_door(open: bool) -> Door:
+	g.unspot("office")
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
 	if open:
 		od.open(true)

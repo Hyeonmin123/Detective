@@ -743,6 +743,7 @@ func e4_down(_first: bool) -> void:
 	# 관리인은 살림 사이에 앉아 있다
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
 	od.open(true)
+	g.unspot("office")
 	var bae: Person = await g.bring("bae", g.place.sole(Vector3(8.75, 0, -2.41)), PI)
 	sit_on(bae, Vector3(8.75, 0, -2.41), PI, -0.38)
 	bae.sit_k = 1.0
@@ -836,16 +837,29 @@ func _out(p: Person, late: float) -> void:
 	if not p in g.cast:
 		return
 	p.speed = 1.05                                  # 문밖 골목으로 걸어 나간다
-	p.way = PackedVector3Array([p.at, Vector3(11.2, p.at.y, 3.62), Vector3(13.4, p.at.y, 3.62)])
-	await until(func(): return not p.walking() or not p in g.cast, 6.0)
-	if p in g.cast:
-		if p.held:
-			p.held.visible = false
-		g.send_off(p)
+	var y := p.at.y - 0.02
+	var lane := [p.at]
+	for q in [[11.2, 0.0], [11.7, 0.0], [12.35, -0.5], [14.2, -0.52]]:       # 계단을 내려서 골목으로
+		lane.append(Vector3(q[0], y + q[1], 3.62))
+	for i in range(1, 9):
+		var z := -11.2 + i * 2.0
+		lane.append(Vector3(z + 25.43, y - 2.12 + _slope(z), 3.62 - 0.12 * i * (1 if p.held else -1)))
+	p.way = PackedVector3Array(lane)
+	await until(func(): return p.at.x > 12.0 or not p in g.cast, 6.0)
 	_door_n -= 1
 	if _door_n == 0 and g.place and g.place.key == "villa":
 		sfx.play("glass_shut", -11.0, Vector3(10.3, 1.1, 3.3), "Hall")
 		_glass(1.0, 0.0, 0.8)
+	await until(func(): return not p.walking() or not p in g.cast, 40.0)     # 골목 저편까지 걸어간다
+	if p in g.cast:
+		if p.held:
+			p.held.visible = false
+		g.send_off(p)
+
+# 골목 바닥의 높이 (alley.js의 gy와 같다)
+func _slope(z: float) -> float:
+	var t := clampf((6.0 - z) / 14.0, 0.0, 1.0)
+	return 1.6 * t * t * (3.0 - 2.0 * t)
 
 var _door_n := 0                               # 지금 유리문을 지나는 사람 수
 
@@ -855,6 +869,7 @@ func e4_out(_first: bool) -> void:
 	g.gray = false
 	hud.black = 1.0
 	await g.enter("alley_morning")
+	await shops()
 	g.feet = g.place.ground(Vector3(0.45, 2.1, -13.6))
 	g.eye_y = g.feet.y
 	g.yaw = PI

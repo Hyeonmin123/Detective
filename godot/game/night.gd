@@ -73,6 +73,8 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 		if g.place.parts.has("room" + no):
 			(g.place.parts["room" + no] as Node3D).visible = no in rooms
 	g.place.use_floor("villa_all")
+	if g.place.outside:
+		g.place.outside.sink(0.0)            # 넷째 날 1층 창밖을 되돌린다
 	for q in ["down", "parcel"]:             # 앞 장면에서 막아 둔 길을 튼다
 		g.place.gate(q, false)
 	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4]]:
@@ -358,10 +360,10 @@ func daylight(k: float) -> void:
 		var c := "#e4e6dc" if k > 0.5 else "#e8b890"
 		for f in 4:
 			var y := f * 2.7
-			_sun(lamp({"type": "spot", "color": c, "energy": 26.0, "pos": [10.7, y + 2.1, 0.75], "target": [6.4, y, 0.8], "shadow": false, "range": 8.5, "decay": 1.0, "angle": 0.62, "penumbra": 1.0}, 1 | 8), k)
+			_sun(lamp({"type": "spot", "color": c, "energy": 20.0, "pos": [10.7, y + 2.1, 0.75], "target": [6.4, y, 0.8], "shadow": false, "range": 8.5, "decay": 1.0, "angle": 0.62, "penumbra": 1.0}, 1 | 8), k)
 			_sun(lamp({"type": "omni", "color": c, "energy": 3.0, "pos": [-2.9, y + 2.3, 3.3], "shadow": false, "range": 5.0, "decay": 1.0}, 1 | 8), k)
-		_sun(lamp({"type": "spot", "color": c, "energy": 34.0, "pos": [5.10, 10.75, -7.35], "target": [5.15, 8.22, -4.2], "shadow": false, "range": 7.0, "decay": 0.9, "angle": 0.78, "penumbra": 1.0}, 4 | LIT), k)
-		_sun(lamp({"type": "omni", "color": c, "energy": 5.0, "pos": [5.10, 9.6, -5.9], "shadow": false, "range": 6.5, "decay": 0.8}, 4 | LIT), k)
+		_sun(lamp({"type": "spot", "color": c, "energy": 21.0, "pos": [5.10, 10.75, -7.35], "target": [5.15, 8.22, -4.2], "shadow": false, "range": 7.0, "decay": 0.9, "angle": 0.78, "penumbra": 1.0}, 4 | LIT), k)
+		_sun(lamp({"type": "omni", "color": c, "energy": 3.0, "pos": [5.10, 9.6, -5.9], "shadow": false, "range": 6.5, "decay": 0.8}, 4 | LIT), k)
 	g._mood(true)
 
 # 창밖에 보일 때

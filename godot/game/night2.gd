@@ -98,7 +98,7 @@ func n2_ledger(first: bool) -> void:
 	var it := same_items(["photo"])
 	it.append({"id": "photo", "at": put_at("photo")[0], "label": "가족사진 보기", "say": ["@see_photo"], "opts": [["사진의 빈자리 적기", "아빠", "dad"]]})
 	it.append({"id": "note", "at": NOTE_AT, "label": "쪽지 보기", "say": ["@see_note"]})
-	plan = ["it:plant", "it:note", "it:photo"]
+	plan = ["it:plant", "it:plant", "it:note", "it:photo"]
 	after = ["n2_me5", "n2_me7"]
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it, "n2_me3")
 	await finish_night(v, "dad")

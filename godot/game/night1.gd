@@ -387,7 +387,7 @@ func search() -> String:
 	it.append_array(same_items(["cups"]))
 	after = ["ledger_me3"]
 	rows = []
-	plan = ["it:plant", "it:cup"]
+	plan = ["it:plant", "it:plant", "it:cup"]
 	var v := await look_for("없어진 것 하나를 찾아 장부에 적기", it, "ledger_me1")
 	if v != "none":
 		keep_rows()

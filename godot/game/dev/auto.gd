@@ -83,7 +83,7 @@ func _tick() -> void:
 	stuck = stuck + dt if now == last else 0.0
 	last = now
 	if stuck > (60.0 if _beat() != "" else 25.0):
-		print("   사람: ", g.cast.filter(func(c): return c.visible).map(func(c): return [c.name, c.at.snapped(Vector3.ONE * 0.1), c.solid]), " 길: ", Array(way).slice(0, 4), " 앉음: ", g.seat, " 자유: ", g.free, " 멈춤: ", g.still)
+		print("   사람: ", g.cast.filter(func(c): return c.visible).map(func(c): return [c.name, c.at.snapped(Vector3.ONE * 0.1), c.solid]), " 길: ", Array(way).slice(0, 4), " 앉음: ", g.seat, " 자유: ", g.free, " 멈춤: ", g.still, " 문: ", g.doors.values().map(func(d): return [d.id, snappedf(d.k, 0.1), d.want]), " 자리들: ", g.spots.keys(), " 끌림: ", g.led)
 		_end("막힘: 할 일 %s, 자리 %s, 볼 것 %s, 누를 것 %s" % [g.hud.task.get("t", ""), g.feet, g.goals, g.hover])
 		return
 	var h: Hud = g.hud
@@ -133,7 +133,7 @@ func _tick() -> void:
 		return
 	if id == "":
 		for q in g.goals:
-			if g.spots.has(q) and g.spots[q]["on"] and not g.cast.any(func(c): return c.visible and c.walking()) and g.eye().distance_to(g.spot_at(q)) > 1.2:
+			if g.spots.has(q) and g.spots[q]["on"] and not g.cast.any(func(c): return c.visible and c.walking() and c.at.distance_to(g.feet) < 5.0) and g.eye().distance_to(g.spot_at(q)) > 1.2:
 				_walk(g.spot_at(q), dt)
 				return
 		_idle(dt)
@@ -277,7 +277,9 @@ func _walk(p: Vector3, dt: float) -> void:
 				var near := Geometry2D.get_closest_point_to_segment(Vector2(a.x, a.z), h2, tp)
 				if near.distance_to(Vector2(a.x, a.z)) < 0.36:
 					near += side * sg * 0.38
-					a = Vector3(near.x, a.y, near.y)
+					var to := Vector3(near.x, a.y, near.y)
+					if g.place.ground(to).distance_to(to) < 0.06:          # 떼어 놓은 자리가 벽 속이면 그냥 간다
+						a = to
 				continue
 			for q: Vector3 in way.slice(0, 5):
 				var c := Vector2(q.x, q.z)
@@ -287,6 +289,10 @@ func _walk(p: Vector3, dt: float) -> void:
 						var n := Vector2(-out.y, out.x)
 						by = tp + out * 0.15 + n * (0.5 if n.dot(c - tp) > 0.0 else -0.5)
 					a = Vector3(by.x, a.y, by.y)
+					for r: Vector3 in g.place.path(g.feet, g.place.ground(Vector3(by.x, g.feet.y, by.y))):      # 벽 너머면 문간부터 지난다
+						if Vector2(r.x - g.feet.x, r.z - g.feet.z).length() > 0.22:
+							a = Vector3(r.x, a.y, r.z)
+							break
 					break
 				b = c
 	var w := Vector2(a.x - g.feet.x, a.z - g.feet.z).normalized()

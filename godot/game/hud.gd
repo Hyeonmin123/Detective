@@ -446,10 +446,10 @@ func _draw_picks() -> void:
 		a *= out
 		var by := y + 11.0 + i * PICK_H
 		var px := x0 + 3.0 * k + 3.0 * (1.0 - smoothstep(0.0, 0.32, s - 0.10 - 0.11 * i))
-		var c := Color(0.66, 0.64, 0.60).lerp(Color(0.98, 0.95, 0.88), k)
+		var c := Color(0.74, 0.72, 0.68).lerp(Color(0.98, 0.95, 0.88), k)
 		for o in [Vector2(0.5, 0.6), Vector2(-0.3, 0.6), Vector2(0.5, -0.3), Vector2(-0.3, -0.3)]:
 			tf(MJ, px + o.x, by + o.y, t[i], PICK, Color(0, 0, 0, 0.7 * a))
-		tf(MJ, px, by, t[i], PICK, Color(c, a * lerpf(0.62, 1.0, k)))
+		tf(MJ, px, by, t[i], PICK, Color(c, a * lerpf(0.74, 1.0, k)))
 		if k > 0.0:
 			dr(Rect2(x0 - 16.0, by - 4.1, 14.0 * k, 0.7), Color(GOLD, 0.9 * a * k))
 	if pick_told < 3 and _pick["off"] < 0.0:              # 처음 몇 번만 고르는 법을 적어 준다

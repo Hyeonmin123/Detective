@@ -418,18 +418,19 @@ func deep_run(first: bool) -> void:
 	bae.step_db = -10.0
 	g.unspot("bae")
 	g.goals = []
-	bae.go(g.place.ground(Vector3(-0.4, 0, -23.7)), 1.15)
+	_bae_out(bae)
 	await wait(2.6)
 	cue = {}
 	isul.eyes_on = me
 	await line("d5_i17", isul, 0.6)
-	await until(func(): return bae.at.x < 1.2, 9.0)
-	g.send_off(bae)
+	await until(func(): return not bae in g.cast or bae.at.z > -21.5, 12.0)
 	# 시계를 본다
 	var ck := add("WallClock0", Transform3D(Basis(Vector3.UP, -PI / 2).scaled(Vector3.ONE * 1.25), Vector3(14.98, 2.40, -23.63)), 1)
 	set_clock(ck, 2, 57)
 	await do_("clock", ck.global_position, "시계 보기", "벽에 걸린 시계 보기", "", 0.3, 2.6)
 	await said("d5_me7", 0.0)
+	if bae in g.cast and not in_view(bae.eye_pos(), 0.9):     # 벌써 모퉁이를 돌아 보이지 않는다
+		g.send_off(bae)
 	g.speed_k = 2.0
 	tail_fast = 3.2
 	beat = "run"
@@ -456,6 +457,14 @@ func deep_run(first: bool) -> void:
 	await fade(1.0, 0.35)
 	g.keep_color = null
 	clear_made()
+
+# 관리인이 복도를 되돌아가 모퉁이를 돌고 계단을 올라 문을 닫는다
+func _bae_out(b: Person) -> void:
+	await b.go(g.place.ground(Vector3(0.05, 1.33, 2.55)), 1.35)
+	if not b in g.cast:
+		return
+	sfx.play("steel_shut", -12.0, Vector3(0, 2.4, 2.9), "Hall")
+	g.send_off(b)
 
 # 어둠에 따라잡혔다. 발소리가 바로 뒤까지 와서 멈추고 화면이 까매진다. 쫓기기 시작한 곳에서 다시 뛴다
 var caught := false

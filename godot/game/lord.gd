@@ -51,7 +51,20 @@ func steps(to: Array, gap := 0.74, stride := 0.55) -> void:
 #   legs  고개 숙인 내 눈에 바짓단과 신발만 들어오게 한다 (긴 치마는 빼고, 양복바지와 잠옷 바지는 제 빛깔로)
 const LEGS := ["LORD_SUIT", "LORD_PAJAMA", "LORD_SOCK"]
 const SKIRT := ["LORD_GOWN", "LORD_APRON"]
-static var _black: StandardMaterial3D
+static var _black: ShaderMaterial
+# 등이 닿지 않아도 어둠 속에서 겹겹이 껴입은 옷의 테두리는 희미하게 드러난다. 앞면과 얼굴 자리는 까맣다
+const RIM := """
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+void fragment() {
+	vec3 n = normalize(FRONT_FACING ? NORMAL : -NORMAL);
+	vec3 up = (VIEW_MATRIX * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+	float r = pow(1.0 - clamp(dot(n, VIEW), 0.0, 1.0), 2.2);
+	float side = 0.40 + 0.35 * dot(n, up) + 0.25 * abs(n.x);
+	vec3 c = vec3(0.004, 0.005, 0.007) + vec3(0.070, 0.088, 0.108) * r * side + vec3(0.010, 0.012, 0.015) * max(0.0, dot(n, normalize(up + vec3(0.7, 0.0, 0.3))));
+	ALBEDO = c;
+}
+"""
 static var _none: StandardMaterial3D
 
 func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID") -> void:
@@ -61,9 +74,10 @@ func show_(p: Vector3, yaw: float, legs := false, left := "DRESS", right := "KID
 	body.follow = false
 	body.set_layer(g.DARK)
 	if _black == null:
-		_black = StandardMaterial3D.new()
-		_black.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		_black.albedo_color = Color(0.004, 0.005, 0.007)
+		var sh := Shader.new()
+		sh.code = RIM
+		_black = ShaderMaterial.new()
+		_black.shader = sh
 		_none = StandardMaterial3D.new()
 		_none.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		_none.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

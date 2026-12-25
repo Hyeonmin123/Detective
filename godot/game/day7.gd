@@ -49,23 +49,15 @@ func d7(_first: bool) -> void:
 	await _talk()
 	await _leave_paper()
 	await _read_paper()
-	await go_home_("방에 들어가 세 시 기다리기")
+	await go_home_("방으로 들어가기")
 	_light_loop()
-	if not room_on:
-		task("불 켜기", ["light"])
-		await until(func(): return room_on)
-		done()
-	await do_("sit", Vector3(4.40, 8.85, -5.20), "침대 끝에 앉기", "침대 끝에 앉아 세 시 기다리기", "", 0.3, 1.9)
-	g.free = false
-	g.unspot("402")
-	sfx.play("bed", -10.0, Vector3(4.2, 8.7, -5.3))
-	await fade(1.0, 1.1)
+	await lie_down()
 	await minded()
 	clear_made()
 
 var paper_: Node3D
 func _bae_up() -> void:
-	bae = await g.bring("bae", g.place.sole(Vector3(-2.3, 6.75, 4.2)), 0.0)
+	bae = await g.bring("bae", g.place.sole(Vector3(1.6, 5.4, 4.3)), -PI / 2)      # 3층에서부터 걸어 올라온다
 	bae.solid = true
 	bae.step_snd = "step_floor"
 	bae.step_db = -9.0
@@ -121,13 +113,11 @@ func _leave_paper() -> void:
 	bae.eyes_on = null
 	bae.gap = 0.42
 	bae.solid = g.feet.x > bae.at.x
-	bae.go(g.place.ground(Vector3(-2.3, 6.75, 4.2)), 1.05)
 	_gone()
 
+# 계단을 내려가 관리실로 돌아간다
 func _gone() -> void:
-	await until(func(): return not bae in g.cast or bae.at.y < 7.0)
-	if bae in g.cast:
-		g.send_off(bae)
+	bae_home(bae)
 
 # 얇은 쪽이 위를 보게 눕힌다
 func flat_(_o: Node3D) -> Basis:

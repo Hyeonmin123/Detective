@@ -149,7 +149,18 @@ func d5_office(first: bool) -> void:
 	sfx.play("steel_lock", -5.0, Vector3(-0.95, 1.0, 2.2), "Hall")
 	await wait(0.7)
 	sfx.play("steel_open", -7.0, Vector3(-0.95, 1.0, 2.2), "Hall")
+	var from := me()
+	g.seat = {"at": from}
+	g.lead(Vector3(-2.6, 1.05, 2.15), 1.2)
+	await slide(0.0, 1.0, 1.2, swing("DOOR_B1", Vector3(-0.98, 0, 2.68), -1.40))
+	slide(0.0, 1.0, 1.7, func(k):
+		if g.seat != null:
+			g.seat["at"] = from.lerp(Vector3(-1.45, from.y - 0.10, 2.22), k))
+	await wait(0.7)
 	await fade(1.0, 1.0)
+	g.unlead()
+	g.seat = null
+	swing("DOOR_B1", Vector3(-0.98, 0, 2.68), -1.40)
 	dr.global_transform = o
 	await minded()
 	clear_made()

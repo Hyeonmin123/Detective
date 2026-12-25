@@ -85,6 +85,36 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 		g.send_off(p)
 	await wait(0.3)
 
+# 관리인이 계단을 다 내려가 관리실로 들어가고 문이 닫힌다. 멀리 있거나 등지고 있어도 똑같이 한다
+func bae_home(b: Person) -> void:
+	b.eyes_on = null
+	b.solid = false
+	b.speed = 1.05
+	await b.go(g.place.ground(Vector3(9.30, 0.0, 0.95)), 1.05, 0.0)
+	if not b in g.cast:
+		return
+	var lf := swing("DOOR_OFFICE", Vector3(8.83, 0, -0.03), -1.75)
+	sfx.play("wood_open", -12.0, Vector3(9.3, 1.0, 0.0), "Hall")
+	await slide(0.0, 1.0, 0.9, lf)
+	b.way = PackedVector3Array([b.at, Vector3(9.28, b.at.y, 0.30), Vector3(9.25, b.at.y, -0.95)])
+	b.speed = 0.85
+	await until(func(): return not b.walking() or not b in g.cast, 6.0)
+	await slide(1.0, 0.0, 0.9, lf)
+	sfx.play("wood_shut", -11.0, Vector3(9.3, 1.0, 0.0), "Hall")
+	if b in g.cast:
+		g.send_off(b)
+
+# 지나갈 수는 없는 문짝만 돌린다 (다른 사람이 드나들 때)
+func swing(leaf_: String, h: Vector3, ang: float) -> Callable:
+	var n: Node3D = g.place.find(leaf_)
+	if not n.has_meta("shut"):
+		n.set_meta("shut", n.transform)
+	n.transform = n.get_meta("shut")
+	var o := n.global_transform
+	return func(k: float):
+		if is_instance_valid(n):
+			n.global_transform = Transform3D(Basis(), h) * Transform3D(Basis(Vector3.UP, ang * k), Vector3.ZERO) * Transform3D(Basis(), -h) * o
+
 # 1층 유리문 한 짝을 밖으로 여닫는다
 func _glass(a: float, b: float, sec: float) -> void:
 	var l: Node3D = g.place.find("GLASS_L")

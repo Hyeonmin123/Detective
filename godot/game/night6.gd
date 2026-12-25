@@ -12,21 +12,24 @@ var it_: Person                                # 집주인
 func n6(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "여섯째 밤", 2.4)
-	await house(6, 2, 58, 0.0, [])
+	await house(6, 2, 50 if skip == 0 else 58, 0.0, [])
 	past_rows(6)
 	g._want(["res://se/people/lord.glb"])
 	lord = Lord.new(self)
 	lord.day = 6
+	add("Chair", Transform3D(Basis(Vector3.UP, 0.0), CHAIR), 1)
+	moon_ = await g.bring("moon", g.place.sole(STAND + Vector3(0.10, 0, 0.12)), 0.0)
+	if skip == 0:
+		await _before()
 	set_room(true)
 	sensor_auto = false
 	sensor(false)
 	hang_door(1.42)
 	door402.sec = 2.4
-	add("Chair", Transform3D(Basis(Vector3.UP, 0.0), CHAIR), 1)
-	moon_ = await g.bring("moon", g.place.sole(STAND + Vector3(0.10, 0, 0.12)), 0.0)
 	moon_.set_layer(g.DARK)
 	moon_.follow = false
 	moon_.solid = false
+	moon_.eyes_on = null
 	g.feet = g.place.ground(Vector3(5.05, FLOOR, -4.9))
 	g.eye_y = g.feet.y
 	g.yaw = SEE
@@ -39,7 +42,8 @@ func n6(_first: bool) -> void:
 		g.free = true
 		beat = "sit"
 		task("물건처럼 가만히 있기")
-		await fade(0.0, 1.4)
+		if hud.black > 0.0:
+			await fade(0.0, 1.4)
 		await wait(3.0)
 		await _three()
 	else:
@@ -70,6 +74,45 @@ func n6(_first: bool) -> void:
 	await _four()
 
 const BIG := 1.06
+
+# 알람에 깨서 나가 보면 문 씨가 내 자리에 서 있다. 방으로 돌아와 불을 켜고 침대 끝에 앉는다
+func _before() -> void:
+	moon_.auto_layer = true
+	moon_.solid = true
+	moon_.eyes_on = Vector3(5.8, 9.5, 0.0)
+	moon_.at = g.place.sole(STAND + Vector3(0.10, 0, 0.42))
+	await alarm_()
+	room_door()
+	task("문 열어 보기", ["402"])
+	await until(func(): return door402.want > 0.0)
+	done()
+	moon_.eyes_on = me
+	cue = {"look": func(): return moon_.eye_pos()}
+	await wait(1.1)
+	g.lit(moon_, 0.30)
+	await line("n6_m1", moon_, 0.5)
+	await line("n6_m2", moon_, 0.5)
+	g.lit(null)
+	cue = {}
+	await close_up()
+	if not room_on:
+		task("불 켜기", ["light"])
+		await until(func(): return room_on)
+		done()
+	await do_("sit", Vector3(4.40, 8.85, -5.20), "침대 끝에 앉기", "침대 끝에 앉기", "", 0.3, 1.9)
+	g.free = false
+	g.unspot("402")
+	g.unspot("light")
+	var from := me()
+	g.seat = {"at": from}
+	g.lead(Vector3(5.75, 9.2, -0.4), 1.0)
+	sfx.play("bed", -10.0, Vector3(4.2, 8.7, -5.3))
+	await slide(0.0, 1.0, 1.3, func(k): g.seat["at"] = from.lerp(SEAT, k))
+	g.unlead()
+	await until(func(): return door402.k == 0.0, 3.0)
+	moon_.at = g.place.sole(STAND + Vector3(0.10, 0, 0.12))
+	when = [2, 58]
+	g.clocks(CLOCKS, 2, 58)
 
 func _flutter() -> void:
 	while beat != "bell" and g.place and g.place.key == "villa":

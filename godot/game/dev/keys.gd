@@ -78,7 +78,7 @@ func run_stairs() -> void:
 	await until(func(): return String(g.hud.line_c.get("t", "")).begins_with("이번엔"), 20.0)
 	await frames(150)
 	ok(g.feet.y < 5.75, "말하는 동안은 4층으로 못 간다: 높이 %.2f" % g.feet.y)
-	while String(g.hud.line_c.get("t", "")).begins_with("아니에요") == false:
+	while String(g.hud.line_c.get("t", "")).contains("아니에요") == false:
 		g.act.next()
 		await frames(12)
 	await frames(60)

@@ -69,15 +69,7 @@ func d6(_first: bool) -> void:
 	_moon_sits()
 	await go_home_("방으로 들어가기")
 	_light_loop()
-	if not room_on:
-		task("불 켜기", ["light"])
-		await until(func(): return room_on)
-		done()
-	await do_("sit", Vector3(4.40, 8.85, -5.20), "침대 끝에 앉기", "침대 끝에 앉아 밤을 기다리기", "", 0.3, 1.9)
-	g.free = false
-	g.unspot("402")
-	sfx.play("bed", -10.0, Vector3(4.2, 8.7, -5.3))
-	await fade(1.0, 1.1)
+	await lie_down()
 	await minded()
 	clear_made()
 
