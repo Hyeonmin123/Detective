@@ -3,6 +3,7 @@
 import sys,os
 sys.path.insert(0,os.path.dirname(os.path.abspath(__file__)))
 from se_lib import *
+import se_more as more
 # ---------- 견본 불러오기 ----------
 M=load(c['body']); arm,b0=M['arm'],M['b']; body=M['body']; bpy.data.objects.remove(M['hair']); H=b0[B+'C_Head']; kill=[]
 if c['face']!=c['body']:
@@ -67,9 +68,16 @@ if c['wig']=='VT': cutparts(hair,lambda P,m: ('_02' in names[m] or '_03' in name
 if c.get('nobun'): cutparts(hair,lambda P,m: (lambda x,z: abs(x)>.085 or (abs(x)>.055 and z>.160))(sum(p.x for p in P)/len(P),sum(p.z for p in P)/len(P)-WH.z))
 if c.get('cut')=='bun':
     cutparts(hair,lambda P,m: '_02' in names[m] or max(abs(p.x) for p in P)>.118 or min(p.z for p in P)<ez_w-.10)
+if c.get('cut')=='tail': cutparts(hair,lambda P,m: '_02' in names[m] or max(abs(p.x) for p in P)>.118 or min(p.z for p in P)<ez_w-.10)
+if c.get('nopin'): cutparts(hair,lambda P,m: len(P)<70 and max(p.x for p in P)-min(p.x for p in P)<.05 and max(p.z for p in P)-min(p.z for p in P)<.035)
+if c.get('cut')=='twin':       # 양갈래: 고양이 귀를 떼고 길이를 줄인다
+    cutparts(hair,lambda P,m: '_02' in names[m] or max(p.z for p in P)>WH.z+.2335)
+    for v in hair.data.vertices:
+        t=smooth(.095,.125,abs(v.co.x))
+        if t: a=ez_w+.045; v.co.z=a+(v.co.z-a)*(1-.45*t); v.co.x=math.copysign(.10+(abs(v.co.x)-.10)*(1-.25*t),v.co.x)
 if c.get('cut')=='back':       # 이마를 가리는 가닥을 걷어 낸다
     cutparts(hair,lambda P,m: min(P,key=lambda p:p.z).y<WH.y-.055 and min(p.z for p in P)<ez_w+.048)
-if not c.get('ahoge') and c.get('cut')!='bun':
+if not c.get('ahoge') and c.get('cut') not in ('bun','tail','twin'):
     tz=sorted(v.co.z for v in hair.data.vertices)[int(len(hair.data.vertices)*.985)]; 
     def tuft(P,m):
         z=[p.z for p in P]; cz_=sum(z)/len(z); r_=[(p-Vector((WH.x,WH.y+.012,tz-.115))).length for p in P]; return max(r_)>.128 and cz_>tz-.035 and sum(1 for q in r_ if q>.120)>len(r_)*.35
@@ -100,6 +108,14 @@ if c.get('cut')=='bun':        # 뒤로 낮게 묶은 머리
     for i in range(12):
         for j in range(20): a=i*21+j; Fc.append((a,a+1,a+22,a+21))
     hs.append(geo('bun',V,Fc,MT['hair'],U)); hs.append(pipe('tie',[C+Vector((math.cos(t)*.030,-.022,math.sin(t)*.028)) for t in [2*math.pi*i/16 for i in range(16)]],.006,flat('TIE',(.42,.20,.22)),6,True))
+if c.get('cut')=='tail':       # 목덜미에서 낮게 묶어 등으로 내린 긴 머리
+    V=[];Fc=[];U=[]; C=H+Vector((0,.098,.010)); n,q=16,14
+    for i in range(n+1):
+        t=i/n; p=C+Vector((.012*math.sin(t*3),.030*math.sin(min(1,t*2.2)*math.pi*.5)-.030*t,-.30*t)); r=.031*(.62+.55*math.sin(min(1,t*1.5)*math.pi*.62))*(1-.86*smooth(.62,1,t))
+        for j in range(q+1): a=2*math.pi*j/q; w=1+.09*math.sin(a*5+t*5)+.05*math.sin(a*9-t*3); V.append(p+Vector((math.cos(a)*r*1.12*w,math.sin(a)*r*.80*w,0))); U.append((j/q*1.6,1-(.10+.85*t)))
+    for i in range(n):
+        for j in range(q): a=i*(q+1)+j; Fc.append((a,a+1,a+q+2,a+q+1))
+    hs.append(geo('tail',V,Fc,MT['hair'],U)); hs.append(pipe('tie',[C+Vector((math.cos(t)*.024,.022+math.sin(t)*.020,-.020)) for t in [2*math.pi*i/16 for i in range(16)]],.0065,flat('TIE',(.30,.36,.34)),6,True))
 nz=b0[B+'C_Neck'].z
 def hw(p):
     t=smooth(nz-.02,nz-.13,p.z); return (('C_Head',1-t),('C_UpperChest',t))
@@ -108,6 +124,7 @@ if c.get('grow'):              # 견본 머리 대신 한 가닥씩 심은 머�
     G_=grow(c['grow'],H,ez,[face]+([cap] if cap else []),MT['hair'])
     for o in hs: bpy.data.objects.remove(o)
     hs=[G_]
+    if 'hat' in c: HAT=more.hat(c['hat'],G_,ez)
 for o in hs: rigid(o,hw)
 hair=join(hs,UP+'HAIR')
 # ---------- 몸과 옷 ----------
@@ -116,6 +133,14 @@ if 'tie' in c:
     m=[m for m in body.data.materials if 'AccessoryNeck' in m.name][0]; im=[n for n in m.node_tree.nodes if n.type=='TEX_IMAGE' and n.image][0].image; import numpy as np
     a=np.array(im.pixels[:],np.float32).reshape(-1,4); g=a[:,:3].max(1); a[:,:3]=np.array(c['tie'])*np.clip(g/np.median(g),.5,1.4)[:,None]; q=bpy.data.images.new('t',*im.size,alpha=True); q.pixels=a.ravel().tolist(); q.filepath_raw=W+'/%s/tex/tie.png'%NAME; q.file_format='PNG'; q.save(); bpy.data.images.remove(q)
 setmats(body,BT); extra=[]; bx=b0
+if c.get('nohood'): more.nohood(body)
+if c.get('slim_arm'): more.slimarm(body,b0,c['slim_arm'])
+if 'coat' in c: more.coat(body,b0,c['coat'])
+if 'collar' in c: extra+=more.collar(body,b0,c['collar'])
+if 'scarf' in c: extra+=more.scarf(body,b0,c['scarf'])
+if 'bag' in c: extra+=more.bag(body,b0,c['bag'])
+if 'hat' in c: extra+=HAT
+if c.get('nohood') and c['face'] not in ('HM','SF'): extra+=more.jaw(face,body,H,ez,MT['face'])
 def graft(src,key,m,xt,keep,name):          # 다른 견본의 옷 조각을 우리 뼈대 자리로 옮긴다
     X=load(src); o=X['body']; cut(o,lambda f,b: key not in o.data.materials[f.material_index].name or not keep(f,X['b'])); s=X['b']; fn=xt(s); warp_mesh(o,fn); o.data.materials.clear(); o.data.materials.append(m)
     for p in o.data.polygons: p.material_index=0
@@ -167,7 +192,7 @@ if 'sleeve' in c:
                 for l in f.loops: l[ul].uv=u0
         bm.to_mesh(ins.data); bm.free(); ins.data.materials.clear(); ins.data.materials.append(MT['sleeve'])
         for q in ins.data.polygons: q.material_index=0
-        ins.name='inner'; extra.append(ins)
+        ins.name='inner'; extra.append(ins); extra+=more.armpit(body,b0,MT['sleeve'])
 if 'legs' in c:
     J=['C_Hips','L_UpperLeg','L_LowerLeg','L_Foot']
     def xt(s):
@@ -214,6 +239,7 @@ if c['top']['kind']=='dress':  # 치마를 종아리까지 늘이고 앞치마�
                 if n not in G: G[n]=o.vertex_groups.new(name=n)
                 G[n].add([i],e.weight,'REPLACE')
         return o
+if c['top']['kind']=='dress' and 'apron' in c:
     AP=flat('APRON',c['apron'],.9); R0=max(abs(onto(0,wa-.02,0).y),.09)
     def xa(z): return .070+.012*smooth(nk,wa+.03,z)+(.062+.022*smooth(wa,tgt,z))*smooth(wa+.030,wa-.030,z)
     extra.append(sheet('apron',xa,nk,tgt+.075,16,34,.0135,AP)); ap_=extra[-1].data; TA=BVHTree.FromPolygons([v.co.copy() for v in ap_.vertices],[tuple(p.vertices) for p in ap_.polygons]); extra.append(sheet('hemband',lambda z:xa(z)+.001,tgt+.085,tgt+.073,16,1,.0020,flat('APRON2',tuple(q*.86 for q in c['apron']),.9),TA))
@@ -276,6 +302,7 @@ def shape(p):
     if be and p.y<0 and abs(p.x)<.19: p.y-=be*math.exp(-((p.z-zz)/.095)**2)*smooth(.19,.05,abs(p.x))
     hk=c.get('headk',1)
     if hk!=1 and p.z>nz: t=smooth(nz,nz+.05,p.z); q_=1+(hk-1)*t; p=Vector((p.x*q_,H.y+(p.y-H.y)*q_,nz+(p.z-nz)*(1+(hk-1)*min(1,t))))
+    if c.get('neck') and p.z>nz-.02: p.z-=c['neck']*smooth(nz-.02,nz+.05,p.z)
     if lg!=1: p.z=p.z if p.z<az else (az+(p.z-az)*lg if p.z<hz else p.z-(hz-az)*(1-lg))
     return p
 lo=min(v.co.z for v in body.data.vertices)

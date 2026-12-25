@@ -53,7 +53,9 @@ def S(n):
     if n not in _src: _src[n]=Src(SRC+'/%s.glb'%n)
     return _src[n]
 def save(n,f,x):
-    os.makedirs(W+'/%s/tex'%n,exist_ok=True); Image.fromarray((np.clip(x,0,1)*255+.5).astype(np.uint8)).save(W+'/%s/tex/%s.png'%(n,f))
+    os.makedirs(W+'/%s/tex'%n,exist_ok=True); im=Image.fromarray((np.clip(x,0,1)*255+.5).astype(np.uint8))
+    if CAST[n].get('lite') and im.width>512: im=im.resize((512,im.height*512//im.width),Image.LANCZOS)      # 멀리 서는 사람은 무늬를 반으로 줄인다
+    im.save(W+'/%s/tex/%s.png'%(n,f))
 def even(c,sk,r,k,SK):
     w=blur(sk.astype(np.float32),r)+1e-3; lo=np.stack([blur(c[...,i]*sk,r)/w for i in range(3)],-1); return np.where(sk[...,None]>0,c*((1-k)+k*SK/np.clip(lo,.2,1)),c)
 def fold(t,q=1.6,lo=.42,hi=1.16):      # 원래 무늬의 주름만 뽑는다
@@ -129,9 +131,43 @@ def put(x,P,m,col,k=1.):       # m인 자리에 색을 얹는다 (주름은 남�
 def box(P,x0,x1,y0,y1,front=1,e=.0012):   # 몸의 네모 자리 (안쪽 1)
     X,Y,Z=[P[...,i] for i in range(3)]; return np.clip((X-x0)/e+.5,0,1)*np.clip((x1-X)/e+.5,0,1)*np.clip((Y-y0)/e+.5,0,1)*np.clip((y1-Y)/e+.5,0,1)*((Z*front)>0)
 def edge(P,*a,**k): b=box(P,*a,**k); (x0,x1,y0,y1)=a; g=.0022; return b-box(P,x0+g,x1-g,y0+g,y1-g,**k)
+# 후드티 견본에서 모자를 떼고 새로 칠하는 옷들. k: 색, P: 몸의 자리
+def zipper(x,P,Y,Z,X,k,nk,hp):
+    m=(np.abs(X)<.0042)&(Z>0); x=put(x,P,(np.abs(X)<.0105)&(Z>0),np.array(k['col'])*.62,.8); x=put(x,P,m,np.array(k['zip'])); return put(x,P,m&(np.sin(fz_(Y)*1500)>0),np.array(k['zip'])*.45)
+def s_track(k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy):        # 츄리닝, 바람막이: 지퍼, 소매의 줄, 비스듬한 주머니
+    x=np.array(k['col'])*fold(T,1.35,.5,1.14)*weave(s,s,.02); wr=abs(bn('L_Hand')[0]); ay=bn('L_UpperArm')[1]; az=bn('L_UpperArm')[2]; ax=np.abs(X); rib=(Y<hp-.095)|(ax>wr-.035); x=np.where(fz_(rib*1.)[...,None]>0,x*(.80+.14*np.sin(xx*s*.9))[...,None],x)
+    for o in (-.012,.012): x=put(x,P,(np.abs(Z-az-o)<.0052)&(ax>.10)&(ax<wr-.035)&(Y>ay),k['side'])
+    x=zipper(x,P,Y,Z,X,k,nk,hp)
+    for sx in (-1,1): d=np.abs((X*sx-.085)-(Y-(hp+.03))*(-.42)); x=put(x,P,(d<.0030)&(Y>hp-.045)&(Y<hp+.095)&(Z>0),np.array(k['side']),.85)
+    return put(x,P,box(P,.052,.088,nk-.135,nk-.123),k['side'])
+def s_coat(k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy):         # 반코트: 앞이 조금 열려 속옷이 보이고 단추가 두 줄
+    f=fold(T,1.1,.62,1.10); x=np.array(k['col'])*f*(1+.05*noise(s,s,3,4)+.05*noise(s,s,9,5))[...,None]; v=np.clip((Y-(nk-.27))/.23,0,1)*.066; inn=(np.abs(X)<v)&(Z>0); lap=(np.abs(X)<v+.040*np.clip((Y-(nk-.27))/.08,0,1))&(Z>0)&~inn
+    x=put(x,P,lap,np.array(k['col'])*.90,.9); x=put(x,P,(np.abs(np.abs(X)-v-.040*np.clip((Y-(nk-.27))/.08,0,1))<.0022)&(Z>0)&(Y>nk-.27),np.array(k['col'])*.45,.8); x=put(x,P,inn,np.array(k['inner'])*(1+.07*np.sin(xx*s*.8))[...,None]); x=put(x,P,(np.abs(np.abs(X)-v)<.0022)&(Z>0)&(Y>nk-.27),np.array(k['col'])*.40,.8)
+    x=put(x,P,(np.abs(X-.050)<.0016)&(Z>0)&(Y<nk-.27),np.array(k['col'])*.45,.8)
+    for i in range(3):
+        for sx in (-1,1): r=((X-sx*.034)**2+(Y-(nk-.30-i*.088))**2)**.5; x=put(x,P,(r<.0088)&(Z>0),k['btn']); x=put(x,P,(r<.0088)&(r>.0066)&(Z>0),np.array(k['btn'])*.55)
+    for sx in (-1,1): q=(min(sx*.075,sx*.145),max(sx*.075,sx*.145),hp-.02,hp+.012); x=put(x,P,box(P,*q),np.array(k['col'])*.92,.8); x=put(x,P,edge(P,*q),np.array(k['col'])*.42,.9)
+    wr=abs(bn('L_Hand')[0]); return put(x,P,np.abs(np.abs(X)-(wr-.075))<.0020,np.array(k['col'])*.45,.8)
+def s_cardi(k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy):        # 가디건: 굵은 골, 둥근 목의 속티, 앞단추
+    wr=abs(bn('L_Hand')[0]); x=np.array(k['col'])*fold(T,1.0,.62,1.10)*(1+.085*np.sin(xx*s*.62))[...,None]*(1+.03*np.sin(yy*s*1.1))[...,None]; v=np.clip((Y-(nk-.21))/.17,0,1)*.058; x=put(x,P,(np.abs(X)<v)&(Z>0),k['inner']); band=(np.abs(X)>v)&(np.abs(X)<v+.016)&(Z>0); x=put(x,P,band,np.array(k['col'])*1.08,.9); x=put(x,P,(np.abs(np.abs(X)-v-.016)<.0016)&(Z>0),np.array(k['col'])*.55,.8); x=put(x,P,(np.abs(X)<.0013)&(Z>0)&(Y<nk-.21),np.array(k['col'])*.45,.9)
+    for i in range(5): r=((X-.0085)**2+(Y-(nk-.235-i*.062))**2)**.5; x=put(x,P,(r<.0066)&(Z>0),k['btn'])
+    rib=(Y<hp-.085)|(np.abs(X)>wr-.045); return np.where(fz_(rib*1.)[...,None]>0,x*(.84+.12*np.sin(xx*s*.9))[...,None],x)
+def s_quilt(k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy):        # 누빔 조끼: 마름모 누빔에 꽃무늬, 소매는 뜨개
+    ax=np.abs(X); vest=ax<.150+.035*np.clip((Y-(nk-.20))/.15,0,1)*0; f=fold(T,1.0,.6,1.1); kn=np.array(k['knit'])*f*(1+.09*np.sin(xx*s*.7))[...,None]*(1+.04*np.sin(yy*s*1.2))[...,None]
+    u=fz_(X+Y)/.052; v=fz_(X-Y)/.052; du=np.abs(u-np.round(u)); dv=np.abs(v-np.round(v)); pf=np.clip(np.minimum(du,dv)*5,0,1)[...,None]; q=np.array(k['col'])*f; rng=np.random.default_rng(3)
+    for i in range(130):
+        a,b=rng.uniform(-3.14,3.14),rng.uniform(hp-.16,nk); d=np.abs((np.arctan2(fz_(X),fz_(Z))-a+np.pi)%(2*np.pi)-np.pi)*.14; dy=Y-b; r=np.hypot(d,dy); t=np.arctan2(dy,d); q=put(q,P,r<.0200*(.78+.22*np.cos(t*5+i)),k['flower'][i%3],.9); q=put(q,P,r<.0038,(.90,.84,.55),.9)
+    q=q*(.70+.36*pf); x=np.where(vest[...,None],q,kn); x=put(x,P,np.abs(ax-.150)<.0045,np.array(k['col'])*.62); x=put(x,P,(ax<.0060)&(Z>0),np.array(k['col'])*.62)
+    for i in range(5): r=(X**2+(Y-(nk-.09-i*.075))**2)**.5; x=put(x,P,(r<.0085)&(Z>0),(.86,.80,.62))
+    for sx in (-1,1): e=(min(sx*.045,sx*.125),max(sx*.045,sx*.125),hp-.035,hp+.055); x=put(x,P,edge(P,*e),np.array(k['col'])*.50,.9)
+    return x
+def s_stripe(k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy):       # 가로줄 긴팔 티
+    f=fold(T,1.15,.55,1.1); wr=abs(bn('L_Hand')[0]); ax=np.abs(X); u=np.where(ax<.15,Y,ax)/.052; m=(fz_(u)%1)<.42; x=np.where(m[...,None],np.array(k['line']),np.array(k['col']))*f*weave(s,s,.03); rib=(Y<hp-.10)|(ax>wr-.030)|(((X/.085)**2+((Y-nk-.012)/.075)**2)<1); return put(x,P,rib,np.array(k['line'])*.9,.95)
+SEWN=dict(track=s_track,coat=s_coat,cardi=s_cardi,quilt=s_quilt,stripe=s_stripe)
 def tops(n,c):
     b=c['body']; T=S(b).tex('Tops_01'); s=T.shape[0]; T=np.asarray(Image.fromarray((T*255).astype(np.uint8)).resize((1024,1024),2),np.float32)/255; s=1024; P=S(b).posmap('Tops_01',s); X,Y,Z=[P[...,i] for i in range(3)]; bn=S(b).B; nk=bn('C_Neck')[1]; hp=bn('C_Hips')[1]; k=c['top']; kind=k['kind']; yy,xx=np.mgrid[0:s,0:s]/s
-    if kind=='hood':
+    if kind in SEWN: x=SEWN[kind](k,T,P,X,Y,Z,s,nk,hp,bn,xx,yy)
+    elif kind=='hood':
         f=fold(T,1.3,.5,1.12); x=np.array(k['col'])*f*weave(s,s,.03); rib=np.nan_to_num((Y<hp-.030))|np.nan_to_num(np.abs(X)>abs(bn('L_Hand')[0])-.045); x=np.where(rib[...,None],x*(.80+.16*np.sin(xx*s*.9))[...,None],x)
         x=put(x,P,box(P,-.105,.105,hp+.015,hp+.135)*0+edge(P,-.105,.105,hp+.012,hp+.135),np.array(k['col'])*.55,.8)      # 앞주머니 선
         if 'print' in k: r=((X/.055)**2+((Y-(nk-.175))/.055)**2); m=((r<1)&(r>.62)|(np.abs(Y-(nk-.175))<.010)&(np.abs(X)<.05))&(Z>0); x=put(x,P,m,k['print'],.8)
@@ -149,6 +185,13 @@ def tops(n,c):
                 for (a0,a1,y0,y1) in ((.040,.120,nk-.220,nk-.125),(.035,.128,hp+.000,hp+.125)):
                     q=(min(sx*a0,sx*a1),max(sx*a0,sx*a1),y0,y1); x=put(x,P,vest*box(P,*q),np.array(k['vest'])*1.12,.55); x=put(x,P,vest*edge(P,*q),np.array(k['vest'])*.42,.9); fl=(q[0],q[1],y1-.026,y1); x=put(x,P,vest*box(P,*fl),np.array(k['vest'])*.86,.8); x=put(x,P,vest*edge(P,*fl),np.array(k['vest'])*.42,.9)
             pen=box(P,.060,.067,nk-.135,nk-.085); x=put(x,P,pen,(.12,.14,.30))
+        if kind=='courier':     # 택배 조끼: 가상의 회사 '밤새 택배'. 형광 띠와 등판 글씨
+            for y0 in (nk-.300,nk-.250): x=put(x,P,vest*box(P,-.3,.3,y0,y0+.022,1)+vest*box(P,-.3,.3,y0,y0+.022,-1),k['band'])
+            x=put(x,P,vest*box(P,-.004,.004,hp-.2,nk-.09),(.62,.62,.60))
+            im=Image.new('L',(900,300),0); ImageDraw.Draw(im).text((450,150),'밤새 택배',font=ImageFont.truetype(FONT,190),fill=255,anchor='mm'); im=np.asarray(im,np.float32)/255
+            for z_,w_,cx_,cy_ in ((-1,.190,0,nk-.175),(1,.060,.078,nk-.170)):
+                u=np.clip(((fz_(X)*z_-cx_*z_)/w_+.5)*899,0,899).astype(int); v=np.clip((.5-(fz_(Y)-cy_)/(w_/3))*299,0,299).astype(int); ins=(np.abs(X-cx_)<w_/2)&(np.abs(Y-cy_)<w_/6)&(Z*z_>0); x=put(x,P,vest*ins*im[v,u],(.93,.92,.86))
+            for sx in (-1,1): q=(min(sx*.035,sx*.120),max(sx*.035,sx*.120),hp-.005,hp+.100); x=put(x,P,vest*edge(P,*q),np.array(k['vest'])*.45,.9)
         if kind=='store':       # 편의점 조끼: 가상의 가게. 초록 바탕에 주황 띠, 이름표
             x=put(x,P,vest*box(P,-.3,.3,nk-.245,nk-.215,1)+vest*box(P,-.3,.3,nk-.245,nk-.215,-1),k['band']); x=put(x,P,vest*box(P,-.3,.3,nk-.211,nk-.203,1)+vest*box(P,-.3,.3,nk-.211,nk-.203,-1),(.93,.93,.88))
             x=put(x,P,vest*box(P,-.004,.004,hp-.2,nk-.09),(.80,.80,.76)); x=put(x,P,box(P,.045,.105,nk-.185,nk-.150),(.95,.95,.92)); x=put(x,P,edge(P,.045,.105,nk-.185,nk-.150),(.45,.45,.45),.6)
@@ -161,11 +204,23 @@ def dress(n,c):                # 엄마: 원피스 견본을 뜨개 윗옷과 �
     rng=np.random.default_rng(5)                         # 치마의 잔꽃
     for _ in range(170):
         a=rng.uniform(-3.14,3.14); hy=rng.uniform(hp-.5,hp+.07); d=(np.abs(np.arctan2(fz_(X),fz_(Z))-a)*.17)**2+(Y-hy)**2; x=put(x,P,(d<.0048**2)&~up,k['flower'],.75)
+    if 'bloom' in k:                                     # 홈웨어: 위아래가 같은 큰 꽃무늬
+        x=np.array(k['knit'])*f*weave(s,s,.03); rng=np.random.default_rng(9)
+        for i in range(260):
+            a=rng.uniform(-3.14,3.14); hy=rng.uniform(hp-.5,nk+.03); d=np.abs((np.arctan2(fz_(X),fz_(Z))-a+np.pi)%(2*np.pi)-np.pi)*.16; far=np.abs(X)>.14
+            if i%4==0: d=np.abs(fz_(X)-rng.uniform(-.55,.55)); hy=bn('L_UpperArm')[1]+rng.uniform(-.05,.05)
+            r=np.hypot(d,Y-hy); t=np.arctan2(Y-hy,d); w=.030*(.80+.20*np.cos(t*5+i)); sel=far if i%4==0 else ~far; x=put(x,P,(r<w)&sel,k['bloom'][i%3],.9); x=put(x,P,(r<.0080)&sel,(.95,.88,.60),.9)
     save(n,'top',np.dstack([x,T[...,3]]))
 def bottoms(n,c):
     T=S(c.get('legs',c['body'])).tex('Bottoms_01')
     if T is None or 'bottom' not in c: return
     f=fold(T,1.0,.35,2.2); m=np.array(c['bottom']); g=np.clip(lum(T)/np.median(lum(T)[T[...,3]>.9]),.4,2.4)[...,None]**.55; h,w=T.shape[:2]; x=m*g*weave(h,w,.06 if c.get('jean') else .03)
+    if 'bottom_flower' in c or 'bottom_side' in c:
+        P=S(c.get('legs',c['body'])).posmap('Bottoms_01',h); X,Y,Z=[P[...,i] for i in range(3)]; b_=S(c.get('legs',c['body'])).B('L_UpperLeg'); rng=np.random.default_rng(8)
+        if 'bottom_side' in c:
+            for o in (-.012,.012): x=put(x,P,(np.abs(Z-b_[2]-o)<.0052)&(np.abs(X)>abs(b_[0])+.012),c['bottom_side'])
+        if 'bottom_flower' in c:
+            for i in range(260): cx,cy,fr=rng.uniform(-.2,.2),rng.uniform(.08,1.0),rng.choice((-1,1)); r=np.hypot(X-cx,Y-cy); t=np.arctan2(Y-cy,X-cx); x=put(x,P,(r<.0125*(.70+.30*np.cos(t*5+i)))&(Z*fr>0),c['bottom_flower'],.85)
     save(n,'bottom',np.dstack([x,T[...,3]]))
 def shoes(n,c):
     T=S(c['body']).tex('Shoes_01')

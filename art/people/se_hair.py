@@ -129,6 +129,37 @@ def parted(K,ez,rng):   # 배상호: 7대 3 가르마를 타서 옆으로 빗어
     for a0,a1,z1,h,w in ((28,-46,.036,.0165,.0125),(22,-54,.028,.0205,.0130),(12,-58,.020,.0225,.0125),(2,-62,.014,.0200,.0115),(-10,-60,.024,.0170,.0105),(30,-30,.047,.0125,.0100),(18,-38,.040,.0150,.0075),(26,-18,.050,.0170,.0050)):
         B.lock(K,dv(a0,end(a0)+7+J(2)),dv(a1,K.el(a1,ez+z1)),[(0,.006),(.25,h),(.65,h*.84),(1,h*.42)],w,rng.uniform(0,.36),.06,.05+J(.04),J(.25),n=15,pt=.02,th=.0042)
     return B
-STY=dict(flatboy=flatboy,parted=parted)
+def buzz(K,ez,rng):     # 짧게 친 머리: 머리통에 붙은 짧은 가닥이 가마에서 사방으로 흐른다. 이마 양옆이 조금 벗겨졌다
+    B=Bag(); W=dv(165,62); J=lambda a:rng.uniform(-a,a); wrap=lambda a:(a+180)%360-180
+    dz=[(0,.066),(18,.068),(34,.072),(48,.050),(57,.012),(65,-.010),(74,-.014),(82,.014),(100,.020),(114,-.002),(128,-.032),(180,-.048)]
+    end=lambda az:K.el(az,ez+crv(dz,abs(wrap(az))))
+    capmesh(K,B,lambda az:end(az)+1.0,.0035,W,lambda az:.05)
+    for lay,(st,h,w) in enumerate(((0,.0042,.0062),(8,.0050,.0068),(17,.0056,.0074),(27,.0062,.0078),(38,.0068,.0082),(50,.0074,.0084),(63,.0080,.0086),(76,.0084,.0086))):
+        n=int(92-lay*8)
+        for i in range(n):
+            az=-180+360*(i+.5*(lay%2))/n+J(3); e=dv(az,min(86,end(az)+st+J(2 if lay==0 else 5))); a=sl(e,W,min(.9,16/max(8,math.degrees(e.angle(W))))).normalized()
+            B.lock(K,a,e,[(0,h*.8),(.5,h*1.1),(1,h*.75)],w*rng.uniform(.62,.98),rng.uniform(0,.36) if rng.random()<.86 else rng.uniform(.40,.62),.03,J(.05),J(.2),n=5,pt=.10,th=.0016)
+    return B
+def perm(K,ez,rng):     # 뽀글뽀글한 파마: 머리통을 동그란 컬로 덮는다. 컬 하나는 납작한 소라 모양
+    B=Bag(); wrap=lambda a:(a+180)%360-180
+    dz=[(0,.058),(30,.050),(48,.034),(60,.002),(72,-.026),(90,-.034),(120,-.050),(180,-.062)]
+    end=lambda az:K.el(az,ez+crv(dz,abs(wrap(az))))
+    capmesh(K,B,lambda az:end(az)+1.5,.006,dv(180,80),lambda az:.05)
+    pts=[]
+    for i in range(900):    # 고르게 흩은 자리
+        y=1-2*(i+.5)/900; r=math.sqrt(1-y*y); t=i*2.399963; d=Vector((math.cos(t)*r,math.sin(t)*r,y)); az=math.degrees(math.atan2(d.x,-d.y)); el=math.degrees(math.asin(d.z))
+        if el>end(az)+3: pts.append((d,el-end(az)))
+    for k,(d,up) in enumerate(pts):
+        if k%2 and up>14: continue
+        R=rng.uniform(.0125,.0175); h=.009+.012*min(1,up/38)+rng.uniform(-.002,.004); C=K.p(d,h); a=d.cross(Vector((0,0,1))).normalized() if abs(d.z)<.98 else Vector((1,0,0)); b=d.cross(a); ph=rng.uniform(0,6.28); sg=rng.choice((-1,1)); m0=len(B.V); n=15; u=rng.uniform(0,.9)
+        for i in range(n+1):          # 소라처럼 말린 가닥
+            t=i/n; q=ph+sg*t*9.6; rr=R*(1-.72*t); c=C+(a*math.cos(q)+b*math.sin(q))*rr+d*(.010*t); w=.0062*(1-.35*t); o_=(a*math.cos(q)+b*math.sin(q))
+            for x,z in ((1,-.7),(.55,.55),(-.3,.9),(-1,.1)): B.V.append(c+o_*w*x+d*w*z); B.U.append((u+.06*(x*.5+.5),1-(.10+.8*t)))
+        for i in range(n):
+            for j in range(3): e=m0+i*4+j; B.F.append((e,e+1,e+5,e+4))
+    return B
+STY=dict(flatboy=flatboy,parted=parted,buzz=buzz,perm=perm)
+LAST=None                # 마지막에 잰 머리통. 모자를 씌울 때 쓴다
 def grow(style,H,ez,obs,m):
-    K=Skull(H+Vector((0,.012,.085)),obs); B=STY[style](K,ez,random.Random(302)); return geo('grown',B.V,B.F,m,B.U)
+    global LAST
+    K=LAST=Skull(H+Vector((0,.012,.085)),obs); B=STY[style](K,ez,random.Random(302)); return geo('grown',B.V,B.F,m,B.U)
