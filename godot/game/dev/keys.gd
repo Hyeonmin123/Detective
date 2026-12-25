@@ -1,6 +1,7 @@
 # 진짜 키와 마우스 신호를 넣어 처음 화면, 설정, 멈춤, 벨 누르기, 걷기, 저장을 확인한다
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
 #   --keys=ledger 는 첫째 밤 장부 앞에서 저장한 것을 '이어 하기'로 열어 장부 단추를 눌러 본다
+#   --keys=stairs 는 이설과 말하는 동안 4층으로 못 가고, 말이 끝나면 바로 갈 수 있는지 밀어 본다
 #   --keys=own 은 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다
 extends Node
 
@@ -16,6 +17,9 @@ func setup(game, a: Dictionary) -> void:
 	elif String(a.get("keys", "")) == "own":
 		Keep.write("auto", {"at": "n7_table", "name": "나"})
 		run_own()
+	elif String(a.get("keys", "")) == "stairs":
+		Keep.write("auto", {"at": "stairs", "name": "나"})
+		run_stairs()
 	else:
 		run()
 
@@ -55,6 +59,36 @@ func run_ledger() -> void:
 	await click(button(String(g.hud.paper["opts"][0][0])))
 	await until(func(): return g.hud.paper.is_empty() and g.spots.has("hang"), 12.0)
 	ok(g.spots.has("hang"), "맞게 적으면 장부를 걸러 간다")
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)
+
+# 이설이 말하는 동안 위로 올라가려고 밀어 보고, 마지막 말을 넘긴 뒤 얼마 만에 올라가는지 잰다
+func run_stairs() -> void:
+	g.hud.rec_on = true
+	await until(func(): return g.hud.title, 900.0)
+	await frames(80)
+	await click(button("이어 하기"))
+	var au: Node = load("res://game/dev/auto.gd").new()
+	add_child(au)
+	au.setup(g, {})
+	await until(func(): return g.act.get("met") == true, 120.0)
+	g.ticked.disconnect(au._tick)
+	var push := func(): au._walk(Vector3(-2.7, 7.8, 4.6), 1.0 / 30.0)
+	g.ticked.connect(push)
+	await until(func(): return String(g.hud.line_c.get("t", "")).begins_with("이번엔"), 20.0)
+	await frames(150)
+	ok(g.feet.y < 5.75, "말하는 동안은 4층으로 못 간다: 높이 %.2f" % g.feet.y)
+	while String(g.hud.line_c.get("t", "")).begins_with("아니에요") == false:
+		g.act.next()
+		await frames(12)
+	await frames(60)
+	ok(g.feet.y < 5.75, "마지막 말이 떠 있는 동안도 못 간다: 높이 %.2f" % g.feet.y)
+	g.act.next()
+	var n := 0
+	while g.feet.y < 6.0 and n < 300:
+		n += 1
+		await frames(1)
+	ok(n < 75, "말을 넘기면 바로 올라간다: %.1f초 만에 높이 %.2f, 이설 %s" % [n / 30.0, g.feet.y, g.act.isul.at.snapped(Vector3.ONE * 0.1)])
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 
