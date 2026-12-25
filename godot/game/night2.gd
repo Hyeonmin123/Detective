@@ -39,6 +39,7 @@ func n2(_first: bool) -> void:
 	await wait(8.0)
 	# 그 빛이 꺼진다. 안에서 누가 문구멍에 눈을 댔다. 문 밑은 아직 환하다
 	feet_in(true)
+	sfx.cut_air(true, 0.35)
 	await slide(1.0, 0.0, 0.35, func(k): glow("GLOW_PEEP_402", k))
 	g.note("문구멍이 꺼짐")
 	slide(0.0, 0.42, 9.0, func(k): _dread(k))
@@ -50,6 +51,7 @@ func n2(_first: bool) -> void:
 	await slide(0.9, 0.0, 0.10, func(k): glow("GLOW_PEEP_402", k))
 	await wait(8.0)
 	feet_in(false)
+	sfx.cut_air(false, 4.0)
 	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
 	under(false)
 	slide(0.42, 0.0, 3.0, func(k): _dread(k))

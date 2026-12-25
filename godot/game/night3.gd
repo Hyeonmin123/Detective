@@ -70,6 +70,7 @@ func n3(_first: bool) -> void:
 	await line("n3_t2", in_, 0.7)
 	sfx.play("bat_fall", -7.0, Vector3(9.0, 8.2, -0.5), "Hall")
 	hear("방망이가 바닥에 떨어지는 소리", 2.4)
+	sfx.cut_air(true, 0.8)
 	await wait(6.5)
 	await line("n3_t3", in_, 1.8)
 	d.sec = 3.0
@@ -133,16 +134,16 @@ func _roll() -> void:
 		var b0 := Basis(Vector3.UP, PI / 2 + lerpf(0.30, 0.10, k)) * Basis(Vector3.RIGHT, roll)
 		b.global_transform = Transform3D(b0, p + Vector3(0, r, 0)) * Transform3D(Basis(), Vector3(0, -r, 0))
 	put.call(0.0)
-	sfx.play("bat_roll", -7.0 if not hud.soft else -15.0, Vector3(7.4, 8.2, 0.6), "Hall", 1.25)
+	sfx.play("bat_roll", -13.0 if not hud.soft else -21.0, Vector3(7.4, 8.2, 0.6), "Hall", 1.25)
 	var k := 0.0
 	while k < 1.0:
 		k = minf(1.0, k + (await tick()) / sec)
 		put.call(k)
-	sfx.play("bat_tap", -1.0 if not hud.soft else -10.0, FOOT)
+	sfx.play("bat_tap", -7.0 if not hud.soft else -16.0, FOOT)
 	hear("방망이가 발에 부딪친다", 2.4)
 	g.shake = 0.12 if hud.soft else 0.45
 	if not hud.soft:
-		sfx.play("gasp", -14.0)
+		sfx.play("gasp", -20.0)
 	g.lead(FOOT + Vector3(-0.05, 0, 0), 0.35)
 	await wait(2.0)
 	g.unlead()

@@ -102,7 +102,12 @@ func end1(_first: bool) -> void:
 	done()
 	g.lit(isul_, 0.85)
 	cue = {"look": func(): return isul_.eye_pos()}
-	await wait(1.0)
+	sfx.play("rail", -16.0, isul_.hand_pos("L"), "Hall")          # 처음 만났을 때와 똑같이 들린다
+	await wait(0.35)
+	breath("isul_in", isul_)
+	await wait(0.75)
+	sfx.cut_air(true, 0.05)
+	await wait(0.6)
 	await line("e1_i1", isul_, 1.9)
 	sfx.bed({}, 0.3)
 	g.free = false

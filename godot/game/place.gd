@@ -203,7 +203,12 @@ func windows(k: float, pre := "", what := "") -> void:
 				m.set_shader_parameter("albedo_color", Color(0.86, 0.86, 0.86) if w != "dusk" else (Color(0.8, 0.8, 0.8) if n == "WINDOW" else Color(0.62, 0.42, 0.36)))
 
 # 꼬리표가 같은 빛의 세기 (1 = 원래대로)
+var _lit := {}                       # 꼬리표 → 지금 세기
+func lit_k(tag: String) -> float:
+	return _lit.get(tag, 1.0)
+
 func dim(tag: String, k: float, part := "") -> void:
+	_lit[tag] = k
 	for q in lamps:
 		if q["tag"] == tag and (part == "" or q["part"] == part):
 			q["k"] = k

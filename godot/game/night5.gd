@@ -202,7 +202,10 @@ func _noname(wr: Node3D, d1: Door) -> void:
 	isul.feel({"brow_up": 0.25})
 	cue = {"look": func(): return isul.eye_pos()}
 	g.lit(isul, 0.35)
+	sfx.cut_air(true, 0.05)
+	await wait(0.6)
 	await line("n5_i3", isul, 1.4)
+	sfx.cut_air(false, 6.0)
 	g.lit(null)
 	cue = {}
 	isul.go(g.place.ground(Vector3(1.05, 8.1, 1.05)), 0.9, -PI / 2)

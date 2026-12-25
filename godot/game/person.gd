@@ -36,6 +36,9 @@ var turn_to: Variant = null          # 서서 몸을 돌릴 쪽 (각도)
 var follow := true                   # 볼 것이 옆으로 가면 몸도 따라 돈다
 var step_snd := ""                   # 발소리
 var step_db := -12.0
+var cloth := -12.0                   # 걸을 때 옷이 스치는 크기
+var keys := false                    # 허리춤에 열쇠 꾸러미를 찼다
+var _nth := 0
 var solid := true
 var gap := 0.42          # 이보다 가까이 있으면 내가 비켜선다
 
@@ -241,6 +244,26 @@ func hold(n: Node3D, side: String, xf: Transform3D) -> void:
 	held_side = side
 	held_xf = xf
 
+# 발을 디딜 때 나는 소리. 네 걸음에 한 번 옷이 스치고, 열쇠를 찬 사람은 짤랑거린다
+func _step(p: Vector3) -> void:
+	if step_snd == "":
+		return
+	var out := "Hall" if g.place.key in ["villa", "basement"] else ("Room" if g.place.key in ["home", "bus"] else "Out")
+	g.sfx.play(step_snd, step_db, p, out)
+	_nth += 1
+	if _nth % 4 == 2:
+		g.sfx.play("rustle", cloth, p + Vector3(0, 1.0, 0), out)
+	if keys and _nth % 2 == 0:
+		g.sfx.play("pocket", -11.0, p + Vector3(0, 0.95, 0), out)
+
+# 말을 꺼낼 때 몸을 움직이는 소리
+func stir() -> void:
+	if walking():
+		return
+	g.sfx.play("rustle", cloth - 3.0, global_position + Vector3(0, 1.1, 0))
+	if keys and randi() % 3 == 0:
+		g.sfx.play("pocket", -15.0, global_position + Vector3(0, 0.95, 0))
+
 # 하던 말을 멈춘다
 func hush() -> void:
 	voice = []
@@ -311,8 +334,7 @@ func tick(delta: float) -> void:
 	phase = fposmod(phase + maxf((moved + spin * 0.16 * (1.0 - st_k)) / lerpf(stride, 0.56, st_k), stair_speed * delta / 0.56 if late > 0.0 and not way.is_empty() else 0.0), 1.0)
 	if wk > 0.3 and st_k < 0.5 and int(p0 * 2.0 + 0.55) != int(phase * 2.0 + 0.55):
 		foot.emit(at)
-		if step_snd != "":
-			g.sfx.play(step_snd, step_db, at, "Hall" if g.place.key == "villa" else "Out")
+		_step(at)
 	_place()
 	_pose()
 	if stoop != 0.0:
@@ -620,8 +642,8 @@ func _climb(delta: float) -> void:
 			if k >= 1.0 and (c >= SWING or way.is_empty()):
 				o["up"] = false
 				o["at"] = b
-				if step_snd != "" and st_k > 0.5:
-					g.sfx.play(step_snd, step_db, b, "Hall" if g.place.key == "villa" else "Out")
+				if st_k > 0.5:
+					_step(b)
 		# 발끝: 내려갈 때는 앞꿈치가 먼저 닿고, 뒤에 남은 발은 뒤꿈치부터 든다
 		var tilt := 0.0
 		var land := 0.36 if st_dir < 0.0 else 0.0

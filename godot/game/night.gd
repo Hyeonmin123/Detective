@@ -475,6 +475,7 @@ func lights_on() -> void:
 		floor_on(n)
 		await wait(0.16)
 	sfx.bed({"indoor": -4.0, "wind": -16.0}, 1.5)
+	sfx.cut_air(false, 3.0)
 
 # 아래에서 4층까지 올라오는 발소리. 갈수록 짧게 쓴다
 func up_stairs(quick := false) -> void:

@@ -121,7 +121,7 @@ func deep_403(first: bool) -> void:
 	if not await until(func(): return in_view(taeo.eye_pos(), 0.75), 5.0):
 		sfx.play("glass_hit", -18.0, GLASS)
 		await until(func(): return in_view(taeo.eye_pos(), 0.75))
-	sfx.play("glass_hit", 5.0 if not hud.soft else -8.0, Vector3(x, 1.6, -24.95))
+	sfx.play("glass_hit", -1.0 if not hud.soft else -14.0, Vector3(x, 1.6, -24.95))
 	hear("유리를 두 손으로 짚는 소리", 2.4)
 	g.shake = 0.9 if not hud.soft else 0.15
 	g.lit(taeo, 0.55, Color(0.80, 0.90, 0.92))
@@ -339,8 +339,10 @@ func _fifth_week() -> void:
 	voice_to = hud.clock
 	await wait(2.4)
 	await _shut_book()
+	sfx.cut_air(true, 0.05)
 	await line("d5_i13", hall, 1.8)
 	await line("d5_i14", hall, 1.6)
+	sfx.cut_air(false, 6.0)
 	# 마지막 밤. 이번에는 아주 빨리 적는다
 	rows = rows.slice(0, 4)
 	for r in [["다섯째 날", "304호"], ["여섯째 날", "내 생일"]]:

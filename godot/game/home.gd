@@ -62,6 +62,7 @@ func pull_door(d: Door, knob: Vector3) -> void:
 func villa_ready() -> void:
 	var t := time_now()
 	g.clocks(CLOCKS, t[0], t[1])
+	g.pocket = t[0] >= 5 and t[0] < 23          # 낮에는 열쇠를 주머니에 넣고 다닌다. 밤에는 두고 나온다
 	g.place.find("MINE").visible = false
 	g.place.find("BANCHAN").visible = false
 	g.place.find("MY_SHOES").visible = false

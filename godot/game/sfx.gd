@@ -21,6 +21,7 @@ var vox3: AudioStreamPlayer3D         # 목소리: 말하는 사람의 입에서
 var vox_at: Variant = null            # 목소리가 나는 자리 (Vector3나 Callable)
 var air := 0.0                        # 장소 소리(bed, near) 전체를 줄인 만큼 (dB)
 var _air := [0.0, 0.0]                # [목표, 빠르기]
+const LIFT := 6.0                     # 말소리가 없는 만큼 한 번 나는 소리를 모두 키운다. 놀라는 장면의 소리는 그만큼 빼고 부른다
 
 func _ready() -> void:
 	for n in ["Room", "Hall", "Out"]:
@@ -84,7 +85,7 @@ func _p3() -> AudioStreamPlayer3D:
 	var p := AudioStreamPlayer3D.new()
 	p.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
 	p.unit_size = 2.2
-	p.max_db = 3.0
+	p.max_db = 3.0 + LIFT
 	p.attenuation_filter_cutoff_hz = 9000.0
 	p.attenuation_filter_db = -10.0
 	p.panning_strength = 0.7
@@ -117,6 +118,7 @@ func play(n: String, db := 0.0, at: Variant = null, bus := "", pitch := 1.0) -> 
 	if k == "":
 		return
 	var vary := pitch * randf_range(0.97, 1.03)
+	db += LIFT
 	if at == null:
 		for p in pool:
 			if not p.playing:
@@ -137,7 +139,10 @@ func play(n: String, db := 0.0, at: Variant = null, bus := "", pitch := 1.0) -> 
 			p.play()
 			return
 
+# 비워서 부르면 장소가 모두 고요해진다 (air.gd의 소리도 함께 멎는다)
+var still := false
 func bed(d: Dictionary, sec := 1.5) -> void:
+	still = d.is_empty()
 	for n in d:
 		if not beds.has(n):
 			var s: AudioStreamOggVorbis = (get_stream(n) as AudioStreamOggVorbis).duplicate()
@@ -161,11 +166,12 @@ func near(id: String, n: String, at: Vector3, db: float, unit := 1.0, bus := "Ro
 	s.loop = true
 	var p := _p3()
 	p.stream = s
-	p.volume_db = db + fx_db
+	p.volume_db = db + fx_db + air
 	p.set_meta("db", db)
 	p.unit_size = unit
 	p.position = at
 	p.bus = bus
+	p.max_db = 3.0
 	p.pitch_scale = pitch
 	p.play(randf() * s.get_length())
 	nears[id] = p
@@ -177,7 +183,7 @@ func volumes(all: float, voice: float, fx: float) -> void:
 	voice_db = _db(voice)
 	fx_db = _db(fx)
 	for k in nears:
-		nears[k].volume_db = float(nears[k].get_meta("db")) + fx_db
+		nears[k].volume_db = float(nears[k].get_meta("db")) + fx_db + air
 
 static func _db(v: float) -> float:
 	return -80.0 if v <= 0.0 else 20.0 * log(v) / log(10.0) * 1.6
@@ -200,6 +206,7 @@ func speak(id: String, at: Variant, bus := "Room", db := 0.0) -> void:
 	vox_at = at
 	vox3.stream = load(VDIR + id + ".ogg")
 	vox3.volume_db = db + voice_db
+	vox3.max_db = 1.0 if not id.begins_with("s_") else 1.0 + LIFT
 	vox3.bus = bus
 	vox3.position = at.call() if at is Callable else at
 	vox3.play()

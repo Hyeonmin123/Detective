@@ -41,10 +41,11 @@ func press(id: String) -> void:
 	await until(func(): return did.has(id))
 
 # ---------- 말 ----------
-# 대사는 art/voice/lines.json에 적고 이름으로 부른다. 다른 사람의 목소리와 함께 game/voice에 담긴다 (art/voice/make.py)
+# 대사는 art/voice/lines.json에 적고 이름으로 부른다. 말로 읽는 것은 라디오와 안내 방송뿐이다 [확정 2026-12-25].
+# 다른 사람의 말은 글로 나오고, 그때 숨이나 짧은 소리가 하나 난다 (art/voice/make.py, short.py)
 const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "moon": "문 씨", "mom": "엄마", "han": "남학생", "new": "새 세입자", "radio": "라디오", "bus": "안내 방송"}
 var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/lines.json"))
-# 말할 때 문장 대신 나는 짧은 소리 (art/voice/short.py). lines.json의 "s"가 그 이름이다
+# 짧은 소리의 길이와 입 움직임. lines.json의 "s"가 그 이름이다
 var book_s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/short.json"))
 var mind: Array = []                 # 차례를 기다리는 혼잣말 [{id, guide}]
 var voice_to := 0.0                  # 지금 나오는 말이 끝나는 때
@@ -54,9 +55,8 @@ var lines_on := 0
 static func read_time(t: String) -> float:
 	return clampf(1.3 + t.length() * 0.085, 1.9, 6.0)
 
-# 문장을 읽어 주는 사람인지. g.wordless면 라디오와 안내 방송만 읽는다
 func aloud(id: String) -> bool:
-	return not g.wordless or book[id]["who"] in ["radio", "bus"]
+	return book[id]["who"] in ["radio", "bus"]
 
 func secs(id: String) -> float:
 	if not aloud(id):
@@ -69,25 +69,28 @@ func _utter(id: String, from: Variant) -> void:
 	if l["who"] == "me":          # 내 말과 혼잣말은 글로만 나온다
 		return
 	if not aloud(id):
-		if l.has("s"):
+		if from is Person:
+			from.stir()
+		if l.has("s") and from != null:
 			breath(l["s"], from)
 		return
 	if not l.has("sec"):
 		g.note("[목소리 없음] " + id)
-		if from is Person:
-			from.talk = secs(id) - 0.6
 		return
-	var z: String = g.zone_at(g.feet)
-	sfx.speak(id, (from as Person).mouth_pos if from is Person else from, "Hall" if z in ["villa", "basement"] else ("Out" if z.begins_with("alley") or z.begins_with("roof") else "Room"), 0.0 if from is Person else 5.0)
-	if from is Person:
-		from.voice = l["env"]
-		from.voice_t = 0.0
+	sfx.speak(id, from, _room(g.zone_at(g.feet)), 5.0)
 
 # 숨이나 짧은 소리 하나
-func breath(n: String, from: Person) -> void:
-	sfx.speak("s_" + n, from.mouth_pos, "Hall" if g.zone_at(g.feet) in ["villa", "basement"] else "Room", 0.0)
-	from.voice = book_s[n]["env"]
-	from.voice_t = 0.0
+func breath(n: String, from: Variant) -> void:
+	var z: String = g.zone_at(g.feet)
+	if from is Person:
+		sfx.speak("s_" + n, (from as Person).mouth_pos, _room(z), 6.0)
+		from.voice = book_s[n]["env"]
+		from.voice_t = 0.0
+	else:                                # 문 너머에서 난다
+		sfx.speak("s_" + n, from, "Wall" if z.begins_with("room") else "Hall", 13.0)
+
+func _room(z: String) -> String:
+	return "Hall" if z in ["villa", "basement"] else ("Out" if z.begins_with("alley") or z.begins_with("roof") else "Room")
 
 func _think(id: String) -> void:
 	_utter(id, null)

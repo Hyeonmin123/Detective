@@ -49,8 +49,11 @@ func d5(_first: bool) -> void:
 	await do_("names", NAMES, "벽에 적힌 글씨 읽기", "내 이름이 적힌 데를 찾아 읽기", "", 0.5, 1.9)
 	await read(wall_lines(), "wall", 3.0)
 	isul.eyes_on = me
+	sfx.cut_air(true, 0.05)
+	await wait(0.6)
 	await line("d5_i4", isul, 1.2)
 	await line("d5_n1", null, 1.6)
+	sfx.cut_air(false, 5.0)
 	# 새까맣게 덧칠한 자리. 이설이 손으로 가린다
 	g.spot("blot", BLOT, "덧칠한 자리 보기", 1.9, 0.35, 12.0)
 	task("벽에 새까맣게 덧칠한 자리 보기", ["blot"])

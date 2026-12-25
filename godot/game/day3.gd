@@ -8,6 +8,7 @@ func d3(_first: bool) -> void:
 	hud.black = 1.0
 	await card("line", "셋째 날", 2.6)
 	await g.enter("alley_day")
+	g.pocket = true
 	g.feet = g.place.ground(Vector3(0.3, 1.0, 1.5))
 	g.eye_y = g.feet.y
 	g.yaw = PI
@@ -22,7 +23,6 @@ func d3(_first: bool) -> void:
 	d.db = -8.0
 	d.sec = 0.7
 	g.place.gate("counter", true, Vector3(-7.9, 0, 10.55), Vector3(-6.9, 0, 10.55))
-	sfx.near("cooler", "cooler", Vector3(-8.6, 1.0, 12.2), 2.0, 1.4)
 	g.free = true
 	await fade(0.0, 1.0)
 	g.spot("store", func(): return d.mid() + Vector3(0, 1.1, 0), "문 열기", 1.7, 0.3, 24.0)
@@ -118,12 +118,16 @@ func d3_home(_first: bool) -> void:
 	await line("d3_i1", isul, 0.5)
 	await line("d3_t3", taeo, 0.9)
 	isul.feel({"brow_up": 0.45, "wide": 0.15})
-	await line("d3_i2", isul, 1.2)
+	sfx.cut_air(true, 0.05)
+	await wait(0.7)
+	await line("d3_i2", isul, 0.6)
+	g.spots["402"]["lock"] = false          # 말이 끝나면 바로 들어갈 수 있다
 	d1.shut()
 	await until(func(): return d1.k == 0.0)
 	cue = {}
 	g.lit(null)
 	g.send_off(isul)
+	sfx.cut_air(false, 5.0)
 	taeo.feel({"mouth_down": 0.25, "brow_up": 0.25})
 	taeo.eyes_on = me
 	say("d3_me2")
@@ -131,7 +135,6 @@ func d3_home(_first: bool) -> void:
 	taeo.follow = false
 	taeo.eyes_on = null
 	_taeo_in(bat)
-	g.spots["402"]["lock"] = false
 	await go_home_("402호로 들어가기")
 	_light_loop()
 	fridge_near()

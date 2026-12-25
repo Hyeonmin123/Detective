@@ -269,6 +269,16 @@ func _walk(p: Vector3, dt: float) -> void:
 			var tp := Vector2(t3.x, t3.z)
 			var out := (tp - h2).normalized()
 			var b := Vector2(g.feet.x, g.feet.z)
+			# 이미 가려는 쪽에 서 있으면 문짝에 붙은 길만 조금 떼어 놓고 그대로 지나간다
+			var side := Vector2(-out.y, out.x)
+			var end: Vector3 = way[mini(5, way.size() - 1)]
+			var sg := signf(side.dot(Vector2(end.x, end.z) - h2))
+			if sg == signf(side.dot(b - h2)):
+				var near := Geometry2D.get_closest_point_to_segment(Vector2(a.x, a.z), h2, tp)
+				if near.distance_to(Vector2(a.x, a.z)) < 0.36:
+					near += side * sg * 0.38
+					a = Vector3(near.x, a.y, near.y)
+				continue
 			for q: Vector3 in way.slice(0, 5):
 				var c := Vector2(q.x, q.z)
 				if Geometry2D.segment_intersects_segment(h2, tp + out * 0.2, b, c) != null:

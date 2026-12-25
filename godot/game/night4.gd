@@ -33,6 +33,7 @@ func n4(_first: bool) -> void:
 	slide(0.0, 1.0, 7.0, func(k): _shine(k))
 	await wait(8.0)
 	its.visible = true
+	sfx.cut_air(true, 1.5)
 	say("n4_me2")
 	slide(0.0, 0.5, 9.0, func(k): _dread(k))
 	# 내가 숨을 쉬면 그것도 숨을 쉰다
@@ -45,6 +46,7 @@ func n4(_first: bool) -> void:
 			sfx.play("breath1", -19.0, Vector3(5.7, 10.4, 1.5), "Hall", 0.72)
 		await wait(2.6 + 0.5 * i)
 	slide(1.0, 0.0, 2.5, func(k): _shine(k))
+	sfx.cut_air(false, 4.0)
 	slide(0.5, 0.15, 4.0, func(k): _dread(k))
 	await wait(2.0)
 	g.send_off(its)

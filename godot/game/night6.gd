@@ -335,8 +335,8 @@ func _gap() -> void:
 	await wait(0.6)
 	cue = {"look": face_}
 	await until(func(): return in_view(it_.eye_pos(), 0.36))
-	sfx.play("gasp", -5.0 if not hud.soft else -16.0)
-	sfx.play("coats", -6.0 if not hud.soft else -16.0, face_, "Hall")
+	sfx.play("gasp", -11.0 if not hud.soft else -22.0)
+	sfx.play("coats", -12.0 if not hud.soft else -22.0, face_, "Hall")
 	g.shake = 0.55 if not hud.soft else 0.1
 	g.fov_to = 38.0 if not hud.soft else 50.0
 	slide(0.0, 0.6, 0.3, func(k): _dread(k))

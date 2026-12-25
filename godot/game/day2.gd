@@ -33,12 +33,12 @@ const LAUNDRY := Vector3(2.97, 0.13, 3.61)      # 빨래방 문의 경첩
 func d2_town(_first: bool) -> void:
 	hud.black = 1.0
 	await g.enter("alley_day")
+	g.pocket = true
 	g.feet = g.place.ground(Vector3(0.45, 2.1, -13.6))
 	g.eye_y = g.feet.y
 	g.yaw = PI
 	g.pitch = -0.05
 	sfx.bed({"city": -2.0, "wind": -12.0}, 1.2)
-	sfx.near("dryer", "cooler", Vector3(6.4, 1.0, 3.9), 3.0, 1.6)
 	var jn := add("JobNote", Transform3D(Basis(), JOB + Vector3(0, 0, -0.03)), 1)
 	jn.name = "JobNote_"
 	taeo = await g.bring("taeo", g.place.sole(Vector3(5.05, 0.13, 4.6)), PI / 2)
