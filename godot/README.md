@@ -49,7 +49,7 @@ cd art && npm install && node export_se.mjs
 | 위 명령에서 `--keys=own` | 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다 |
 | `game/dev/resume.sh 빈폴더 --at=bus "--own=세 시"` 다음에 `game/dev/resume.sh --each 그폴더` | 저장되는 자리마다 '이어 하기'로 켜서 다음 저장까지 가 본다 |
 
-앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다.
+앞의 셋은 뒤에 `--at=office --to=stairs`처럼 차례를 적으면 그만큼만 한다. `--pick=color,noname,seven`처럼 장부에 낼 것을, `--none=3`처럼 아무것도 안 적을 밤을, `"--own=세 시"`처럼 마지막 밤에 직접 쓸 글을 정할 수 있다. `--put=color,isul`은 앞의 밤에 낸 것을 정해 두고 시작한다. 물건은 `--spots=clock:bath1,photo:closet2`로 자리를, `--lost=clock`으로 잃은 것을 정하고, `--hide`는 이삿짐을 옷장과 욕실에 놓고, `--move=clock`은 저녁에 하나를 옮겨 본다.
 
 목소리와 효과음을 한꺼번에 들어 보려면 `python art/sound_se/bundle.py 폴더`로 묶는다. `들어보기.html` 하나로 모두 들을 수 있다.
 
