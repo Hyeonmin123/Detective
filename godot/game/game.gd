@@ -4,7 +4,8 @@ extends Node3D
 
 const EYE := 1.5
 const SIT_EYE := 1.13
-const WALK_SPEED := 1.45
+const WALK_SPEED := 1.7             # 걷기 (m/s)
+const RUN_SPEED := 2.9              # Shift를 누르고 달리기. 쫓기는 장면(speed_k)과 같은 빠르기다
 const FOV := 62.0
 const REACH := 1.75
 const DARK := 32                      # 등이 닿지 않아 까맣게만 보이는 것의 겹
@@ -141,7 +142,7 @@ func _ready() -> void:
 	cl.add_child(post)
 	hud = Hud.new()
 	hud.setup(_font("Regular"), _font("Medium"), _font("SemiBold"))
-	if _args.has("auto") or _args.has("shots") or _args.has("keys"):
+	if _args.has("auto") or _args.has("shots") or _args.has("pages") or _args.has("keys"):
 		hud.settings = ""
 	hud.load_settings()
 	hud.black = 1.0
@@ -149,10 +150,12 @@ func _ready() -> void:
 	hud.pen_hand = PenHand.new().setup(self)
 	add_child(hud.pen_hand)
 	hud.started.connect(start)
+	hud.changed.connect(_settings)
+	_settings()
 	hud.to_title.connect(func(): boot = ""; get_tree().paused = false; get_tree().reload_current_scene())
 	get_viewport().size_changed.connect(_fit)
 	_fit()
-	if _args.has("savedir") or _args.has("auto") or _args.has("shots") or _args.has("keys"):
+	if _args.has("savedir") or _args.has("auto") or _args.has("shots") or _args.has("pages") or _args.has("keys"):
 		Keep.dir = _args.get("savedir", "")
 	else:
 		_fit_window()
@@ -177,6 +180,10 @@ func _ready() -> void:
 		ky.process_mode = Node.PROCESS_MODE_ALWAYS
 		add_child(ky)
 		ky.setup(self, _args)
+	if _args.has("pages"):
+		var pg: Node = load("res://game/dev/pages.gd").new()
+		add_child(pg)
+		pg.setup(self, _args)
 	if _args.has("shots"):
 		var sh: Node = load("res://game/dev/shots.gd").new()
 		add_child(sh)
@@ -566,6 +573,7 @@ func _apply_mood() -> void:
 	Mood.apply(o, post.material)
 	var pm := post.material as ShaderMaterial
 	pm.set_shader_parameter("dread", dread)
+	pm.set_shader_parameter("lift", hud.lift())
 	var gk := 1.0 if gray else gray_k
 	if gk > 0.0:                             # 색깔을 냈다: 끝까지 흑백이다
 		pm.set_shader_parameter("film_sat", lerpf(float(pm.get_shader_parameter("film_sat")), 0.0, gk))
@@ -578,6 +586,11 @@ func _apply_mood() -> void:
 	RenderingServer.global_shader_parameter_set("hemi_ground", o["_hemi"][1])
 	eye_light.light_energy = float(o["eye"])
 	eye_light.visible = eye_light.light_energy > 0.0
+
+# 설정한 소리 크기와 밝기
+func _settings() -> void:
+	sfx.volumes(hud.vol["all"], hud.vol["voice"], hud.vol["fx"])
+	(post.material as ShaderMaterial).set_shader_parameter("lift", hud.lift())
 
 # ---------- 프레임 ----------
 func _process(delta: float) -> void:
@@ -616,7 +629,9 @@ func _held(a: Key, b: Key) -> bool:
 	return Input.is_physical_key_pressed(a) or Input.is_physical_key_pressed(b)
 
 var auto_in := Vector2.ZERO            # 자동 놀이가 대신 누르는 방향키
-var speed_k := 1.0
+var speed_k := 1.0                   # 쫓기는 장면에서는 저절로 뛴다
+var running := false
+var auto_run := false                # 자동 놀이가 달리게 할 때
 var keys_led := false                 # 고개는 장면이 돌리지만 누를 수는 있다
 var led_on := ""                    # 시선이 고정된 동안 누를 수 있는 단 하나
 var room_dark := false
@@ -637,7 +652,11 @@ func _move(delta: float) -> void:
 		inp.x = float(_held(KEY_D, KEY_RIGHT)) - float(_held(KEY_A, KEY_LEFT))
 		inp.y = float(_held(KEY_S, KEY_DOWN)) - float(_held(KEY_W, KEY_UP))
 		inp += auto_in
-	vel = vel.lerp(inp.limit_length(1.0).rotated(-yaw) * WALK_SPEED * speed_k, 1.0 - exp(-delta * 8.0))
+	running = (Input.is_physical_key_pressed(KEY_SHIFT) or auto_run) and inp.length() > 0.1
+	var sp := RUN_SPEED if running else WALK_SPEED
+	if speed_k > 1.0:
+		sp = maxf(sp, 1.45 * speed_k)
+	vel = vel.lerp(inp.limit_length(1.0).rotated(-yaw) * sp, 1.0 - exp(-delta * 8.0))
 	if led:
 		_steer(delta)
 	if seat != null:
@@ -653,8 +672,9 @@ func _move(delta: float) -> void:
 		_apart()
 		var d := Vector2(feet.x - from.x, feet.z - from.z).length()
 		walked += d
-		bob += d / 0.62
-		if int(walked / 0.62) != int((walked - d) / 0.62) and steps_on:
+		var b0 := bob
+		bob += d / lerpf(0.66, 0.98, clampf((d / maxf(delta, 0.001) - WALK_SPEED) / (RUN_SPEED - WALK_SPEED), 0.0, 1.0))
+		if int(bob) != int(b0) and steps_on:
 			_footstep()
 	else:
 		_back_off(delta)
@@ -671,8 +691,9 @@ func _back_off(delta: float) -> void:
 				feet = place.step(feet, Vector3(signf(d.x) * minf(p.gap - d.length(), delta * 1.6), 0, (0.98 - feet.z) * minf(1.0, delta * 2.0)))
 				var w := Vector2(feet.x - from.x, feet.z - from.z).length()
 				walked += w
+				var b0 := bob
 				bob += w / 0.62
-				if int(walked / 0.62) != int((walked - w) / 0.62) and steps_on:
+				if int(bob) != int(b0) and steps_on:
 					_footstep()
 
 # 앉아 있다가 걷는 키를 누르면 일어선다
@@ -963,7 +984,12 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if ev is InputEventMouseMotion and not led and hud.black < 0.9 and hud.paper.is_empty() and (free or still or seat != null):
 		turn(ev.screen_relative * 0.0022 * hud.sens)
 		return
+	if key and ev.keycode in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]:
+		act.next()
+		return
 	if lmb or (key and (ev.physical_keycode == KEY_E or ev.keycode == KEY_E)):
+		if act.next():                  # 하던 말을 넘긴다
+			return
 		if not hud.paper.is_empty():
 			act.act("paper")
 		else:

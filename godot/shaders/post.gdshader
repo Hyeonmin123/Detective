@@ -16,6 +16,7 @@ uniform float film_vign = 0.5;
 uniform float film_steps = 52.0;   // 색 단계. 클수록 점무늬가 옅어진다
 uniform float gray = 0.0;   // 색깔을 낸 뒤: 흑백
 uniform vec4 keep = vec4(0.0);   // 흑백 화면에서 색이 남는 자리 (가운데 x y, 반지름 x y)
+uniform float lift = 1.0;   // 밝기 (설정). 1보다 크면 어두운 데가 더 잘 보인다
 uniform float dread = 0.0;  // 겁: 가장자리가 어두워지고 색이 빠진다 (dread.gd)
 
 const float BAYER[16] = float[16](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
@@ -80,7 +81,7 @@ void fragment() {
 			vec2 o = vec2(cos(a), sin(a)) * sqrt(f / 24.0) * 0.016 * blur;
 			c += texture(screen_tex, uv + vec2(o.x * 0.75, o.y)).rgb;
 		}
-		COLOR = vec4(fearful(c / 24.0, uv) * (1.0 - fade), 1.0);
+		COLOR = vec4(pow(max(fearful(c / 24.0, uv), vec3(0.0)), vec3(1.0 / lift)) * (1.0 - fade), 1.0);
 	} else {
 		vec3 c = texture(screen_tex, uv).rgb;
 		if (film > 0.0) {
@@ -90,7 +91,7 @@ void fragment() {
 			vec3 f = vec3(texture(screen_tex, uv + o).r, c.g, texture(screen_tex, uv - o).b);
 			c = mix(c, filmic(f, uv, SCREEN_PIXEL_SIZE), film);
 		}
-		c = fearful(c, uv) * (1.0 - fade);
+		c = pow(max(fearful(c, uv), vec3(0.0)), vec3(1.0 / lift)) * (1.0 - fade);
 		ivec2 p = ivec2(FRAGCOORD.xy) % 4;
 		float t = BAYER[p.y * 4 + p.x] / 16.0 - 0.5;
 		vec3 q = clamp(floor(c * film_steps + 0.5 + t), 0.0, film_steps);

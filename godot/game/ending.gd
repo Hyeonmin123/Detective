@@ -152,7 +152,6 @@ func _tenth_paper() -> void:
 
 func office_door(open: bool) -> Door:
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
-	od.auto = false
 	if open:
 		od.open(true)
 		od.k = 1.0
@@ -183,7 +182,6 @@ func end2(_first: bool) -> void:
 	p.wave = 0.0
 	p.feel({})
 	var gd: Door = g.door("glass", ["GLASS_R"], Vector3(10.39, 0, 4.375), Vector3(0, 0, -1.07), 1.25)
-	gd.auto = false
 	gd.snd_open = "glass_open"
 	gd.snd_shut = "glass_shut"
 	gd.bus = "Hall"
@@ -318,7 +316,6 @@ func _box_room() -> void:
 	g.place.dim("sensor", 0.0)
 	g.place.dim("entry", 0.0)
 	door402 = g.door("402", ["DOOR_BOX", "LEAF"], Vector3(4.61, 0.30, -24.98), Vector3(0.88, 0, 0), -1.5)
-	door402.auto = false
 	door402.snd_shut = "steel_shut"
 	door402.bus = "Hall"
 	for i in 12:
@@ -438,7 +435,6 @@ func pm(_first: bool) -> void:
 	g._mood(true)
 	g.clocks(["HOMECLOCK"], 2, 40)
 	hd = g.door("home", ["HOMEDOOR"], Vector3(-0.10, 0, 2.91), Vector3(0, 0, 0.90), 1.35)
-	hd.auto = false
 	hd.snd_open = "wood_open"
 	hd.snd_shut = "wood_shut"
 	hd.db = -8.0

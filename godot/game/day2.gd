@@ -69,7 +69,7 @@ func d2_town(_first: bool) -> void:
 	await line("d2_t3", taeo)
 	await line("d2_n3")
 	taeo.feel({"smile": 0.35})
-	line("d2_t4", taeo)
+	aside("d2_t4", taeo)
 	await do_("job", JOB, "구인 쪽지 보기", "벽에 붙은 구인 쪽지 보기", "", 0.2, 1.8)
 	await read([["사람 구함", "#1c1c1c", 1], ["빨래방 청소, 하루 두 시간", "#1c1c1c", 1], ["한 달 삼십만 원", "#1c1c1c", 1], ["구했습니다", "#a02018"]], "job")
 	say("d2_me3")

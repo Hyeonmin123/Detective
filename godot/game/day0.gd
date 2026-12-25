@@ -196,7 +196,7 @@ func buy() -> void:
 	g.unspot("pick")
 	done()
 	sfx.play("bottle", -6.0)
-	line("store_c4", clerk)
+	aside("store_c4", clerk)
 	await glide(b, g.cam.global_transform * Transform3D(Basis(), Vector3(0.05, -0.55, -0.35)), 0.4)
 	b.visible = false
 	clerk.feel({})
@@ -230,7 +230,7 @@ func office(_first: bool) -> void:
 	g.free = true
 	await fade(0.0, 1.0)
 	await line("office_b1", bae)
-	line("office_b2", bae)
+	aside("office_b2", bae)
 	await wait(1.0)
 	bae.eyes_on = null
 	g.lit(null)
@@ -281,7 +281,6 @@ func looks() -> void:
 
 func bae_in() -> void:
 	office_door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
-	office_door.auto = false
 	office_door.snd_open = "wood_open"
 	office_door.snd_shut = "wood_shut"
 	office_door.bus = "Hall"
@@ -302,6 +301,8 @@ func bae_in() -> void:
 	bae.lift = BAE_LIFT
 	bae.yaw = PI
 	bae.eyes_on = me
+	g.spot("office", Vector3(9.55, 1.0, 0.02), "문 열기", 1.7, 0.2, 16.0)
+	_door_loop(office_door, "office")
 
 const BAE_LIFT := -0.38
 
@@ -367,7 +368,7 @@ func contract() -> void:
 	await said("office_me4", 0.3)
 	await paper_down()
 	await line("office_b8", bae)
-	line("office_b9", bae)
+	aside("office_b9", bae)
 	var kr: Node3D = g.place.find("KEYRING")
 	g.spot("keys", kr.global_position + Vector3(0, 0.03, 0), "열쇠 받기", 1.9, 0.13)
 	task("열쇠 받기", ["keys"])
@@ -698,7 +699,7 @@ func water(first: bool) -> void:
 	g.lit(taeo, 0.30, Color(1.0, 0.86, 0.66))
 	startled()
 	await wait(0.6)
-	line("taeo_t1", taeo)
+	aside("taeo_t1", taeo)
 	await wait(0.6)
 	g.lead(func(): return taeo.eye_pos(), 0.6)
 	await wait(1.4)
@@ -713,7 +714,7 @@ func water(first: bool) -> void:
 	await line("taeo_t2", taeo)
 	await line("taeo_t3", taeo)
 	taeo.reach("R", 1.0, Vector3(-0.10, 1.16, 0.50))
-	line("taeo_t4", taeo)
+	aside("taeo_t4", taeo)
 	g.spot("gift", func(): return taeo.hand_pos("R"), "맥주 받기", 2.2, 0.2)
 	task("맥주 받기", ["gift"])
 	await press("gift")

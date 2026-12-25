@@ -104,7 +104,6 @@ func d5_office(first: bool) -> void:
 	isul.stair_speed = 1.05
 	tail(isul)
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
-	od.auto = false
 	od.snd_open = "wood_open"
 	od.snd_shut = "wood_shut"
 	od.bus = "Hall"
@@ -130,7 +129,7 @@ func d5_office(first: bool) -> void:
 	await said("d5_me1", 0.4)
 	isul.eyes_on = me
 	await line("d5_i8", isul, 0.4)
-	line("d5_i9", isul)
+	aside("d5_i9", isul)
 	isul.eyes_on = g.place.find("KEYRING").global_position
 	await do_("keys", g.place.find("KEYRING").global_position + Vector3(0, 0.03, 0), "열쇠 꾸러미 챙기기", "식탁에 놓인 열쇠 꾸러미 챙기기", "", 0.2, 1.7)
 	sfx.play("keys", -6.0)

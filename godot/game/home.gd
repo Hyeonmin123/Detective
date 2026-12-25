@@ -17,14 +17,28 @@ func me() -> Vector3:
 func near(p: Vector3, d: float) -> bool:
 	return Vector2(g.feet.x - p.x, g.feet.z - p.z).length() < d and absf(g.feet.y - p.y) < 1.2
 
-# 누르면 열리고 지나가면 닫히는 문
+# 눌러서 여닫는 문. 열려 있으면 손잡이를 눌러 닫는다. 장면이 잠깐 못 쓰게 하려면 spots[id]["lock"]을 켠다
 func _door_loop(d: Door, id: String) -> void:
 	while g.doors.has(d.id) and g.doors[d.id] == d:
-		if did.has(id):
-			did.erase(id)
-			d.open()
 		if g.spots.has(id):
-			g.spots[id]["on"] = d.want == 0.0
+			var q: Dictionary = g.spots[id]
+			if not q.has("home"):                       # 닫혀 있을 때의 손잡이 자리와 이름
+				q["home"] = [g.spot_at(id), q["label"], q["reach"]]
+			var is_open := d.want > 0.0
+			if did.has(id):
+				did.erase(id)
+				if is_open:
+					d.shut()
+				else:
+					d.open()
+				is_open = not is_open
+			var at_: Vector3 = q["home"][0]
+			if id == "402" and (g.spots.has("hang") or g.spots.has("skip")):      # 장부 거는 자리와 겹치지 않게
+				at_.x = 5.62
+			q["at"] = d.on_leaf(at_)
+			q["label"] = "문 닫기" if is_open else q["home"][1]
+			q["reach"] = maxf(float(q["home"][2]), 1.95) if is_open else q["home"][2]
+			q["on"] = not q.get("lock", false) and not (is_open and d.blocked())
 		await tick()
 
 func villa_ready() -> void:
@@ -41,7 +55,6 @@ func villa_ready() -> void:
 # 402호 문. 복도 쪽으로 열린다. ang을 바꾸면 안으로도 열린다
 func hang_door(ang := -1.5) -> void:
 	door402 = g.door("402", ["DOOR_402", "LEAF"], Vector3(5.36, 8.1, -0.03), Vector3(0.88, 0, 0), ang)
-	door402.auto = false
 	door402.snd_open = "steel_open"
 	door402.snd_shut = "steel_shut"
 	door402.bus = "Hall"

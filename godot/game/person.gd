@@ -241,6 +241,11 @@ func hold(n: Node3D, side: String, xf: Transform3D) -> void:
 	held_side = side
 	held_xf = xf
 
+# 하던 말을 멈춘다
+func hush() -> void:
+	voice = []
+	talk = 0.0
+
 func mouth_pos() -> Vector3:
 	return eye_pos() - Vector3(0, 0.07, 0)
 

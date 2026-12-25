@@ -61,7 +61,6 @@ func night1(_first: bool) -> void:
 func corridor() -> void:
 	beat = "corridor"
 	g.place.find("MY_SHOES").visible = false          # 신고 나왔다
-	door402.auto = true
 	g.place.gate("down", true, Vector3(-0.08, 8.1, 1.3), Vector3(-0.08, 8.1, 5.3))
 	sfx.bed({"indoor": -3.0, "wind": -16.0}, 1.2)
 	_all_out()
@@ -80,7 +79,6 @@ func corridor() -> void:
 	g.unspot("stand")
 	g.unspot("402")
 	g.unspot("light")
-	door402.auto = false
 	door402.shut()
 	await stand()
 
@@ -379,7 +377,6 @@ func ledger(first: bool) -> void:
 	g.take(ledger_book, LEDGER_IN)
 	g.layers(ledger_book, 1 | 4)
 	hang_door()
-	door402.auto = true
 	_door_loop(door402, "402")
 	_light_loop()
 	g.spot("402", Vector3(6.17, 9.1, 0.0), "문 열기", 1.6, 0.16, 8.0)

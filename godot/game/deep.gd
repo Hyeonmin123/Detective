@@ -206,7 +206,7 @@ func deep_box(first: bool) -> void:
 	task("테이프로 감긴 206호 상자 뜯기", ["b5"])
 	await wait(0.8)
 	isul.feel({"brow_sad": 0.45})
-	line("d5_i12", isul)
+	aside("d5_i12", isul)
 	await press("b5")
 	g.unspot("b5")
 	done()

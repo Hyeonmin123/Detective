@@ -209,7 +209,6 @@ func leaf(no: String) -> Array:                # 바깥에서 보이는 문짝�
 
 func unit_door(no: String, x: float, y: float, label := "") -> Door:
 	var d: Door = g.door(no, leaf(no), Vector3(x - 0.44, y, -0.03), Vector3(0.88, 0, 0), -1.35)
-	d.auto = false
 	d.sec = 1.1
 	d.snd_open = "steel_open"
 	d.snd_shut = "steel_shut"
@@ -221,7 +220,6 @@ func unit_door(no: String, x: float, y: float, label := "") -> Door:
 	return d
 
 func room_door() -> void:
-	door402.auto = true
 	g.spot("402", Vector3(6.17, 9.1, 0.0), "문 열기", 1.6, 0.16, 9.0)
 	_door_loop(door402, "402")
 
@@ -325,6 +323,7 @@ func in_bed() -> void:
 
 # 불을 끄고 눕는다. 하루가 끝난다
 func lie_down(guide := "") -> void:
+	await close_up()
 	await do_("bed", Vector3(4.25, 8.85, -5.45), "눕기", "자기", guide, 0.3, 1.9)
 	g.free = false
 	if g.room_dark == false and g.sun < 0.6:
@@ -596,7 +595,7 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 		g.spot("it:" + q["id"], q["at"], q["label"], q.get("reach", 1.9), 0.13)
 		if q.has("in"):
 			g.spots["it:" + q["id"]]["in"] = q["in"]
-	g.spot("skip", Vector3(6.17, 9.1, -0.06), "안 적고 장부 걸기", 1.4, 0.14)
+	g.spot("skip", hang_at, "안 적고 장부 걸기", 1.7, 0.14)
 	g.spots["skip"]["in"] = "room402"
 	task(t, [], guide)
 	var t0: float = hud.clock
@@ -607,10 +606,6 @@ func look_for(t: String, it: Array, guide := "", keep := "") -> String:
 		if g.goals.is_empty() and hud.clock - t0 > 45.0:          # 한참 못 찾으면 볼 곳을 알려 준다
 			g.goals = it.map(func(q): return "it:" + q["id"])
 			g.goal_at = hud.clock
-		if g.spots.has("402") and g.spots["402"]["on"] and g.zone_at(g.feet) == "room402":      # 안에서는 문 열기와 장부 걸기가 겹친다
-			g.spots["402"]["at"] = Vector3(5.62, 9.1, -0.05)
-		elif g.spots.has("402"):
-			g.spots["402"]["at"] = Vector3(6.17, 9.1, 0.0)
 		if did.has("skip"):
 			did.erase("skip")
 			if asked:
@@ -955,7 +950,6 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	p.eyes_on = null
 	p.solid = false
 	var d: Door = g.door(no, leaf(no), Vector3(hinge, 8.1, -0.03), Vector3(0.88, 0, 0), -1.35)
-	d.auto = false
 	d.sec = 1.1
 	d.snd_open = "steel_open"
 	d.snd_shut = "steel_shut"
@@ -972,37 +966,74 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	d.shut()
 	await wait(1.2)
 
-# 문을 조금 열고 바깥 문고리에 건다
+# 장부를 거는 바깥 문고리. 방 안에서 문이 닫혀 있으면 안쪽 손잡이를 가리킨다
+func hang_at() -> Vector3:
+	return door402.on_leaf(KNOB) if door402.want > 0.0 or g.feet.z > 0.0 else Vector3(6.17, 9.1, -0.06)
+
+# 바깥 문고리에 건다. 문을 닫고 방 안에 있으면 조금 열고 걸고 닫는다. 문이 열려 있거나 복도에 나와 있으면 그대로 건다
 func hang_up() -> void:
 	beat = "hang"
-	g.unspot("402")
-	door402.auto = false
-	door402.shut()
-	g.spot("hang", Vector3(6.17, 9.1, -0.06), "장부 걸기", 1.6, 0.16, 9.0)
+	if not g.spots.has("402"):
+		room_door()
+	g.spot("hang", hang_at, "장부 걸기", 1.8, 0.16, 9.0)
 	task("장부를 바깥 문고리에 걸기", ["hang"])
 	await press("hang")
 	g.unspot("hang")
 	done()
-	door402.sec = 1.8
-	door402.open()
-	await wait(0.8)
+	g.spots["402"]["lock"] = true
+	var inside: bool = door402.want == 0.0 and g.feet.z < 0.0
+	if inside:
+		door402.sec = 1.8
+		door402.open()
+		await wait(0.8)
 	g.drop()
 	g.layers(ledger_book, 1)
-	var on := Transform3D(Basis(), Vector3(5.36, 8.1, -0.03)) * Transform3D(Basis(Vector3.UP, door402.open_a), Vector3.ZERO) * Transform3D(Basis(), -Vector3(5.36, 8.1, -0.03)) * LEDGER_ON
-	await glide(ledger_book, on, 0.5)
+	var from := ledger_book.global_transform
+	await slide(0.0, 1.0, 0.5, func(k): ledger_book.global_transform = from.interpolate_with(door402.turned() * LEDGER_ON, k))
+	door402.leaves.append([ledger_book, LEDGER_ON])
 	sfx.play("paper", -12.0)
 	await wait(0.3)
-	door402.leaves.append([ledger_book, LEDGER_ON])
-	door402.shut()
-	await until(func(): return door402.k == 0.0)
+	if inside:
+		door402.shut()
+		await until(func(): return door402.k == 0.0)
+		door402.sec = 1.3
+	g.spots["402"]["lock"] = false
 	await wait(0.4)
+
+# 방으로 들어가 문을 닫을 때까지
+func close_up() -> void:
+	var was := ""
+	while true:
+		var in_: bool = g.zone_at(g.feet) == "room402" and g.feet.z < -0.5
+		if in_ and door402.want == 0.0:
+			break
+		if not g.spots.has("402"):
+			room_door()
+		var now := "close" if in_ else ("in" if door402.want > 0.0 else "open")
+		if now != was:
+			was = now
+			g.unspot("in")
+			if now == "in":
+				g.spot("in", Vector3(5.8, 9.2, -1.6), "", 0.0, 0.1, 9.0)
+			task("문 닫기" if in_ else "방으로 들어가기", ["in" if now == "in" else "402"])
+		await tick()
+	g.unspot("in")
+	if was != "":
+		done()
+	g.place.find("MY_SHOES").visible = true
 
 func sleep_(stamp := true) -> void:
 	beat = "sleep"
-	task("불 끄고 자기", ["light"])
-	await until(func(): return not room_on)
+	# 문이 닫히고 불이 꺼져야 잔다. 그사이 문을 다시 열거나 불을 다시 켜도 된다
+	while true:
+		await close_up()
+		if not room_on:
+			break
+		task("불 끄고 자기", ["light"])
+		await until(func(): return not room_on or door402.want > 0.0)
 	done()
 	g.unspot("light")
+	g.unspot("402")
 	sensor_auto = false
 	sensor(false)
 	sfx.bed({"wind": -20.0}, 2.0)

@@ -15,6 +15,8 @@ var beds := {}                        # 이름 → [player, 목표 dB, 섞는 �
 var nears := {}
 var ear: AudioListener3D
 const VDIR := "res://game/voice/"
+var fx_db := 0.0                      # 설정에서 정한 크기: 말소리 말고 나머지
+var voice_db := 0.0                   # 말소리
 var vox3: AudioStreamPlayer3D         # 목소리: 말하는 사람의 입에서 들린다. 내 말은 소리가 없다
 var vox_at: Variant = null            # 목소리가 나는 자리 (Vector3나 Callable)
 
@@ -117,7 +119,7 @@ func play(n: String, db := 0.0, at: Variant = null, bus := "", pitch := 1.0) -> 
 		for p in pool:
 			if not p.playing:
 				p.stream = get_stream(k)
-				p.volume_db = db
+				p.volume_db = db + fx_db
 				p.pitch_scale = vary
 				p.bus = bus if bus != "" else "Room"
 				p.play()
@@ -126,7 +128,7 @@ func play(n: String, db := 0.0, at: Variant = null, bus := "", pitch := 1.0) -> 
 	for p in pool3:
 		if not p.playing:
 			p.stream = get_stream(k)
-			p.volume_db = db
+			p.volume_db = db + fx_db
 			p.pitch_scale = vary
 			p.bus = bus if bus != "" else "Room"
 			p.position = at
@@ -157,12 +159,25 @@ func near(id: String, n: String, at: Vector3, db: float, unit := 1.0) -> void:
 	s.loop = true
 	var p := _p3()
 	p.stream = s
-	p.volume_db = db
+	p.volume_db = db + fx_db
+	p.set_meta("db", db)
 	p.unit_size = unit
 	p.position = at
 	p.bus = "Room"
 	p.play(randf() * s.get_length())
 	nears[id] = p
+
+# 설정한 소리 크기 (0~1). 전체, 말소리, 나머지
+func volumes(all: float, voice: float, fx: float) -> void:
+	AudioServer.set_bus_mute(0, all <= 0.0)
+	AudioServer.set_bus_volume_db(0, _db(all))
+	voice_db = _db(voice)
+	fx_db = _db(fx)
+	for k in nears:
+		nears[k].volume_db = float(nears[k].get_meta("db")) + fx_db
+
+static func _db(v: float) -> float:
+	return -80.0 if v <= 0.0 else 20.0 * log(v) / log(10.0) * 1.6
 
 func hush_near(id := "") -> void:
 	for k in nears.keys():
@@ -171,15 +186,24 @@ func hush_near(id := "") -> void:
 			nears.erase(k)
 
 func speak(id: String, at: Variant, bus := "Room", db := 0.0) -> void:
+	if _cut:
+		_cut.kill()
 	vox_at = at
 	vox3.stream = load(VDIR + id + ".ogg")
-	vox3.volume_db = db
+	vox3.volume_db = db + voice_db
 	vox3.bus = bus
 	vox3.position = at.call() if at is Callable else at
 	vox3.play()
 
+# 말을 끊는다. 뚝 끊기지 않게 짧게 줄인다
 func hush_voice() -> void:
-	vox3.stop()
+	if not vox3.playing:
+		return
+	_cut = create_tween()
+	_cut.tween_property(vox3, "volume_db", -60.0, 0.09)
+	_cut.tween_callback(vox3.stop)
+
+var _cut: Tween
 
 func _process(delta: float) -> void:
 	if vox3.playing and vox_at is Callable and vox_at.is_valid() and (vox_at.get_object() as Node).is_inside_tree():
@@ -188,7 +212,7 @@ func _process(delta: float) -> void:
 		var b: Array = beds[n]
 		var p: AudioStreamPlayer = b[0]
 		b[3] = move_toward(b[3], b[1], delta * b[2])
-		p.volume_db = b[3]
+		p.volume_db = b[3] + fx_db
 		if b[3] <= -75.0:
 			p.queue_free()
 			beds.erase(n)

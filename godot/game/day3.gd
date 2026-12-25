@@ -91,7 +91,7 @@ func d3_home(_first: bool) -> void:
 	g.free = true
 	await fade(0.0, 1.0)
 	room_door()
-	g.spots["402"]["on"] = false
+	g.spots["402"]["lock"] = true
 	await reach_to("t_", Vector3(6.6, 9.2, 0.95), func(): return near(taeo.at, 2.9), "방으로 올라가기")
 	taeo.follow = true
 	taeo.feel({"smile": 0.45, "brow_up": 0.2})
@@ -131,6 +131,7 @@ func d3_home(_first: bool) -> void:
 	taeo.follow = false
 	taeo.eyes_on = null
 	_taeo_in(bat)
+	g.spots["402"]["lock"] = false
 	await go_home_("402호로 들어가기")
 	_light_loop()
 	fridge_near()

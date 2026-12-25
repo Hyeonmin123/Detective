@@ -757,7 +757,6 @@ func e4_down(_first: bool) -> void:
 	han.step_db = -14.0
 	# 관리인은 살림 사이에 앉아 있다
 	var od: Door = g.door("office", ["DOOR_OFFICE"], Vector3(8.83, 0, -0.03), Vector3(0.84, 0, 0), -1.75)
-	od.auto = false
 	od.open(true)
 	var bae: Person = await g.bring("bae", g.place.sole(Vector3(8.75, 0, -2.41)), PI)
 	sit_on(bae, Vector3(8.75, 0, -2.41), PI, -0.38)

@@ -35,7 +35,7 @@ func d6(_first: bool) -> void:
 	g.lit(moon_, 0.4)
 	# 지하에서 가져온 이름표를 돌려준다
 	await do_("give", func(): return moon_.at + Vector3(0, 1.10, 0), "이름표 건네기", "지하에서 가져온 이름표 돌려주기", "", 0.35, 1.9)
-	line("d6_n1")
+	aside("d6_n1")
 	var t := add("NameTag", Transform3D(), 1 | 8)
 	g.save["moontag"] = true
 	moon_.reach("R", 1.0, Vector3(-0.06, 1.27, 0.33))

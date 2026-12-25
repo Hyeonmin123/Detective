@@ -29,6 +29,10 @@ var slots := {}
 var sens := 1.0
 var captions := true
 var soft := false                    # 놀라는 장면 줄이기
+var vol := {"all": 1.0, "voice": 1.0, "fx": 1.0}      # 소리 크기 0~1
+var bright := 0.5                    # 화면 밝기 0~1
+var told := 0                        # 지금까지 눌러서 넘긴 말의 수
+signal changed                       # 설정이 바뀜
 var clock := 0.0
 var busy: Array[Rect2] = []
 var pen_hand: PenHand
@@ -109,6 +113,7 @@ func _draw() -> void:
 		if paper.is_empty():
 			_draw_task()
 	_draw_captions()
+	_draw_next()
 	if black < 0.5:
 		if paper.is_empty():
 			_draw_marks()
@@ -193,6 +198,8 @@ func _on(c: Dictionary) -> bool:
 	return not c.is_empty() and clock < float(c["until"])
 
 func _fade_of(c: Dictionary) -> float:
+	if c.get("wait", false):                 # 누르기를 기다리는 말은 그대로 떠 있다
+		return smoothstep(0.0, 0.22, clock - float(c["at"]))
 	return smoothstep(0.0, 0.22, clock - float(c["at"])) * (1.0 - smoothstep(float(c["until"]) - 0.35, float(c["until"]), clock))
 
 func _base() -> float:
@@ -239,6 +246,29 @@ func _draw_captions() -> void:
 		at()
 		busy.append(Rect2(30, y, 260, ls.size() * LH * k))
 		y -= 4.0
+
+# 누르면 다음 말로 넘어간다는 표시. 글 끝에 작은 세모가 뜨고, 처음 몇 번은 누르라고 적어 준다
+func _draw_next() -> void:
+	var c: Dictionary = line_c if line_c.get("wait", false) and _on(line_c) else say_c
+	if not c.get("wait", false) or not _on(c):
+		return
+	var s := clock - float(c["at"]) - 0.45
+	if s <= 0.0:
+		return
+	var a := smoothstep(0.0, 0.3, s) * (0.55 + 0.45 * sin(s * 4.2))
+	var ls: Array = even(c["t"], 262, true) if c == say_c else even(c["t"], 270)
+	var w: float = fw(MJ, ls[-1], MIND) if c == say_c else float(ls[-1][1]) * 0.92
+	if c == line_c and ls.size() == 1:
+		w += (tw(c["who"]) + 8.0) * 0.92
+	var p := Vector2(166.0 + w / 2, _base() - (7.6 if c == say_c else 8.2) + 0.6 * sin(s * 4.2))
+	RenderingServer.canvas_item_add_polygon(G, PackedVector2Array([p, p + Vector2(5.4, 0), p + Vector2(2.7, 3.6)]), PackedColorArray([Color(GOLD, a)]))
+	if prompt.is_empty() and ((told < 4 and s > 0.6) or s > 7.0):
+		var kw := _keyw("클릭") + 3.0
+		var x := 160.0 - (kw + tw("다음 말") * 0.74) / 2
+		_keycap(x, 218.6, "클릭")
+		at(Vector2(x + kw, 218.4), 0.74)
+		tx(0, 0, "다음 말", Color(1, 1, 1, 0.8), 9, 1.2)
+		at()
 
 # 마음속 말은 명조로, 이름 없이 쓴다
 const MIND := 10.4
@@ -664,65 +694,155 @@ func _draw_title() -> void:
 	if page == 2:
 		_draw_options(false)
 		return
+	if page == 3:
+		_draw_credits()
+		return
 	tf(MJB, 26, 104, "세", 62.0, Color(0.90, 0.88, 0.84))
 	var menu: Array = []
 	if slots.has("auto"):
 		menu.append(["이어 하기", started.emit.bind("auto")])
 	menu.append(["처음부터" if slots.has("auto") else "시작", func(): page = 1])
 	menu.append(["설정", func(): page = 2])
+	menu.append(["도움 준 것들", func(): page = 3])
 	menu.append(["끝내기", quit])
 	var y := 214.0 - menu.size() * 18.0
 	for m in menu:
 		_menu(y, m[0], m[1])
 		y += 18.0
 
+# 시작하기 전에: 한 줄에 하나씩, 왼쪽에 무엇에 대한 말인지 적는다
+const BEFORE := [
+	["놀라는 장면", "갑자기 큰 소리가 나거나 깜짝 놀라게 하는 장면이 있습니다. 심장이 약하신 분, 임산부, 노약자는 플레이를 삼가 주세요."],
+	["깜빡이는 빛", "빛이 깜빡이는 장면이 있습니다. 광과민성 발작을 겪은 적이 있으신 분은 주의해 주세요."],
+	["다루는 이야기", "사람이 사라지는 일과 가족을 잃은 사람이 나옵니다. 때리거나 피가 나는 장면은 없습니다."],
+	["권하는 환경", "어두운 방에서 이어폰을 끼고 하시는 것을 권합니다. 몸이 불편하면 바로 멈추고 쉬세요."],
+]
+
 func _draw_before() -> void:
-	fill(FULL, Color(0, 0, 0, 0.78))
-	tf(MJB, 52, 66, "시작하기 전에", 14.0, Color(0.92, 0.90, 0.86))
-	var ls := wrapt("귀신보다 사람이 사라지는 일을 다룹니다. 때리거나 피가 나는 장면은 나오지 않습니다. 갑자기 놀라게 하는 장면이 이야기 전체에 네 번 있습니다. 설정에서 약하게 바꿀 수 있습니다.\n소리가 중요한 게임입니다. 이어폰이나 헤드폰을 끼고 하세요.", 262)
-	at(Vector2(52, 78), 0.82)
-	draw_lines(ls, 0, 0, H("bcbcb6"))
-	at()
-	var y := 78.0 + ls.size() * LH * 0.82 + 14
-	_btn(Rect2(52, y, 62, 18), "시작하기", started.emit.bind(""), true)
-	_btn(Rect2(120, y, 40, 18), "뒤로", back)
-	if slots.has("auto"):
-		at(Vector2(168, y + 5.4), SM)
-		tx(0, 0, "'이어 하기'의 기록은 지워집니다", H("9c9c98"), 7)
+	fill(FULL, Color(0.012, 0.012, 0.014, 1.0))
+	tf(MJB, 160, 29, "이 게임은 공포 게임입니다", 15.0, Color(0.93, 0.91, 0.87), 1)
+	dr(Rect2(38, 38, 244, 0.5), Color(1, 1, 1, 0.22))
+	var y := 47.0
+	for r in BEFORE:
+		at(Vector2(38, y), 0.86)
+		tx(0, 0, r[0], GOLD, 11)
+		var ls := wrapt(r[1], 204)
+		draw_lines(ls, 82, 0.6, H("d9d8d2"))
 		at()
+		y += ls.size() * LH * 0.86 + 8.5
+	dr(Rect2(38, y - 1.0, 244, 0.5), Color(1, 1, 1, 0.22))
+	at(Vector2(160, y + 4.6), 0.70)
+	txc(0, 0, "놀라는 장면은 설정에서 약하게 바꿀 수 있습니다.", H("a4a49e"))
+	at()
+	y = 214.0
+	_btn(Rect2(92, y, 74, 18), "시작하기", started.emit.bind(""), true)
+	_btn(Rect2(172, y, 56, 18), "뒤로", back)
+	if slots.has("auto"):
+		at(Vector2(160, y - 9.0), SM)
+		txc(0, 0, "'이어 하기'의 기록은 지워집니다", H("c9a27a"), 7)
+		at()
+
+const CREDITS := [
+	["효과음", "Red Library, SSE Library (USC, Sunset Editorial)", "The Designer's Choice (Nicholas A. Judy)", "various-sound-effects (Auldhame)"],
+	["목소리", "Mozilla Common Voice에 목소리를 내어 주신 분들", "VoxCPM2 (OpenBMB)"],
+	["사람 모델", "VRoid 견본 모델 (pixiv)", "Microsoft Rocketbox 아바타 (움직임)"],
+	["글꼴", "IBM Plex Sans KR, 나눔명조, 나눔손글씨 펜"],
+	["엔진", "Godot Engine"],
+]
+
+func _draw_credits() -> void:
+	fill(FULL, Color(0.012, 0.012, 0.014, 1.0))
+	tf(MJB, 160, 30, "도움 준 것들", 14.0, Color(0.93, 0.91, 0.87), 1)
+	var y := 46.0
+	for r in CREDITS:
+		at(Vector2(38, y), 0.80)
+		tx(0, 0, r[0], GOLD, 11)
+		for i in range(1, r.size()):
+			tx(70, (i - 1) * 13.0 + 0.6, r[i], H("d9d8d2"))
+		at()
+		y += (r.size() - 1) * 13.0 * 0.80 + 8.0
+	at(Vector2(38, y + 2.0), 0.68)
+	draw_lines(wrapt("자세한 출처와 이용 조건은 게임과 함께 든 글에 적어 두었습니다.", 350), 0, 0, H("a4a49e"))
+	at()
+	_btn(Rect2(132, 214, 56, 18), "뒤로", back, true)
 
 func _draw_options(in_game: bool) -> void:
 	fill(FULL, Color(0.0, 0.0, 0.0, 0.84))
-	tf(MJB, 70, 44, "잠깐 멈춤" if in_game else "설정", 14.0, Color(0.92, 0.90, 0.86))
-	var y := 58.0
+	tf(MJB, 62, 28, "잠깐 멈춤" if in_game else "설정", 14.0, Color(0.92, 0.90, 0.86))
+	var y := 38.0
 	if in_game:
-		_btn(Rect2(70, y, 180, 18), "계속하기", back, true)
-		y += 26.0
-	var rows := [["마우스 빠르기  %.1f" % sens, "", Callable()], ["소리 자막", "켜짐" if captions else "꺼짐", _flip.bind("captions")],
-		["놀라는 장면 줄이기", "켜짐" if soft else "꺼짐", _flip.bind("soft")]]
-	for r in rows:
-		at(Vector2(70, y + 3.0), 0.82)
-		tx(0, 0, r[0], H("d6d6d0"))
-		at()
-		if r[1] == "":
-			_btn(Rect2(176, y, 35, 16), "느리게", _set_sens.bind(-0.1))
-			_btn(Rect2(215, y, 35, 16), "빠르게", _set_sens.bind(0.1))
-		else:
-			_btn(Rect2(176, y, 74, 16), r[1], r[2])
-		y += 20.0
-	y += 5.0
-	var keys := [["W A S D", "걷기"], ["마우스", "둘러보기"], ["E, 클릭", "보기, 집기, 열기, 놓기"], ["Esc", "잠깐 멈춤"], ["F11", "전체 화면"]]
-	at(Vector2(70, y), 0.74)
+		_btn(Rect2(62, y, 196, 17), "계속하기", back, true)
+		y += 23.0
+	for r in [["전체 소리", "all"], ["말소리", "voice"], ["효과음", "fx"], ["화면 밝기", "bright"], ["마우스 빠르기", "sens"]]:
+		_name(y, r[0])
+		_bar(y, r[1])
+		y += 15.5
+	for r in [["소리 자막", "captions"], ["놀라는 장면 줄이기", "soft"]]:
+		_name(y, r[0])
+		_btn(Rect2(150, y, 108, 14.5), "켜짐" if get(r[1]) else "꺼짐", _flip.bind(r[1]))
+		y += 17.5
+	y += 4.0
+	var keys := [["W A S D", "걷기"], ["Shift", "달리기"], ["마우스", "둘러보기"], ["E, 클릭", "누르기, 말 넘기기"], ["Esc", "잠깐 멈춤"], ["F11", "전체 화면"]]
+	at(Vector2(62, y), 0.70)
 	for i in keys.size():
-		tx(0, i * 14.5, keys[i][0], GOLD)
-		tx(72, i * 14.5, keys[i][1], H("c0c0ba"))
+		var o := Vector2(144.0 * (i % 2), (i / 2) * 14.0)
+		tx(o.x, o.y, keys[i][0], GOLD)
+		tx(o.x + 48, o.y, keys[i][1], H("c0c0ba"))
 	at()
-	y += keys.size() * 14.5 * 0.74 + 8.0
+	y = 214.0
 	if in_game:
-		_btn(Rect2(70, y, 88, 17), "처음 화면으로", func(): to_title.emit())
-		_btn(Rect2(162, y, 88, 17), "끝내기", quit)
+		_btn(Rect2(62, y, 96, 17), "처음 화면으로", func(): to_title.emit())
+		_btn(Rect2(162, y, 96, 17), "끝내기", quit)
 	else:
-		_btn(Rect2(70, y, 40, 17), "뒤로", back, true)
+		_btn(Rect2(62, y, 48, 17), "뒤로", back, true)
+
+func _name(y: float, s: String) -> void:
+	at(Vector2(62, y + 2.4), 0.82)
+	tx(0, 0, s, H("d6d6d0"))
+	at()
+
+# 끌어서 맞추는 막대
+var drag := ""
+func value(k: String) -> float:
+	match k:
+		"bright": return bright
+		"sens": return clampf(log(maxf(sens, 0.25) / 0.25) / log(12.0), 0.0, 1.0)
+	return vol[k]
+
+func set_value(k: String, v: float) -> void:
+	v = clampf(snappedf(v, 0.05), 0.0, 1.0)
+	match k:
+		"bright": bright = v
+		"sens": sens = snappedf(0.25 * pow(12.0, v), 0.01)
+		_: vol[k] = v
+	changed.emit()
+
+const BAR := Rect2(150, 0, 84, 12)
+func _bar(y: float, k: String) -> void:
+	var r := Rect2(BAR.position.x, y + 1.0, BAR.size.x, BAR.size.y)
+	var m := get_viewport().get_mouse_position()
+	if drag == k:
+		if Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+			set_value(k, (m.x - r.position.x) / r.size.x)
+		else:
+			drag = ""
+			_save_settings()
+	var v := value(k)
+	var on := drag == k or r.has_point(m)
+	var cy := r.get_center().y
+	rr(Rect2(r.position.x, cy - 1.2, r.size.x, 2.4), 1, Color(1, 1, 1, 0.20))
+	rr(Rect2(r.position.x, cy - 1.2, r.size.x * v, 2.4), 1, Color(GOLD, 1.0 if on else 0.8))
+	rr(Rect2(r.position.x + r.size.x * v - 2.0, cy - 4.0, 4.0, 8.0), 1, Color(1, 1, 1) if on else Color(0.88, 0.86, 0.80))
+	at(Vector2(238, y + 2.4), 0.78)
+	tx(0, 0, str(roundi(v * 100.0)) if k != "sens" else "%.1f" % sens, H("a8a8a2"))
+	at()
+	hit(r.grow(1.5), func():
+		drag = k
+		set_value(k, (get_viewport().get_mouse_position().x - r.position.x) / r.size.x))
+
+# 화면 밝기를 셰이더에 줄 값으로
+func lift() -> float:
+	return lerpf(0.80, 1.44, bright)
 
 signal to_title
 
@@ -743,18 +863,20 @@ func load_settings() -> void:
 		sens = clampf(float(cf.get_value("mouse", "sens", 1.0)), 0.2, 3.0)
 		captions = bool(cf.get_value("sound", "captions", true))
 		soft = bool(cf.get_value("scene", "soft", false))
+		for k in vol:
+			vol[k] = clampf(float(cf.get_value("sound", k, 1.0)), 0.0, 1.0)
+		bright = clampf(float(cf.get_value("scene", "bright", 0.5)), 0.0, 1.0)
 
 func _save_settings() -> void:
 	var cf := ConfigFile.new()
 	cf.set_value("mouse", "sens", sens)
 	cf.set_value("sound", "captions", captions)
 	cf.set_value("scene", "soft", soft)
+	for k in vol:
+		cf.set_value("sound", k, vol[k])
+	cf.set_value("scene", "bright", bright)
 	if settings != "":
 		cf.save(settings)
-
-func _set_sens(d: float) -> void:
-	sens = clampf(snappedf(sens + d, 0.1), 0.2, 3.0)
-	_save_settings()
 
 func _flip(k: String) -> void:
 	set(k, not get(k))

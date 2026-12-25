@@ -65,6 +65,12 @@ func _tick() -> void:
 		g.note("[자리 튐] %s → %s" % [was_at.snapped(Vector3.ONE * 0.1), g.feet.snapped(Vector3.ONE * 0.1)])
 	was_at = g.feet
 	g.auto_in = Vector2.ZERO
+	g.auto_run = args.has("run")
+	if g.act.waiting():                      # 읽고 눌러서 넘긴다
+		tap_t += dt
+		if tap_t > float(args.get("tap", "0.5")):
+			tap_t = 0.0
+			g.act.next()
 	if args.has("to") and g.save.get("at", "") == args["to"]:
 		_end("여기까지")
 		return
@@ -90,6 +96,8 @@ func _tick() -> void:
 			g.press()
 		return
 	if "cue" in g.act and g.act.cue.has("look") and g.act.lines_on > 0 and _night(dt):
+		return
+	if _beat() == "hang" and args.has("hang") and g.goals == ["hang"] and _hang(dt):
 		return
 	if _listen(dt):
 		return
@@ -252,6 +260,25 @@ func _try(id: String, dt: float) -> bool:
 
 # 가까이에서 말하거나 다가오는 사람이 있으면 서서 본다
 var sat := false
+var tap_t := 0.0
+# 장부 걸기를 다르게 해 본다. --hang=out 은 복도에 나가서, --hang=far 는 나가서 문까지 닫고, --hang=open 은 문을 열어 둔 채 방 안에서
+func _hang(dt: float) -> bool:
+	var h := String(args["hang"])
+	var d: Door = g.act.door402
+	var out: bool = g.zone_at(g.feet) == "villa"
+	if (not out and d.want == 0.0) or (out and h == "far" and d.want > 0.0 and g.feet.z > 0.6):
+		var p: Vector3 = g.spot_at("402")
+		if g.spots["402"]["on"] and g.eye().distance_to(p) < 1.45:
+			_look(p, dt)
+			_try("402", dt)
+		else:
+			_walk(p, dt)
+		return true
+	if h != "open" and not out:
+		_walk(Vector3(6.4, 9.2, 1.2), dt)
+		return true
+	return false
+
 func _listen(dt: float) -> bool:
 	for c in g.cast:
 		var d: float = c.eye_pos().distance_to(g.eye())

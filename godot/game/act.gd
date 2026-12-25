@@ -83,22 +83,22 @@ func say(id: String, guide := false) -> void:
 		g.note("[건너뜀] " + mind.pop_front()["id"])
 
 func _mind() -> void:
-	if mind.is_empty() or lines_on > 0 or hud.clock < voice_to + 0.4 or hud.clock < line_to + 1.1 or hud.black > 0.9:
+	if mind.is_empty() or lines_on > 0 or waiting() or hud.clock < voice_to + 0.4 or hud.clock < line_to + 1.1 or hud.black > 0.9:
 		return
 	_think(mind.pop_front()["id"])
 
-# 마음속 말을 하고, 끝날 때까지 기다린다
+# 마음속 말을 하고, 누를 때까지 기다린다
 func said(id: String, more := 0.3) -> void:
 	await quiet()
 	_think(id)
-	await wait(secs(id) + more)
+	await _held(hud.say_c, id, more)
 
 func quiet() -> void:
-	await until(func(): return hud.clock >= voice_to + 0.15)
+	await until(func(): return hud.clock >= voice_to + 0.15 and not waiting())
 
 # 하던 혼잣말까지 다 할 때까지
 func minded() -> void:
-	await until(func(): return mind.is_empty() and hud.clock >= voice_to)
+	await until(func(): return mind.is_empty() and hud.clock >= voice_to and not waiting())
 
 func hear(t: String, sec := 2.4) -> void:
 	g.note("(" + t + ")")
@@ -106,16 +106,60 @@ func hear(t: String, sec := 2.4) -> void:
 		hud.hear_c = {"t": "(" + t + ")", "at": hud.clock, "until": hud.clock + sec}
 
 # 소리 내어 하는 말. from은 말하는 사람(Person)이나 소리가 나는 자리. 내 말이면 없다
+# 마주 보고 하는 말은 누를 때까지 기다렸다가 다음으로 넘어간다. 라디오나 문 너머의 소리는 저절로 넘어간다
 func line(id: String, from: Variant = null, more := 0.25) -> void:
+	await _speak(id, from, more, flow or (from != null and not from is Person))
+
+# 기다리지 않고 저절로 넘어가는 말. 인사처럼 하던 일을 막지 않는다
+func aside(id: String, from: Variant = null, more := 0.25) -> void:
+	await _speak(id, from, more, true)
+
+func _speak(id: String, from: Variant, more: float, auto: bool) -> void:
 	lines_on += 1
 	await quiet()
 	var l: Dictionary = book[id]
 	_utter(id, from)
 	hud.line_c = {"who": WHO[l["who"]], "t": l["t"], "at": hud.clock, "until": hud.clock + secs(id) + 0.35}
 	g.note(WHO[l["who"]] + ": " + l["t"])
-	await wait(secs(id) + more)
+	if auto:
+		await wait(secs(id) + more)
+	else:
+		await _held(hud.line_c, id, more, from)
 	line_to = hud.clock
 	lines_on -= 1
+
+# ---------- 누르면 다음 말로 ----------
+var flow := false                    # 급한 장면에서는 말이 저절로 넘어간다
+var turn_at := -1.0                  # 누르기를 기다리기 시작한 때 (기다리지 않으면 -1)
+var _next := false
+
+func waiting() -> bool:
+	return turn_at >= 0.0
+
+# 누른 것을 받았으면 true
+func next() -> bool:
+	if not waiting():
+		return false
+	if hud.clock - turn_at > 0.25:   # 앞의 말을 넘기려고 누른 것이 이어지지 않게
+		_next = true
+	return true
+
+func _held(c: Dictionary, id: String, more: float, from: Variant = null) -> void:
+	c["until"] = 1e9
+	c["wait"] = true
+	turn_at = hud.clock
+	_next = false
+	await until(func(): return _next)
+	turn_at = -1.0
+	c["wait"] = false
+	c["until"] = hud.clock + 0.3
+	if hud.clock < voice_to:
+		voice_to = hud.clock
+		sfx.hush_voice()
+		if from is Person:
+			from.hush()
+	hud.told += 1
+	await wait(clampf(more - 0.3, 0.05, 1.0))
 
 func task(t: String, goals := [], guide := "") -> void:
 	hud.task = {"t": t, "at": hud.clock}

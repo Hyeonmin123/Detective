@@ -463,7 +463,6 @@ func _four() -> void:
 	await lights_on()
 	sfx.bed({"indoor": -9.0, "wind": -16.0}, 1.0)
 	hang_door()
-	door402.auto = true
 	g.unlead()
 	g.seat = {"at": SEAT, "to": Vector3(5.05, FLOOR, -4.7), "yaw": SEE, "lim": 1.6, "k": 0.0}
 	g.free = true
