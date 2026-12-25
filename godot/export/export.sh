@@ -11,14 +11,14 @@ SRC=${TPL:-$T}/windows_release_x86_64.exe
 [ -n "$TPL" ] && node ../art/exe_icon.mjs "$SRC" export/icon.ico "$T/windows_release_x86_64.exe"
 for f in data/*.json; do python3 -m json.tool "$f" >/dev/null; done
 "$G" --headless --path . --import >/dev/null 2>&1 || true
-"$G" --headless --path . --export-release windows "$B/windows/1.exe"
-"$G" --headless --path . --export-release macos "$B/macos/1.zip"
-"$G" --headless --path . --export-release linux "$B/linux/1.x86_64"
-(cd "$B/macos" && unzip -q 1.zip && rm 1.zip)
+"$G" --headless --path . --export-release windows "$B/windows/세.exe"
+"$G" --headless --path . --export-release macos "$B/macos/app.zip"
+"$G" --headless --path . --export-release linux "$B/linux/se.x86_64"
+(cd "$B/macos" && unzip -q app.zip && rm app.zip)
 for p in windows macos linux; do
 	cp export/읽어보세요.txt "$B/$p/"; mkdir "$B/$p/사용조건"
 	cp export/Godot_*.txt "$B/$p/사용조건/"; cp export/Rocketbox_LICENSE.txt "$B/$p/사용조건/Rocketbox_MIT.txt"; cp fonts/OFL_IBMPlex.txt "$B/$p/사용조건/IBMPlexSansKR_OFL.txt"; cp game/fonts/OFL_*.txt "$B/$p/사용조건/"
-	python3 - "$B/$p" "$B/1_$p.zip" <<'PY'
+	python3 - "$B/$p" "$B/se_$p.zip" <<'PY'
 # zip 명령은 한글 이름에 UTF-8 표시를 안 남겨 윈도우에서 깨진다. 파이썬은 남긴다 (실행 권한도 지킨다)
 import os, sys, zipfile
 src, out = sys.argv[1:]

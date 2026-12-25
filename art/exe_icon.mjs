@@ -11,9 +11,9 @@ for (const g of groups.length ? groups : [{ id: 1, lang: 1033 }])
 const old = RE.Resource.VersionInfo.fromEntries(res.entries);
 const vi = old[0] ?? RE.Resource.VersionInfo.createEmpty();
 const lang = vi.getAllLanguagesForStringValues()[0] ?? { lang: 1042, codepage: 1200 };
-vi.setStringValues(lang, { ProductName: '1', FileDescription: '1', InternalName: '1', OriginalFilename: '1.exe', CompanyName: '', LegalCopyright: '' });
-vi.setFileVersion(0, 1, 0, 0, lang.lang);
-vi.setProductVersion(0, 1, 0, 0, lang.lang);
+vi.setStringValues(lang, { ProductName: '세', FileDescription: '세', InternalName: '세', OriginalFilename: '세.exe', CompanyName: '', LegalCopyright: '' });
+vi.setFileVersion(0, 9, 0, 0, lang.lang);
+vi.setProductVersion(0, 9, 0, 0, lang.lang);
 vi.outputToResourceEntries(res.entries);
 res.outputResource(exe);
 fs.writeFileSync(out, Buffer.from(exe.generate()));

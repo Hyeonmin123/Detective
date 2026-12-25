@@ -101,10 +101,9 @@ cd art && npm install && cd ..
 GODOT=godot TPL=받은곳/templates godot/export/export.sh
 ```
 
-`TPL`은 Godot 4.3-stable의 export templates(.tpz)를 푼 폴더다. 저장소 맨 위 `build/`(커밋하지 않는다)에 `1_windows.zip`, `1_macos.zip`, `1_linux.zip`이 생긴다. 안내문(`export/읽어보세요.txt`)과 Godot, 글꼴의 사용 조건이 함께 들어간다. 윈도우판의 아이콘은 `art/exe_icon.mjs`가 틀에 미리 넣는다. 서명은 하지 않아서 윈도우와 맥에서 처음 켤 때 경고가 뜬다.
+`TPL`은 Godot 4.3-stable의 export templates(.tpz)를 푼 폴더다. 저장소 맨 위 `build/`(커밋하지 않는다)에 `se_windows.zip`, `se_macos.zip`, `se_linux.zip`이 생긴다. 안내문(`export/읽어보세요.txt`)과 Godot, 글꼴의 사용 조건이 함께 들어간다. 윈도우판의 아이콘은 `art/exe_icon.mjs`가 틀에 미리 넣는다. 서명은 하지 않아서 윈도우와 맥에서 처음 켤 때 경고가 뜬다.
 
 - 켜면 창을 화면에 들어가는 가장 큰 정수 배(320×240의 몇 배)로 맞춘다.
-- 나온 파일도 클릭 점검을 돌릴 수 있다: `1.x86_64 -- --play=끝까지 --playout=/절대경로`
 
 ## 어떻게 이어지나
 
