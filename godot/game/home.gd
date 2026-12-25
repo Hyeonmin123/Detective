@@ -115,6 +115,21 @@ func swing(leaf_: String, h: Vector3, ang: float) -> Callable:
 		if is_instance_valid(n):
 			n.global_transform = Transform3D(Basis(), h) * Transform3D(Basis(Vector3.UP, ang * k), Vector3.ZERO) * Transform3D(Basis(), -h) * o
 
+# 복도 끝의 미닫이 창을 옆으로 밀어 연다 (층)
+func hall_window(floor_: int, on := true, sec := 0.9) -> void:
+	var n: Node3D = g.place.find("WIN_%d" % floor_)
+	if not n.has_meta("pane"):
+		n.set_meta("pane", n.position)
+	var a: Vector3 = n.position
+	var b: Vector3 = n.get_meta("pane") + (Vector3(0.0, 0.0, 0.41) if on else Vector3.ZERO)
+	if sec <= 0.0:
+		n.position = b
+		return
+	sfx.play("window_up", -5.0, Vector3(10.3, 1.4 + 2.7 * (floor_ - 1), 0.75), "Hall")
+	await slide(0.0, 1.0, sec, func(k):
+		if is_instance_valid(n):
+			n.position = a.lerp(b, k))
+
 # 1층 유리문 한 짝을 밖으로 여닫는다
 func _glass(a: float, b: float, sec: float) -> void:
 	var l: Node3D = g.place.find("GLASS_L")

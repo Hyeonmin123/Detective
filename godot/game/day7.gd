@@ -36,8 +36,7 @@ func d7(_first: bool) -> void:
 	cue = {}
 	# 창밖으로 골목이 보이는데 아무 소리도 나지 않는다
 	await do_("win", WINDOW, "창문 열기", "창문 열고 골목 내려다보기", "", 0.35, 2.1)
-	sfx.play("window_up", -5.0, WINDOW, "Hall")
-	await wait(0.6)
+	await hall_window(4)
 	sfx.bed({}, 1.4)
 	cue = {"look": WINDOW + Vector3(0.0, -0.15, 0.0)}
 	await wait(2.2)

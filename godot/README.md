@@ -27,7 +27,7 @@ cd art && npm install && node export_se.mjs
 | `game/person.gd` | 사람의 걸음(평지, 계단), 고개, 입, 앉기, 손에 든 것 |
 | `game/hands.gd`, `penhand.gd` | 내 손. `g.arms.do("palm", 자리)`처럼 부르면 그 자리로 뻗는다. 장부에 적을 때는 펜을 쥔 손이 글자를 따라간다 |
 | `game/hud.gd` | 자막, 할 일, 처음 화면, 멈춤, 설정, 계약서 |
-| `game/air.gd` | 장소 소리. 장소마다 형광등, 냉장고, 텔레비전, 바람을 놓고 문이 닫히면 멀어지게 한다. `sfx.cut_air(true)`로 한꺼번에 끊는다 |
+| `game/air.gd` | 장소 소리. 장소마다 텔레비전과 바람을 놓고 문이 닫히면 멀어지게 한다. 형광등, 냉장고, 보일러처럼 웅웅거리는 소리는 넣지 않는다 [확정 2026-12-25]. `sfx.cut_air(true)`로 한꺼번에 끊는다 |
 | `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가, `game/voice/`의 목소리는 `art/voice/`가 만든다 |
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
 

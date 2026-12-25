@@ -53,12 +53,12 @@ func d4(_first: bool) -> void:
 	await glide(b, Transform3D(Basis(Vector3.UP, 0.2), Vector3(9.55, 0.0, 1.0)), 0.5)
 	sfx.play("put_hard", -10.0, Vector3(9.6, 0.1, 1.1), "Hall")
 	await do_("win", Vector3(10.3, 1.45, 0.75), "창문 열기", "옆 창문 열어 보기", "", 0.3, 2.1)
-	sfx.play("window_up", -5.0, Vector3(10.3, 1.4, 0.75), "Hall")
-	await wait(0.7)
+	hall_window(1)
+	await wait(0.12)
 	g.place.outside.sink(HIGH)                     # 1층 창밖의 골목이 4층 높이만큼 아래에 있다
 	sfx.bed({"indoor": -8.0, "wind": -3.0}, 0.8)
-	await wait(0.8)
-	cue = {"look": Vector3(10.3, 1.35, 0.75)}
+	await wait(1.4)
+	cue = {"look": Vector3(10.3, 1.35, 0.55)}
 	await said("d4_me4", 0.6)
 	cue = {}
 	moon_.eyes_on = me
@@ -121,6 +121,7 @@ func d4_302(first: bool) -> void:
 		past_rows(4)
 		g.place.find("MINE").visible = false
 		g.place.outside.sink(HIGH)
+		hall_window(1, true, 0.0)
 		add("BoxClosed", Transform3D(Basis(Vector3.UP, 0.2), Vector3(9.55, 0.0, 1.0)), 1)
 		await _moon_down()
 		g.feet = g.place.ground(Vector3(7.6, 0, 3.2))

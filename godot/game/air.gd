@@ -21,7 +21,7 @@ func _list() -> Array:
 		"alley":
 			out.append(["tv", "tv", Vector3(3.6, 4.4, -5.0), 7.0, 1.3, "Wall", 0.98, "", "out"])          # 골목 어느 집 이층 창문
 		"alley_day":
-			out.append(["dryer", "dryer", Vector3(6.4, 1.0, 3.9), 13.0, 1.6, "Room", 1.0, "", "laundry"])
+			out.append(["dryer", "dryer", Vector3(6.4, 1.0, 3.9), 5.0, 1.6, "Room", 1.0, "", "laundry"])
 	return out
 
 func enter(p: Place) -> void:

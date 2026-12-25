@@ -75,6 +75,8 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	g.place.use_floor("villa_all")
 	if g.place.outside:
 		g.place.outside.sink(0.0)            # 넷째 날 1층 창밖을 되돌린다
+	for i in 4:
+		hall_window(i + 1, false, 0.0)
 	for q in ["down", "parcel"]:             # 앞 장면에서 막아 둔 길을 튼다
 		g.place.gate(q, false)
 	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4]]:
