@@ -422,10 +422,14 @@ func stairs(first: bool) -> void:
 	g.spot("402", Vector3(6.17, 9.1, 0.05), "열쇠로 열기", 1.6, 0.16, 8.0)
 	g.spots["402"]["on"] = false
 	task("402호로 올라가기", ["up", "402"])
+	if g.wordless:
+		hall_air()
 	isul = await g.bring("isul", Vector3(-3.0, 6.75, 2.2), -PI / 2)
 	isul.visible = false
 	isul.step_snd = "step_floor"
-	isul.step_db = -13.0                  # 위층 바닥 너머에서는 희미하게
+	isul.step_db = -13.0 if not g.wordless else -5.0       # 위층 바닥 너머에서는 희미하게
+	if g.wordless:
+		isul.foot.connect(isul_moves)
 	await until(func(): return g.feet.y > 1.5)
 	g.unspot("up")
 	g.lit(null)
@@ -436,10 +440,13 @@ func stairs(first: bool) -> void:
 	g.spots["402"]["on"] = true
 	g.goals = ["402"]
 	await until(func(): return g.feet.y > 7.6 and g.feet.x > 0.5)
+	if g.wordless:
+		sfx.play("breath1", -5.0)          # 4층까지 올라와 숨을 내쉰다
 	task("402호 문 열기", ["402"], "stairs_me3")
 	await press("402")
 	done()
 	g.unspot("402")
+	g.pocket = false
 	g.arms.do("key", Vector3(6.17, 9.06, 0.05))
 	sfx.play("keys", -8.0)
 	await wait(0.7)
@@ -475,20 +482,75 @@ func meet() -> void:
 	await until(func(): return absf(g.feet.y - isul.at.y) < 1.5 and me().distance_to(isul.eye_pos()) < 2.05 and isul.at.z > 3.6)
 	met = true
 	isul.stop()
-	isul.step_db = -8.0
+	isul.step_db = -8.0 if not g.wordless else -3.0
 	isul.eyes_on = me
 	g.lit(isul, 0.85)
+	if g.wordless:                        # 나를 보고 숨을 들이쉰다. 그리고 건물의 소리가 모두 멎는다
+		sfx.play("rail", -16.0, isul.hand_pos("L"), "Hall")
+		await wait(0.35)
+		breath("isul_in", isul)
+		await wait(0.75)
+		sfx.cut_air(true, 0.05)
 	await wait(0.6)
 	await line("stairs_i1", isul, 0.4)
 	await line("stairs_n1")
 	isul.feel({"mouth_down": 0.35, "brow_sad": 0.5})
+	if g.wordless:
+		sfx.play("rustle", -9.0, isul.at + Vector3(0, 1.0, 0), "Hall")
 	await wait(0.4)
 	await line("stairs_i2", isul, 0.3)
 	isul.feel({"mouth_down": 0.35})
 	isul.eyes_on = null
 	leave_isul()
 	await wait(1.0)
+	if g.wordless:
+		breath("isul_out", isul)
+		sfx.cut_air(false, 6.0)
 	say("stairs_me2")
+
+# ---------- 계단의 소리 [제안, g.wordless] ----------
+# 층마다 형광등이 울고, 계단참 창으로 바람이 들고, 201호 문 너머에서 텔레비전이 떠든다
+func hall_air() -> void:
+	g.step_gain = 8.0
+	g.pocket = true
+	sfx.bed({"indoor": -9.0, "wind": -16.0}, 1.0)
+	for n in 4:
+		sfx.near("h_tube%d" % n, "tube", Vector3(0.65, 2.7 * n + 2.45, 3.3), 1.0, 0.9, "Hall", [1.0, 0.985, 1.012, 0.994][n])
+		if n < 3:
+			sfx.near("h_gust%d" % n, "wind", Vector3(-3.1, 2.7 * n + 2.3, 3.3), 1.0, 1.0, "Wall")
+	sfx.near("h_tube5", "tube", Vector3(4.0, 2.45, 0.8), 0.0, 0.9, "Hall", 1.006)
+	sfx.near("h_tube6", "tube", Vector3(3.4, 10.55, 0.8), 0.0, 0.9, "Hall", 0.988)
+	sfx.near("h_tube7", "tube", Vector3(7.6, 10.55, 0.8), 0.0, 0.9, "Hall", 1.004)
+	await until(func(): return g.feet.y > 0.25)
+	sfx.play("pipe", -7.0, Vector3(0.3, 2.4, 1.2), "Wall")          # 위층에서 내린 물이 벽 속으로 내려간다
+	await until(func(): return g.feet.y > 1.2)
+	sfx.near("h_tv", "tv", Vector3(2.35, 3.8, 0.0), -30.0, 1.6, "Wall")
+	sfx.nears["h_tv"].seek(0.0)          # 2층에 올라설 때 말소리가 나고 있게
+	_tv()
+
+# 텔레비전은 2층에서만 들리고 한 층만 벗어나도 멀어진다
+func _tv() -> void:
+	while sfx.nears.has("h_tv"):
+		var p: AudioStreamPlayer3D = sfx.nears["h_tv"]
+		p.set_meta("db", 9.0 - 7.0 * maxf(0.0, absf(g.feet.y - 2.7) - 0.5))
+		p.volume_db = float(p.get_meta("db")) + sfx.fx_db + sfx.air
+		await tick()
+
+func hall_off() -> void:
+	g.step_gain = 0.0
+	g.pocket = false
+	for k in sfx.nears.keys():
+		if String(k).begins_with("h_"):
+			sfx.hush_near(k)
+
+# 이설이 걸을 때: 옷이 스치고 난간에 손이 닿는다
+var _isul_n := 0
+func isul_moves(at: Vector3) -> void:
+	_isul_n += 1
+	if _isul_n % 2 == 0:
+		sfx.play("rustle", -9.0, at + Vector3(0, 1.0, 0), "Hall")
+	if _isul_n % 7 == 3:
+		sfx.play("rail", -19.0, at + Vector3(0, 0.9, 0), "Hall")
 
 var met := false
 
@@ -505,7 +567,7 @@ func leave_isul() -> void:
 	await isul.go(g.place.ground(Vector3(0.55, 5.4, 2.9)), 0.85)
 	g.place.gate("up4", false)
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 2.5)), 0.85)
-	isul.step_db = -13.0
+	isul.step_db = -13.0 if not g.wordless else -5.0
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 4.0)), 0.85)
 	for p in [Vector3(0.55, 2.7, 4.0), Vector3(0.55, 2.7, 2.9), Vector3(-2.72, 1.35, 2.5), Vector3(-2.72, 1.35, 4.0), Vector3(0.6, 0.0, 4.0), Vector3(9.55, 0.0, 3.3)]:
 		await isul.go(g.place.ground(p), 0.95)
@@ -515,14 +577,18 @@ func leave_isul() -> void:
 	await wait(0.35)
 	isul_gone = true
 	_glass(0.0, 1.0, 0.7)
-	sfx.play("glass_open", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	sfx.play("glass_open", -9.0 if not g.wordless else -2.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	if g.wordless:
+		sfx.bed({"indoor": -9.0, "wind": -1.0}, 0.5)          # 문이 열린 동안 바람이 계단을 타고 올라온다
 	await wait(0.6)
 	isul.reach("R", 0.0)
 	await isul.go(g.place.ground(Vector3(10.95, 0.0, 3.3)), 0.95)
 	g.send_off(isul)
 	_glass(1.0, 0.0, 0.8)
 	await wait(0.6)
-	sfx.play("glass_shut", -9.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	sfx.play("glass_shut", -9.0 if not g.wordless else -1.0, Vector3(10.3, 1.1, 3.3), "Hall")
+	if g.wordless:
+		sfx.bed({"indoor": -9.0, "wind": -16.0}, 0.4)
 
 var isul_gone := false
 
@@ -573,6 +639,9 @@ func room(first: bool) -> void:
 	if not did.has("light"):
 		await press("light")
 	sfx.play("switch", -12.0, SWITCH)
+	if g.wordless:
+		hall_off()
+		sfx.bed({"indoor": -3.0, "wind": -14.0}, 1.0)
 	room_light(true)
 	g.unspot("light")
 	done()

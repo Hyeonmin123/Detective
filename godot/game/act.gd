@@ -44,6 +44,8 @@ func press(id: String) -> void:
 # 대사는 art/voice/lines.json에 적고 이름으로 부른다. 다른 사람의 목소리와 함께 game/voice에 담긴다 (art/voice/make.py)
 const WHO := {"me": "나", "clerk": "점원", "bae": "관리인", "isul": "이설", "taeo": "태오", "moon": "문 씨", "mom": "엄마", "han": "남학생", "new": "새 세입자", "radio": "라디오", "bus": "안내 방송"}
 var book: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/lines.json"))
+# 말할 때 문장 대신 나는 짧은 소리 (art/voice/short.py). lines.json의 "s"가 그 이름이다
+var book_s: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://game/voice/short.json"))
 var mind: Array = []                 # 차례를 기다리는 혼잣말 [{id, guide}]
 var voice_to := 0.0                  # 지금 나오는 말이 끝나는 때
 var line_to := 0.0                   # 마지막 대화가 끝난 때
@@ -52,13 +54,23 @@ var lines_on := 0
 static func read_time(t: String) -> float:
 	return clampf(1.3 + t.length() * 0.085, 1.9, 6.0)
 
+# 문장을 읽어 주는 사람인지. g.wordless면 라디오와 안내 방송만 읽는다
+func aloud(id: String) -> bool:
+	return not g.wordless or book[id]["who"] in ["radio", "bus"]
+
 func secs(id: String) -> float:
+	if not aloud(id):
+		return read_time(book[id]["t"])
 	return book[id].get("sec", read_time(book[id]["t"]))
 
 func _utter(id: String, from: Variant) -> void:
 	var l: Dictionary = book[id]
 	voice_to = hud.clock + secs(id)
 	if l["who"] == "me":          # 내 말과 혼잣말은 글로만 나온다
+		return
+	if not aloud(id):
+		if l.has("s"):
+			breath(l["s"], from)
 		return
 	if not l.has("sec"):
 		g.note("[목소리 없음] " + id)
@@ -70,6 +82,12 @@ func _utter(id: String, from: Variant) -> void:
 	if from is Person:
 		from.voice = l["env"]
 		from.voice_t = 0.0
+
+# 숨이나 짧은 소리 하나
+func breath(n: String, from: Person) -> void:
+	sfx.speak("s_" + n, from.mouth_pos, "Hall" if g.zone_at(g.feet) in ["villa", "basement"] else "Room", 0.0)
+	from.voice = book_s[n]["env"]
+	from.voice_t = 0.0
 
 func _think(id: String) -> void:
 	_utter(id, null)

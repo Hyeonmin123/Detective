@@ -19,6 +19,8 @@ var fx_db := 0.0                      # 설정에서 정한 크기: 말소리 �
 var voice_db := 0.0                   # 말소리
 var vox3: AudioStreamPlayer3D         # 목소리: 말하는 사람의 입에서 들린다. 내 말은 소리가 없다
 var vox_at: Variant = null            # 목소리가 나는 자리 (Vector3나 Callable)
+var air := 0.0                        # 장소 소리(bed, near) 전체를 줄인 만큼 (dB)
+var _air := [0.0, 0.0]                # [목표, 빠르기]
 
 func _ready() -> void:
 	for n in ["Room", "Hall", "Out"]:
@@ -153,7 +155,7 @@ func bed(d: Dictionary, sec := 1.5) -> void:
 			beds[n][1] = -80.0
 			beds[n][2] = 45.0 / maxf(sec, 0.05)
 
-func near(id: String, n: String, at: Vector3, db: float, unit := 1.0) -> void:
+func near(id: String, n: String, at: Vector3, db: float, unit := 1.0, bus := "Room", pitch := 1.0) -> void:
 	hush_near(id)
 	var s: AudioStreamOggVorbis = (get_stream(n) as AudioStreamOggVorbis).duplicate()
 	s.loop = true
@@ -163,7 +165,8 @@ func near(id: String, n: String, at: Vector3, db: float, unit := 1.0) -> void:
 	p.set_meta("db", db)
 	p.unit_size = unit
 	p.position = at
-	p.bus = "Room"
+	p.bus = bus
+	p.pitch_scale = pitch
 	p.play(randf() * s.get_length())
 	nears[id] = p
 
@@ -178,6 +181,12 @@ func volumes(all: float, voice: float, fx: float) -> void:
 
 static func _db(v: float) -> float:
 	return -80.0 if v <= 0.0 else 20.0 * log(v) / log(10.0) * 1.6
+
+# 장소 소리를 뚝 끊거나(on) 천천히 되돌린다
+func cut_air(on: bool, sec: float) -> void:
+	if not on:
+		air = maxf(air, -30.0)
+	_air = [-34.0 if on else 0.0, (34.0 if on else 30.0) / maxf(sec, 0.02)]
 
 func hush_near(id := "") -> void:
 	for k in nears.keys():
@@ -208,11 +217,15 @@ var _cut: Tween
 func _process(delta: float) -> void:
 	if vox3.playing and vox_at is Callable and vox_at.is_valid() and (vox_at.get_object() as Node).is_inside_tree():
 		vox3.position = vox_at.call()
+	if air != _air[0]:
+		air = move_toward(air, _air[0], delta * _air[1])
+		for k in nears:
+			nears[k].volume_db = float(nears[k].get_meta("db")) + fx_db + air
 	for n in beds.keys():
 		var b: Array = beds[n]
 		var p: AudioStreamPlayer = b[0]
 		b[3] = move_toward(b[3], b[1], delta * b[2])
-		p.volume_db = b[3] + fx_db
+		p.volume_db = b[3] + fx_db + air
 		if b[3] <= -75.0:
 			p.queue_free()
 			beds.erase(n)

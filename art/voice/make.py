@@ -33,7 +33,7 @@ def finish(x, sr, who):
     top = 10 ** (-2 / 20); m = np.abs(x); o = m > top * 0.7; x[o] = np.sign(x[o]) * top * (0.7 + 0.3 * np.tanh((m[o] / top - 0.7) / 0.3)); return x
 os.makedirs(dst, exist_ok=True); out = {}; only = sys.argv[1:]; was = json.load(open(f'{dst}/lines.json')) if only else {}
 for l in json.load(open(f'{here}/lines.json')):
-    i, who = l['id'], l['who']; o = {'who': who, 't': l['t']}
+    i, who = l['id'], l['who']; o = {'who': who, 't': l['t']} | ({'s': l['s']} if 's' in l else {})
     if i in was and i not in only and 'sec' in was[i]: o['sec'], o['env'] = was[i]['sec'], was[i]['env']
     elif who != 'me' and os.path.exists(f'{here}/take/{i}.flac') and '--text' not in only:
         x, sr = sf.read(f'{here}/take/{i}.flac'); q = len(x) / sr; x = finish(x, sr, who) * 10 ** (QUIET.get(i, 0) / 20)
@@ -42,5 +42,5 @@ for l in json.load(open(f'{here}/lines.json')):
     out[i] = o
 for f in os.listdir(dst):
     k = f.split('.')[0]
-    if k != 'lines' and 'sec' not in out.get(k, {}): os.remove(f'{dst}/{f}')
+    if k not in ('lines', 'short') and not k.startswith('s_') and 'sec' not in out.get(k, {}): os.remove(f'{dst}/{f}')
 json.dump(out, open(f'{dst}/lines.json', 'w'), ensure_ascii=False, indent=0); print(len(out), '줄 가운데 목소리', sum('sec' in o for o in out.values()))

@@ -3,6 +3,7 @@
 # list.json: {"raw": {이름: [모음, 파일]}, "cut": {이름: [raw, [[시작,끝],...], 종류, {다듬기}]}}
 #   종류 one: 한 번 나는 소리(여러 번 자르면 이름0, 이름1 …)  loop: 이어지는 소리(끝을 처음과 겹쳐 잇는다)
 #   다듬기 db: 가장 큰 곳(one)이나 평균(loop)의 크기, hp/lp: 낮은/높은 소리 깎기, out: 끝을 흐리는 시간, in: 처음을 흐리는 시간, pre: 앞에 더 남길 시간
+#   tone: 늘 같은 높이로 우는 소리만 남기고 사이의 잡음을 이만큼(dB) 줄인다 (형광등)
 import json, sys, os
 import numpy as np, soundfile as sf
 from scipy.signal import butter, sosfiltfilt, resample_poly
@@ -25,6 +26,9 @@ for name, (s, cuts, kind, o) in L['cut'].items():
     if only and name not in only: continue
     for i, (a, b) in enumerate(cuts):
         pre = o.get('pre', 0.012) if kind == 'one' else 0; x = src(s)[int(max(0, a - pre) * R):int(b * R)].copy(); x = filt(x, o.get('hp', 70), o.get('lp', 0))
+        if o.get('tone'):
+            X = np.fft.rfft(x); m = 20 * np.log10(np.abs(X) + 1e-9); w = max(3, int(60 * len(x) / R)); k = np.array([np.percentile(m[i:i + w], 60) for i in range(0, len(m), w)]); base = np.interp(np.arange(len(m)), np.arange(len(k)) * w + w / 2, k)
+            keep = np.convolve((m > base + 17).astype(float), np.ones(9), 'same') > 0; x = np.fft.irfft(X * np.where(keep, 1, 10 ** (-o['tone'] / 20)), len(x))
         if kind == 'one':
             fi = int(o.get('in', 0.004) * R); fo = min(len(x) // 2, int(o.get('out', 0.05) * R)); x[:fi] *= np.linspace(0, 1, fi); x[-fo:] *= np.cos(np.linspace(0, np.pi / 2, fo)) ** 2
             x *= 10 ** (o.get('db', -3) / 20) / (np.abs(x).max() + 1e-9)

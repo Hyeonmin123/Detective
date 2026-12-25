@@ -73,6 +73,10 @@ var _arm_l := -1
 var mood_now := {}
 var _zone_k := -1.0
 var _zone := ""
+var wordless := false                # 다른 사람의 말도 글로만 나오고 짧은 숨소리만 난다 [제안, --short로 켠다]
+var step_gain := 0.0                 # 내 발소리를 키우는 만큼 (dB)
+var pocket := false                  # 주머니에 열쇠가 있다. 걸을 때 짤랑거린다
+var _nth := 0
 var log_on := false
 var logs: Array = []
 var steps_on := true
@@ -97,6 +101,7 @@ func _ready() -> void:
 			var kv := a.substr(2).split("=", true, 1)
 			_args[kv[0]] = kv[1] if kv.size() > 1 else "1"
 	log_on = _args.has("auto") or _args.has("log")
+	wordless = _args.has("short")
 	var env := WorldEnvironment.new()
 	env.environment = Environment.new()
 	env.environment.background_mode = Environment.BG_COLOR
@@ -733,7 +738,12 @@ func _footstep() -> void:
 		"basement": sfx.play("step_road", -18.0, null, "Hall", 0.92)
 		"office": sfx.play("step_floor", -17.0)
 		_:
-			sfx.play("step_stair" if feet.x < -0.1 else "step_shoe", -20.0 if feet.x < -0.1 else -21.0, null, "Hall")
+			sfx.play("step_stair" if feet.x < -0.1 else "step_shoe", (-20.0 if feet.x < -0.1 else -21.0) + step_gain, null, "Hall")
+	if pocket:
+		_nth += 1
+		sfx.play("rustle", -17.0 if _nth % 2 else -21.0)
+		if _nth % 3 == 0:
+			sfx.play("pocket", -23.0)
 
 func _basis() -> Basis:
 	return Basis.from_euler(Vector3(pitch, yaw, 0))

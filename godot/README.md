@@ -30,7 +30,7 @@ cd art && npm install && node export_se.mjs
 | `game/sfx.gd` | 소리. `game/snd/`의 파일은 `art/sound_se/cut.py`가, `game/voice/`의 목소리는 `art/voice/`가 만든다 |
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
 
-- 대사는 `art/voice/lines.json`에 적고 `say("bus_me1")`, `line("office_b1", bae)`처럼 이름으로 부른다. 글을 고치면 `art/voice/act.json`의 말투도 고치고 `read.py`, `make.py` 차례로 그 줄만 다시 만든다. 내 말(`me`)은 목소리 없이 자막만 나온다.
+- 대사는 `art/voice/lines.json`에 적고 `say("bus_me1")`, `line("office_b1", bae)`처럼 이름으로 부른다. 글을 고치면 `read.py`, `make.py` 차례로 그 줄만 다시 만든다. `--short`를 붙여 실행하면 라디오와 안내 방송 말고는 문장을 읽지 않고, `lines.json`의 `s`에 적은 짧은 숨소리(`art/voice/short.py`)만 난다 [제안, 지금은 계단 장면만]. 내 말(`me`)은 목소리 없이 자막만 나온다.
 - 화면을 이끄는 것(`g.lead`)은 냉장고 앞 놀람 몇 초에만 쓴다. 나머지는 늘 `g.free = true`로 두고, 할 일과 혼잣말로 이끈다.
 - 장소 모델을 고치면 바닥도 다시 뽑는다: `godot --headless --path godot -s game/dev/walk.gd -- villa`
 - 「세」의 글꼴: 제목과 계약서는 Nanum Myeongjo, 손으로 쓴 이름은 Nanum Pen Script. 둘 다 SIL OFL 1.1이고 조건은 `game/fonts/`에 있다.

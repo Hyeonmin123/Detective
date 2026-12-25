@@ -71,6 +71,10 @@ func _tick() -> void:
 		if tap_t > float(args.get("tap", "0.5")):
 			tap_t = 0.0
 			g.act.next()
+	if args.has("peek") and g.feet.y > 2.6 and g.feet.y < 2.8 and g.feet.x > 0.2 and peek_t < float(args["peek"]):          # 2층에서 텔레비전 소리가 나는 문을 돌아본다
+		peek_t += dt
+		_look(Vector3(2.5, 3.7, 0.0), dt, 0.9)
+		return
 	if args.has("to") and g.save.get("at", "") == args["to"]:
 		_end("여기까지")
 		return
@@ -245,7 +249,19 @@ func _walk(p: Vector3, dt: float) -> void:
 		far = way[i]
 	var see := far if g.feet.distance_to(far) > 0.5 else p
 	var up := clampf(see.y - g.feet.y, -0.8, 0.8)
-	_look(Vector3(see.x, g.eye().y - 0.14 + up * 0.22, see.z), dt, 0.75)
+	if args.has("gaze") and g.zone_at(g.feet) == "villa":          # 영상용: 모퉁이를 돌기 전에 다음 계단 쪽을 올려다본다
+		var left := 2.9
+		var at: Vector3 = g.feet
+		for q: Vector3 in way:
+			var s: float = at.distance_to(q)
+			if s >= left:
+				at = at.lerp(q, left / s)
+				break
+			left -= s
+			at = q
+		_look(at + Vector3(0, 1.30, 0), dt, 0.95)
+	else:
+		_look(Vector3(see.x, g.eye().y - 0.14 + up * 0.22, see.z), dt, 0.75)
 	for d: Door in g.doors.values():                      # 열린 문짝을 돌아간다
 		if d.k > 0.03 and absf(d.a0.y - g.feet.y) < 1.2:
 			var h2 := Vector2(d.hinge.x, d.hinge.z)
@@ -281,6 +297,7 @@ func _try(id: String, dt: float) -> bool:
 # 가까이에서 말하거나 다가오는 사람이 있으면 서서 본다
 var sat := false
 var wrongs := 0
+var peek_t := 0.0
 var tap_t := 0.0
 # 장부 걸기를 다르게 해 본다. --hang=out 은 복도에 나가서, --hang=far 는 나가서 문까지 닫고, --hang=open 은 문을 열어 둔 채 방 안에서
 func _hang(dt: float) -> bool:
