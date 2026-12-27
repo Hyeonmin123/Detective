@@ -1593,8 +1593,10 @@ func hang_up() -> void:
 # 방으로 들어가 문을 닫을 때까지
 func close_up() -> void:
 	var was := ""
+	var in_ := false
 	while true:
-		var in_: bool = g.zone_at(g.feet) == "room402" and g.feet.z < -0.5
+		# 스위치 앞은 문 바로 안쪽이다. 문이 닫혀 있으면 거기 서 있어도 방 안이고, 한번 들어왔으면 문턱을 넘어야 나간 것이다
+		in_ = g.zone_at(g.feet) == "room402" and (in_ or g.feet.z < -0.5 or door402.k == 0.0)
 		if in_ and door402.want == 0.0:
 			break
 		if not g.spots.has("402"):
