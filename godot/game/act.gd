@@ -205,6 +205,8 @@ func unask() -> void:
 func fade(to: float, sec: float) -> void:
 	var a: float = hud.black
 	var k := 0.0
+	if to < 1.0:
+		hud.busy_t = ""
 	while k < 1.0:
 		k = minf(1.0, k + (await tick()) / maxf(sec, 0.01))
 		hud.black = lerpf(a, to, k)

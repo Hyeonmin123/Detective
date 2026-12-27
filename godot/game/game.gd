@@ -166,14 +166,17 @@ func _ready() -> void:
 		Keep.dir = _args.get("savedir", "")
 	else:
 		_fit_window()
-	hud.busy_t = "" if boot.begins_with("again:") else "불러오는 중"
+	var back := boot.begins_with("again:")          # 붙잡혀서 그 시각으로 되돌아가는 참이다
+	hud.busy_t = "다시 세 시" if back else "불러오는 중"
 	await get_tree().process_frame
 	await get_tree().process_frame
 	# 셰이더는 여기서 먼저 만들어 둔다 (읽는 일꾼과 겹치지 않게)
 	PS1.convert(StandardMaterial3D.new())
 	PS1.convert(StandardMaterial3D.new(), true)
-	_want(["res://se/place/props.glb"] + Place.files("alley") + Place.files("bus"))
-	for p in ["clerk", "bae", "isul", "taeo"]:
+	_want(["res://se/place/props.glb"])
+	if not back:                              # 복도로 바로 돌아갈 때는 골목과 버스를 기다리지 않는다
+		_want(Place.files("alley") + Place.files("bus"))
+	for p in ["isul", "taeo", "lord"] if back else ["clerk", "bae", "isul", "taeo"]:
 		_want(["res://se/people/%s.glb" % p])
 	_want(Place.files("villa") + [Outside.file("night")])
 	_act(0)
@@ -196,10 +199,9 @@ func _ready() -> void:
 		add_child(sh)
 		sh.setup(self, _args)
 		return
-	if boot.begins_with("again:"):          # 붙잡혀서 그 시각으로 되돌아간다
+	if back:
 		var b1 := boot
 		boot = ""
-		hud.busy_t = ""
 		start(b1)
 		return
 	if boot != "" or _args.has("at"):
@@ -510,7 +512,6 @@ func bring(k: String, at: Vector3, y: float) -> Person:
 	q.hand_to.clear()
 	q.wave = 0.0
 	q.palm = 0.0
-	q.stoop = 0.0
 	q.stoop = 0.0
 	q.talk = 0.0
 	q.set_layer(8)

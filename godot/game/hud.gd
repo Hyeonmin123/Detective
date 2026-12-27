@@ -149,8 +149,11 @@ func _draw() -> void:
 		_draw_prompt()
 	_draw_big()
 	if busy_t != "":
-		at(Vector2(160, 214), SM)
-		txc(0, 0, busy_t, Color(1, 1, 1, 0.35 + 0.2 * sin(clock * 3.0)), 7)
+		if busy_t.begins_with("다시"):          # 붙잡혀서 되돌아가는 동안에는 '둘째 밤'처럼 가운데에 쓴다
+			tf(MJ, 160, 122, busy_t, 11.0, Color(0.86, 0.85, 0.82, 0.9), 1)
+		else:
+			at(Vector2(160, 214), SM)
+			txc(0, 0, busy_t, Color(1, 1, 1, 0.35 + 0.2 * sin(clock * 3.0)), 7)
 		at()
 
 # 아무 글꼴로나 쓴다. size: 글자 크기(화면 좌표), al: 0 왼쪽 1 가운데

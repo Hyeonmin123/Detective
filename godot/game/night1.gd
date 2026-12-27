@@ -174,6 +174,7 @@ func climb() -> void:
 	await wait(0.7)
 	lord.at = Vector3(2.6, 8.1, HALL)
 	await lord.steps([Vector3(5.7, 8.1, HALL + 0.05)], 0.88)
+	back_to = 3
 	at_back = true
 	await wait(1.8)
 

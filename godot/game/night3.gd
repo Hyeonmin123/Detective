@@ -26,6 +26,7 @@ func n3(_first: bool) -> void:
 	d.sec = 1.8
 	d.db = -10.0
 	var spill := lamp({"type": "spot", "color": "#ffd9a6", "energy": 15.0, "pos": [X3 + 0.1, 10.1, -1.9], "target": [X3 - 0.1, 8.1, 1.3], "shadow": true, "range": 6.5, "decay": 0.8, "angle": 0.62, "penumbra": 0.5}, 1 | 8)
+	mute_push = true
 	d.open()
 	hear("403호 문이 열리는 소리", 2.4)
 	cue = {"look": Vector3(9.0, 8.3, 1.2)}
@@ -66,7 +67,13 @@ func n3(_first: bool) -> void:
 	await wait(3.0)
 	lord.hide_()
 	wall("403")
+	_told_you()
 	await four_([[isul, "401", 2.35, 0.0]])
+
+# 불이 켜지면 이설이 벽을 보고 한마디 하고 들어간다
+func _told_you() -> void:
+	await until(func(): return beat == "home")
+	await aside("n3_i1", isul)
 
 # 401호와 내 방에 들렀다가 403호 앞에 선다
 func _visits3() -> void:

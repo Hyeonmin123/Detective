@@ -12,6 +12,18 @@ func n4(_first: bool) -> void:
 	await wait(2.0)
 	beat = "door"
 	await three()
+	if skip < 2:
+		await _visit4()
+	_eaten()
+	back_to = 2                                    # 여기서 붙잡히면 그것이 방에서 나오는 데부터 다시 한다
+	g.seat["lim"] = NARROW
+	await leave_mine(func(): await lure("엄마", ["n4_mo1", "n4_mo2", "n4_mo3"]))
+	await wait(1.6)
+	await four_([[isul, "401", 2.35, 0.0]])
+	slide(g.dread, 0.0, 1.0, func(k): _dread(k))
+
+# 문에 비친 그것이 내 얼굴을 재고, 방에 들어가 엄마 반찬을 먹는다
+func _visit4() -> void:
 	# 오늘은 아무 소리도 올라오지 않는다
 	await wait(7.0)
 	say("n4_me1")
@@ -73,11 +85,6 @@ func n4(_first: bool) -> void:
 	sfx.play("switch", -4.0, Vector3(4.9, 9.4, -0.3), "Wall")
 	under(false)
 	await wait(1.2)
-	_eaten()
-	await leave_mine(func(): await lure("엄마", ["n4_mo1", "n4_mo2", "n4_mo3"]))
-	await wait(1.6)
-	await four_([[isul, "401", 2.35, 0.0]])
-	slide(0.15, 0.0, 1.0, func(k): _dread(k))
 
 # 비친 그것이 바짝 다가와 두 손을 내 얼굴 양옆으로 내민다. 진짜 손도 눈 옆으로 들어온다. 닿지는 않고 얼굴 크기를 잰다
 func _hold_face(its: Person) -> void:

@@ -473,13 +473,14 @@ func _chase(at_door: bool) -> void:          # at_door: 문 앞까지 갔다가 
 			done()
 			at_door = not caught
 		else:
-			_hunt(24.0)
+			_hunt(10.5)
 		if not caught:
 			await _keys()
 		if not caught:
 			break
 		await _caught(at_door)
 	hunting = false
+	g.note("문이 열림 집주인 %s" % lord.body.at.snapped(Vector3.ONE * 0.1))
 	isul.eyes_on = me
 	g.send_off(lord.body)
 	lord.body = null
@@ -534,27 +535,45 @@ func _keys() -> void:
 		await until(func(): return caught, 0.45)
 		if caught:
 			break
-		if i < 2:
+		if i == 1:
+			near_now = true
+		if i == 0:
 			say("d5_me10")
+		if i < 2:
 			g.spots["lock"]["on"] = true
 			g.spots["lock"]["label"] = "다른 열쇠 끼워 보기"
 	g.unspot("lock")
 	done()
 
-# 계단 밑까지 왔을 때 이설이 내 어깨 너머를 본다. 나도 한 번 돌아보게 된다. 윗부분은 천장에 가려 신발과 옷자락부터 보인다
+# 계단 밑까지 왔을 때 이설이 내 어깨 너머를 본다. 나도 한 번 돌아보게 된다. 윗부분은 천장에 가려 신발과 옷자락부터 보인다.
+# 그것은 계단 밑에서 발소리를 멈추고 섰다가, 둘째 열쇠가 안 맞을 때나 내가 오래 머뭇거릴 때 올라온다
+const FOOT_Z := -4.4          # 멈춰 서서 기다리는 자리
+const SEE_Z := -3.1           # 돌아봤을 때 서 있는 자리. 마지막 전구 밑이라 옷자락이 보인다
 var slow := 1.0
+var near_now := false          # 둘째 열쇠까지 안 맞았다
+var waited := 0.0              # 문 앞에서 열쇠를 찾은 시간
+var at_foot := false              # 계단 밑까지 왔다. 그때부터 곧장 올라온다
+var led_once := false             # 돌아보게 한 적이 있다. 다시 할 때는 화면을 이끌지 않는다
 func _glimpse() -> void:
 	slow = 1.0
-	await until(func(): return caught or beat != "lock" or (lord.body.visible and lord.body.at.z > -3.3 and absf(lord.body.at.x) < 1.0))
+	await until(func(): return caught or beat != "lock" or (lord.body.visible and (near_now or waited > 10.0 + 2.0 * fails or (lord.body.at.z > -3.3 and absf(lord.body.at.x) < 1.0))))
 	if caught or beat != "lock":
 		return
+	var q := lord.body
+	if q.at.z < SEE_Z and not in_view(q.at + Vector3(0, 0.8, 0), 0.9):
+		q.at = Vector3(0, -Place.SINK, SEE_Z)
+	q.way = _road(q.at)
+	at_foot = true
 	isul.eyes_on = func(): return lord.body.at + Vector3(0, 1.4, 0) if lord.body else me()
-	g.note("돌아보게 됨")
-	if in_view(lord.body.at + Vector3(0, 0.8, 0), 0.75):
+	g.note("돌아보게 됨 %s" % q.at.snapped(Vector3.ONE * 0.1))
+	if led_once or in_view(q.at + Vector3(0, 0.8, 0), 0.75):
 		return
+	led_once = true
+	Lord.rim(2.2)
 	slow = 0.45
 	g.lead(func(): return lord.body.at + Vector3(0, 0.95, 0), 0.32 if not hud.soft else 0.7)
 	await until(func(): return caught, 1.75)
+	Lord.rim(1.0)
 	slow = 1.0
 	if caught:
 		return
@@ -600,12 +619,28 @@ func _caught(at_door: bool) -> void:
 # 맨 안쪽 선반 앞에서 집주인이 걸어 나와 쫓아온다. 그것이 밑으로 지나가는 전구마다 꺼진다. 얼굴은 까맣다.
 # from: 처음 서는 자리 (계단 밑에서 잰 길이)
 const PACE := 1.62
+const KEEP := 7.5              # 내가 앞만 보고 뛰는 동안에는 이만큼 뒤까지 따라와 있다. 돌아보면 언제나 걷고 있다
 var hunting := false
+static func _road(p: Vector3, foot := false) -> PackedVector3Array:      # foot: 계단 밑까지만
+	var w := PackedVector3Array([p])
+	if p.x > 1.0:
+		w.append(Vector3(0.0, -Place.SINK, -23.6))
+	if foot:
+		w.append(Vector3(0.0, -Place.SINK, FOOT_Z))
+		return w
+	w.append(Vector3(0.0, -Place.SINK, 0.10))
+	w.append(Vector3(0.0, 1.33 - Place.SINK, 1.95))
+	w.append(Vector3(0.0, 1.33 - Place.SINK, 2.4))
+	return w
+
 static func _at_way(w: float) -> Vector3:
 	return Vector3(w - 22.5, 0, -23.6) if w > 23.6 else Vector3(0, 0, -minf(w, 23.6))
 
 func _hunt(from: float) -> void:
 	hunting = true
+	near_now = false
+	at_foot = false
+	waited = 0.0
 	var q := await big("lord#3")
 	q.scale = Vector3.ONE
 	q.visible = false
@@ -634,26 +669,32 @@ func _hunt(from: float) -> void:
 		await until(func(): return _way(g.feet) < 33.2, 5.5)          # 내가 선반 앞을 떠나면 그 자리에 와 선다
 	else:
 		while at_[i] > from - 0.5:
+			_bulb(i, false)
 			i -= 1
 	if not hunting or g.place == null or g.place.key != "basement":
 		return
-	q.put(_at_way(from) - Vector3(0, Place.SINK, 0), PI / 2)
+	q.put(_at_way(from) - Vector3(0, Place.SINK, 0), PI / 2 if from > 23.6 else 0.0)
 	q.visible = true
 	q.eyes_on = me
 	g.note("집주인이 나타남 %s 나 %s" % [q.at.snapped(Vector3.ONE * 0.1), g.feet.snapped(Vector3.ONE * 0.1)])
-	var w := PackedVector3Array([q.at])
-	if from > 23.6:
-		w.append(Vector3(0.0, -Place.SINK, -23.6))
-	w.append(Vector3(0.0, -Place.SINK, 0.10))
-	w.append(Vector3(0.0, 1.33 - Place.SINK, 1.95))
-	w.append(Vector3(0.0, 1.33 - Place.SINK, 2.4))
-	q.way = w
+	q.way = _road(q.at)
 	sfx.play("coats", -6.0, q.at + Vector3(0, 1.5, 0), "Hall")
 	var t := 0.0
 	while hunting and g.place and g.place.key == "basement" and q in g.cast:
 		t += g.dt
 		var pos := _way(q.at) if q.at.z < 0.0 else 0.0
-		q.speed = (lerpf(0.85, PACE, minf(1.0, t / 5.0)) if beat == "run" else 1.18 * slow) * pow(0.92, fails)
+		if beat == "run":
+			var gap := _way(q.at) - _way(g.feet) - KEEP - 1.5 * fails
+			q.speed = lerpf(0.85, PACE, minf(1.0, t / 5.0)) * pow(0.9, fails)
+			if gap > 0.0 and not in_view(q.at + Vector3(0, 1.2, 0), 0.9):
+				q.speed = lerpf(q.speed, 3.3, minf(1.0, gap / 1.5))
+		elif at_foot:
+			q.speed = 0.75 * slow * pow(0.86, fails)
+		else:
+			if waited == 0.0 and q.at.z < FOOT_Z - 0.2:
+				q.way = _road(q.at, true)
+			waited += g.dt
+			q.speed = 1.1
 		q.stoop = clampf((1.6 - pos) / 1.6, 0.0, 1.0) * 0.55
 		if i >= 0 and pos < at_[i] + 0.8:
 			off.call(i)

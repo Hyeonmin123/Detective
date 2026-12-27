@@ -18,6 +18,18 @@ func n2(_first: bool) -> void:
 		beat = "door"
 		await wait(2.6)
 	await three()
+	if skip < 2:
+		await _visit2()
+	# 사진에서 가져간 사람의 목소리가 등 뒤에서 나를 부른다. 여기서 붙잡히면 그것이 방에서 나오는 데부터 다시 한다
+	back_to = 2
+	g.seat["lim"] = NARROW
+	await leave_mine(func(): await lure("아빠", ["n2_d1", "n2_d2", "n2_d3"], "n2_me11"))
+	await wait(1.6)
+	things(3)
+	await four_([[isul, "401", 2.35, 0.0], [taeo, "403", 9.25, 0.7]])
+
+# 계단을 올라와 내 방에 들어가고, 안에서 문구멍에 눈을 댄다
+func _visit2() -> void:
 	await up_stairs()
 	await lord.steps([Vector3(2.4, 8.1, HALL)], 0.84)
 	say("n2_me1")
@@ -59,11 +71,6 @@ func n2(_first: bool) -> void:
 	under(false)
 	slide(0.42, 0.0, 3.0, func(k): _dread(k))
 	await wait(1.4)
-	# 사진에서 가져간 사람의 목소리가 등 뒤에서 나를 부른다
-	await leave_mine(func(): await lure("아빠", ["n2_d1", "n2_d2", "n2_d3"], "n2_me11"))
-	await wait(1.6)
-	things(3)
-	await four_([[isul, "401", 2.35, 0.0], [taeo, "403", 9.25, 0.7]])
 
 # 난간에서 내려다보면 어제 서 있던 사람과 그 문이 없다
 func _missing() -> void:
@@ -71,7 +78,7 @@ func _missing() -> void:
 	while beat == "hall":
 		on = on + g.dt if g.feet.z > 1.15 and in_view(Vector3(5.8, 3.7, 6.3), 0.30) else 0.0
 		if on > 0.7:
-			say("n2_me6")
+			say("n2_me12" if paid("knock205") else "n2_me6")
 			return
 		await tick()
 

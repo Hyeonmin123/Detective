@@ -19,7 +19,7 @@ func d2(_first: bool) -> void:
 	await go_out("문고리에 걸어 둔 장부 보기")
 	sfx.bed({"indoor": -4.0, "city": -20.0, "wind": -16.0}, 1.2)
 	await do_("book", func(): return ledger_book.global_position, "장부 보기", "문고리에 걸어 둔 장부 보기", "", 0.14, 1.7)
-	await see_ledger("d2_me1")
+	await see_ledger(["d2_me1", "d2_me13"])
 	await leave_villa("밖에 나가 일자리 찾기", "d2_me2")
 
 # ================= 골목 =================
@@ -41,6 +41,9 @@ func d2_town(_first: bool) -> void:
 	await line("d2_t1", taeo)
 	await line("d2_n1")
 	taeo.feel({"brow_sad": 0.35, "mouth_down": 0.3})
+	await line("d2_t5", taeo)
+	await line("d2_n7")
+	await line("d2_t6", taeo)
 	await line("d2_t2", taeo)
 	await line("d2_n2")
 	taeo.feel({"brow_up": 0.3, "wide": 0.2})
@@ -132,6 +135,7 @@ func _wall205(box: Node3D) -> void:
 				hear("벽을 두드리는 소리", 2.4)
 				if not told:
 					told = true
+					g.save["knock205"] = true          # 밤에 내려다볼 때 떠올린다
 					say("d2_me11")
 		if did.has("w205"):
 			g.unspot("w205")

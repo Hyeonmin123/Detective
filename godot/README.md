@@ -32,7 +32,7 @@ cd art && npm install && node export_se.mjs
 | `game/keep.gd` | 저장 (`user://se/auto.dat`) |
 
 - 대사는 `art/voice/lines.json`에 적고 `say("bus_me1")`, `line("office_b1", bae)`처럼 이름으로 부른다. 말로 읽는 것은 라디오와 안내 방송뿐이고, 다른 사람은 `lines.json`의 `s`에 적은 짧은 소리(`art/voice/short.py`)만 낸다. 글을 고친 뒤에는 `make.py`를 돌린다. 내 말(`me`)은 목소리 없이 자막만 나온다.
-- 밤에 집주인이 등 뒤에 있는 동안은 `at_back = true`로 둔다. 그때 고개를 끝까지 밀면 `turned()`가 불려 뒤를 보게 되고, 같은 밤에 두 번이면 `g.again("n2.1")`처럼 그 밤의 앞 토막으로 되돌아간다. 다음 일로 넘어가기 전에는 `await settled()`로 돌아보기가 끝나기를 기다린다. 붙잡는 모습은 모두 `loom()` 하나로 만든다.
+- 밤에 집주인이 등 뒤에 있는 동안은 `at_back = true`로 둔다. 그때 고개를 끝까지 밀면 `turned()`가 불려 뒤를 보게 되고, 같은 밤에 두 번이면 `g.again("n2.1")`처럼 그 밤의 앞 토막(`back_to`)으로 되돌아간다. 붙잡힐 수 있는 자리마다 `back_to`를 바꿔서 되풀이하는 시간이 1분을 넘지 않게 한다. 다음 일로 넘어가기 전에는 `await settled()`로 돌아보기가 끝나기를 기다린다. 붙잡는 모습은 모두 `loom()` 하나로 만든다.
 - 화면을 이끄는 것(`g.lead`)은 몇 초짜리 중요한 순간에만 쓴다(냉장고 앞, 뛰쳐나온 태오, 붙잡힐 때, 지하 문 앞). 나머지는 늘 `g.free = true`로 두고, 할 일과 혼잣말로 이끈다.
 - 장소 모델을 고치면 바닥도 다시 뽑는다: `godot --headless --path godot -s game/dev/walk.gd -- villa`
 - 「세」의 글꼴: 제목과 계약서는 Nanum Myeongjo, 손으로 쓴 이름은 Nanum Pen Script. 둘 다 SIL OFL 1.1이고 조건은 `game/fonts/`에 있다.

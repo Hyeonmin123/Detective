@@ -1347,6 +1347,7 @@ func floor_on(n: int) -> void:
 	glow("GLOW_PEEP_402", 0.0)
 
 # 뒤를 보려고 하면 한 번 말한다
+var mute_push := false                         # 옆을 보라고 이끄는 동안에는 말하지 않는다
 func _push_loop() -> void:
 	var here: Variant = g.seat
 	var told := false
@@ -1357,7 +1358,7 @@ func _push_loop() -> void:
 			here["give"] = 0.0
 			await turned(float(here.get("side", 1.0)))
 			continue
-		if not at_back and not told and p > 1.6:
+		if not at_back and not told and not mute_push and p > 1.6:
 			told = true
 			p = 0.0
 			say("hour_me2")
@@ -1384,6 +1385,7 @@ func turned(side: float) -> void:
 	var first := looked < 2
 	g.note("돌아봄 %d" % looked)
 	mind.clear()
+	hud.line_c = {}                            # 부르던 목소리도 뚝 끊긴다
 	await loom(g.feet + Vector3(-0.46 * side, 0, 0.88), g.feet + Vector3(-0.24 * side, 0, 0.56), 0.55 if first else 1.0)
 	if not first:
 		await wait(0.5)
