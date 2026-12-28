@@ -725,7 +725,6 @@ func water(first: bool) -> void:
 	g.lead(func(): return taeo.eye_pos(), 0.62 if soft else 0.26)
 	await slide(1.0, 0.0, t, func(k): fd.transform = r0 * Transform3D(Basis(Vector3.UP, FRIDGE_A * k), Vector3.ZERO))
 	fridge_glow(false)
-	sfx.play("gasp", (-14.0 if soft else -5.0) - Snd.LIFT)
 	sfx.play("can_fumble", (-14.0 if soft else -6.0) - Snd.LIFT, taeo.hand_pos("R"))
 	g.shake = 0.3 if soft else 1.0
 	g.lit(taeo, 0.30, Color(1.0, 0.86, 0.66))

@@ -113,6 +113,7 @@ func d3_home(_first: bool) -> void:
 	isul.eyes_on = func(): return taeo.eye_pos() if hud.line_c.get("who", "") != "" else me()
 	isul.feel({"mouth_down": 0.3, "brow_sad": 0.4})
 	d1.open()
+	isul.solid = true
 	hear("401호 문이 열리는 소리", 2.2)
 	cue = {"look": func(): return isul.eye_pos()}
 	await wait(1.1)
@@ -126,11 +127,11 @@ func d3_home(_first: bool) -> void:
 	await wait(0.7)
 	await line("d3_i2", isul, 0.6)
 	g.spots["402"]["lock"] = false          # 말이 끝나면 바로 들어갈 수 있다
-	d1.shut()
-	await until(func(): return d1.k == 0.0)
+	isul.solid = false
+	see_in(isul, "401", d1)
+	await until(func(): return not isul in g.cast, 3.0)
 	cue = {}
 	g.lit(null)
-	g.send_off(isul)
 	sfx.cut_air(false, 5.0)
 	taeo.feel({"mouth_down": 0.25, "brow_up": 0.25})
 	taeo.eyes_on = me

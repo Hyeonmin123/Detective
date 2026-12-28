@@ -2,21 +2,27 @@
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
 #   --keys=ledger 는 첫째 밤 장부 앞에서 저장한 것을 '이어 하기'로 열어 장부 단추를 눌러 본다
 #   --keys=stairs 는 이설과 말하는 동안 4층으로 못 가고, 말이 끝나면 바로 갈 수 있는지 밀어 본다
+#   --keys=follow 는 네 시에 이설을 따라 401호에 들어갔다가 나와 본다
 #   --keys=own 은 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다
 extends Node
 
 var g
 var bad := 0
+var opt := {}
 var talk := true
 
 func setup(game, a: Dictionary) -> void:
 	g = game
+	opt = a
 	if String(a.get("keys", "")) == "ledger":
 		Keep.write("auto", {"at": "ledger", "name": "나"})
 		run_ledger()
 	elif String(a.get("keys", "")) == "own":
 		Keep.write("auto", {"at": "n7_table", "name": "나"})
 		run_own()
+	elif String(a.get("keys", "")) == "follow":
+		Keep.write("auto", {"at": "hour.4", "name": "나"})
+		run_follow()
 	elif String(a.get("keys", "")) == "stairs":
 		Keep.write("auto", {"at": "stairs", "name": "나"})
 		run_stairs()
@@ -77,6 +83,17 @@ func run_stairs() -> void:
 	g.ticked.connect(push)
 	await until(func(): return String(g.hud.line_c.get("t", "")).begins_with("이번엔"), 20.0)
 	await frames(150)
+	talk = false
+	g.ticked.disconnect(push)
+	var away := func(): au._walk(Vector3(8.5, 6.4, 0.9), 1.0 / 30.0)
+	g.ticked.connect(away)
+	await until(func(): return String(g.hud.line_c.get("t", "")).begins_with("저기요"), 12.0)
+	ok(String(g.hud.line_c.get("t", "")).begins_with("저기요"), "말하는 도중에 가 버리면 이설이 부른다")
+	await until(func(): return String(g.hud.line_c.get("t", "")).begins_with("이번엔"), 8.0)
+	ok(String(g.hud.line_c.get("t", "")).begins_with("이번엔"), "부르고 나면 하던 말로 돌아온다")
+	g.ticked.disconnect(away)
+	g.ticked.connect(push)
+	await frames(240)
 	ok(g.feet.y < 5.75, "말하는 동안은 4층으로 못 간다: 높이 %.2f" % g.feet.y)
 	while String(g.hud.line_c.get("t", "")).contains("아니에요") == false:
 		g.act.next()
@@ -89,6 +106,46 @@ func run_stairs() -> void:
 		n += 1
 		await frames(1)
 	ok(n < 75, "말을 넘기면 바로 올라간다: %.1f초 만에 높이 %.2f, 이설 %s" % [n / 30.0, g.feet.y, g.act.isul.at.snapped(Vector3.ONE * 0.1)])
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)
+
+func run_follow() -> void:
+	await until(func(): return g.hud.title, 900.0)
+	await frames(80)
+	await click(button("이어 하기"))
+	var au: Node = load("res://game/dev/auto.gd").new()
+	add_child(au)
+	au.setup(g, {})
+	await until(func(): return g.act != null and g.act.get("beat") == "home", 600.0)
+	g.ticked.disconnect(au._tick)
+	await until(func(): return g.doors.has("401"), 20.0)
+	var d: Door = g.doors["401"]
+	var isul: Person = g.act.isul
+	var dest := [Vector2(3.4, 0.9)]
+	var walk := func():
+		var v: Vector2 = dest[0] - Vector2(g.feet.x, g.feet.z)
+		g.auto_in = v.normalized().rotated(g.yaw) if v.length() > 0.12 else Vector2.ZERO
+	g.ticked.connect(walk)
+	await until(func(): return d.k > 0.9 and isul.at.z < 0.4, 40.0)
+	dest[0] = Vector2(2.45, 0.75)
+	await until(func(): return g.feet.x < 2.7, 4.0)
+	dest[0] = Vector2(2.4, -1.3)
+	var said_ := [false]
+	for i in 150:
+		said_[0] = said_[0] or String(g.hud.line_c.get("t", "")) == g.act.book["odd_i1"]["t"]
+		await frames(1)
+	ok(g.zone_at(g.feet) == "room401", "이설을 따라 401호에 들어간다: %s" % g.feet)
+	ok(said_[0], "들어가면 이설이 말을 한다")
+	await frames(300)
+	if opt.has("shot"):
+		g.yaw = 0.35
+		await frames(4)
+		get_viewport().get_texture().get_image().save_png(String(opt["shot"]))
+	ok((g.place.parts["room401"] as Node3D).visible and isul in g.cast, "안에 있으면 방도 이설도 사라지지 않는다")
+	ok(d.k > 0.9, "안에 있으면 문이 안 닫힌다")
+	dest[0] = Vector2(2.35, 0.9)
+	await frames(200)
+	ok(g.feet.z > 0.4 and d.k == 0.0 and not isul in g.cast, "나오면 문이 닫힌다: %s" % g.feet)
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 

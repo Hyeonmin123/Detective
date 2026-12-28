@@ -1423,7 +1423,6 @@ func loom(from: Vector3, near_: Vector3, hold: float, where := "바로 뒤") -> 
 	await wait(0.42)
 	hear(where + "에서 옷자락이 스치는 소리", 2.4)
 	if not soft:
-		sfx.play("gasp", -13.0)
 		g.shake = 0.5
 	await wait(hold)
 	# 두 손을 들고 허리를 굽혀 다가온다

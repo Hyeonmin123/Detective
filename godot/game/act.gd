@@ -165,11 +165,38 @@ func next() -> bool:
 		_next = true
 	return true
 
+# 말하는 도중에 멀리 가 버리면 한마디 하고, 하던 말로 돌아온다. 한 장면에 한 번만 한다
+var _called := {}
+func _walk_off(c: Dictionary, p: Person) -> void:
+	var id := "go_" + p.key
+	if not book.has(id) or _called.has(id):
+		return
+	var d0: float = g.feet.distance_to(p.at)
+	while c["wait"] and hud.line_c == c:
+		if not p in g.cast:
+			return
+		if g.feet.distance_to(p.at) > maxf(4.5, d0 + 2.0):
+			_called[id] = true
+			_utter(id, p)
+			var l := {"who": c["who"], "t": book[id]["t"], "at": hud.clock, "until": 1e9, "wait": true}
+			hud.line_c = l
+			g.note(String(c["who"]) + ": " + l["t"])
+			var end: float = hud.clock + secs(id) + 0.8
+			await until(func(): return hud.clock > end or not c["wait"])
+			l["wait"] = false
+			l["until"] = hud.clock
+			if c["wait"] and hud.line_c == l:
+				hud.line_c = c
+			return
+		await tick()
+
 func _held(c: Dictionary, id: String, more: float, from: Variant = null) -> void:
 	c["until"] = 1e9
 	c["wait"] = true
 	turn_at = hud.clock
 	_next = false
+	if from is Person:
+		_walk_off(c, from)
 	await until(func(): return _next)
 	turn_at = -1.0
 	c["wait"] = false

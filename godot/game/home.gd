@@ -80,11 +80,49 @@ func go_in(p: Person, no: String, hinge: float, x: float, late: float) -> void:
 	p.way = PackedVector3Array([p.at, Vector3(x + 0.05, p.at.y, 0.35), Vector3(x, p.at.y, -0.62)])
 	p.speed = 0.75
 	await until(func(): return not p.walking() or not p in g.cast, 6.0)
-	d.shut()
-	await until(func(): return d.k == 0.0, 3.0)       # 문이 다 닫힌 다음에 치운다
-	if p in g.cast:
-		g.send_off(p)
+	see_in(p, no, d)
+	await until(func(): return not p in g.cast, 3.0)      # 내가 안에 있어도 이야기는 이어진다
 	await wait(0.3)
+
+# 제 집에 들어간 사람이 문을 닫는다. 내가 따라 들어왔으면 나갈 때까지 닫지 않고, 안에서 나를 보며 한마디 한다
+func see_in(p: Person, no: String, d: Door) -> void:
+	var pl: Place = g.place
+	var in_ := func() -> bool: return g.zone_at(g.feet) == "room" + no
+	var here := func() -> bool: return g.place == pl and g.doors.get(no) == d and p in g.cast
+	var met := false
+	while here.call():
+		# 닫히는 문에 바짝 붙어 들어오려고 하면 도로 열어 준다
+		var push: bool = d.k > 0.15 and d.want == 0.0 and g.feet.z < 0.36 and absf(g.feet.x - d.mid().x) < 0.5 and absf(g.feet.y - d.a0.y) < 1.0
+		if in_.call() or d.blocked() or push:
+			d.open()
+			if in_.call() and not met:
+				met = true
+				_guest(p, no, in_, here)
+		elif d.want > 0.0:
+			d.shut()
+		elif d.k == 0.0:                       # 문이 다 닫힌 다음에 치운다
+			g.send_off(p)
+			return
+		await tick()
+
+func _guest(p: Person, no: String, in_: Callable, here: Callable) -> void:
+	p.auto_layer = true
+	p.follow = true
+	p.eyes_on = me
+	p.go(g.place.ground(Vector3(1.75 if no == "401" else 8.65, 8.22, -2.7)), 0.85)
+	var key := "in" + no
+	var n := int(g.save.get(key, 0))
+	g.save[key] = n + 1
+	await wait(0.7)
+	if not here.call():
+		return
+	if no == "401":
+		await aside("odd_i1" if n == 0 else "odd_i2", p)
+		await wait(4.0)
+		if here.call() and in_.call():
+			await aside("odd_i3", p)
+	else:
+		await aside("odd_t3" if g.save.get("at", "").begins_with("d3") else ("odd_t1" if n == 0 else "odd_t2"), p)
 
 # 문이 열릴 옆집의 방을 화면이 까말 때 미리 붙여 둔다
 func neighbours() -> void:
@@ -92,6 +130,17 @@ func neighbours() -> void:
 		if not g.place.parts.has("room" + no):
 			g.place.join(no, await g.fetch("res://se/place/room%s.glb" % no))
 			(g.place.parts["room" + no] as Node3D).visible = false
+	wide_floor()
+
+# 옆집 안까지 걸을 수 있는 바닥으로 바꾼다. 닫힌 문은 막는다
+func wide_floor() -> void:
+	if g.place.key != "villa":
+		return
+	if g.place.floor_name != "villa_all":
+		g.place.use_floor("villa_all")
+		for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4], ["403", 9.25, 8.1]]:
+			var d: Door = g.doors.get(q[0])
+			g.place.gate(q[0], d == null or d.want == 0.0, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
 
 # 옆집 문이 열려 있는 동안 그 집의 방을 보인다. 방이 없으면 문틈으로 바깥이 비친다
 func behind_unit(no: String, d: Door) -> void:
@@ -104,9 +153,20 @@ func behind_unit(no: String, d: Door) -> void:
 			return
 		pl.join(no, n)
 		(pl.parts["room" + no] as Node3D).visible = false
+	wide_floor()
 	var r: Node3D = pl.parts["room" + no]
+	var freed := false
 	while g.place == pl and g.doors.get(no) == d and not r.get_meta("always", false):      # always: 이 장면에서 늘 보이는 방
-		var on := d.k > 0.0 or d.want > 0.0
+		# 내가 안에 있으면 방을 치우지 않는다. 열 수 없는 문이 닫혔으면 도로 열어 내보낸다
+		var in_: bool = g.zone_at(g.feet) == "room" + no
+		if in_ and d.want == 0.0 and d.k == 0.0 and not g.spots.has(no):
+			d.open()
+			freed = true
+			g.note("[옆집] %s 안에 내가 있어서 문을 다시 엶" % no)
+		elif freed and not in_ and not d.blocked():
+			d.shut()
+			freed = false
+		var on := d.k > 0.0 or d.want > 0.0 or in_
 		if on != r.visible:
 			r.visible = on
 			g.note("[옆집] %s %s" % [no, "보임" if on else "가림"])

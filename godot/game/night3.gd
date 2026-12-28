@@ -252,8 +252,6 @@ func _roll() -> void:
 	sfx.play("bat_tap", -7.0 if not hud.soft else -16.0, FOOT)
 	hear("방망이가 발에 부딪친다", 2.4)
 	g.shake = 0.12 if hud.soft else 0.45
-	if not hud.soft:
-		sfx.play("gasp", -20.0)
 	g.lead(FOOT + Vector3(-0.05, 0, 0), 0.35)
 	await wait(2.0)
 	g.unlead()
