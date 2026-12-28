@@ -1,4 +1,5 @@
 // 사용법: node export_se.mjs [장소 이름 ...]  → ../godot/se/place/ 에 이름.glb, 이름.json (빛)
+// 다 내보낸 다음 python3 art/pack.py로 줄여야 게임이 읽는다 (골목 셋과 옥상 둘은 함께 내보낸다)
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';

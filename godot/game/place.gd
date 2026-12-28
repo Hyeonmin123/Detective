@@ -39,13 +39,23 @@ var outside: Outside             # 창밖의 골목 (빌라만)
 static func read(path0: String, person := false) -> Node3D:
 	var path := path0.get_slice("#", 0)            # #out이 붙으면 창밖에 이어 붙일 골목이다
 	var out := path0.ends_with("#out")
+	var b := FileAccess.get_file_as_bytes(path)
 	var st := GLTFState.new()
 	var d := GLTFDocument.new()
-	if d.append_from_file(path, st) != OK:
+	if d.append_from_buffer(b, path, st) != OK:
 		push_error("모델을 읽지 못했다: " + path)
 		return Node3D.new()
-	var tex := _pictures(path)
-	var had := st.get_images()
+	var own := _pictures(b, path)
+	var ms := st.get_materials()
+	for i in ms.size():                              # 그림은 따로 읽어서 끼운다
+		var e: Array = own[1][i]
+		var m := ms[i] as BaseMaterial3D
+		if e[0] >= 0:
+			m.albedo_texture = own[0][e[0]]
+		if e[1] >= 0:
+			m.emission_enabled = true
+			m.emission = Color.BLACK
+			m.emission_texture = own[0][e[1]]
 	var n: Node3D = d.generate_scene(st)
 	var seen := {}
 	for x in n.find_children("*", "", true, false):
@@ -59,10 +69,6 @@ static func read(path0: String, person := false) -> Node3D:
 			if src == null:
 				continue
 			if not seen.has(src):
-				if src.albedo_texture:
-					src.albedo_texture = tex[had.find(src.albedo_texture)]
-				if src.emission_texture:
-					src.emission_texture = tex[had.find(src.emission_texture)]
 				seen[src] = PS1.convert(src, person, out)
 			mi.set_surface_override_material(i, seen[src])
 			if src.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or src.emission_enabled or src.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
@@ -71,25 +77,28 @@ static func read(path0: String, person := false) -> Node3D:
 			mi.extra_cull_margin = 2.0
 	return n
 
-# glb 안의 그림에 밉맵을 붙여 다시 만든다. 이미 올라간 그림을 그래픽 장치에서 되읽으면 일꾼이 프레임마다 멈춘다
-static func _pictures(path: String) -> Array:
-	var b := FileAccess.get_file_as_bytes(path)
+# glb에 따로 적어 둔 그림(art/pack.py)에 밉맵을 붙여 만든다. 이미 올라간 그림을 그래픽 장치에서 되읽으면 일꾼이 프레임마다 멈춘다
+# → [그림들, 재질마다 [무늬, 빛나는 무늬] (없으면 -1)]
+static func _pictures(b: PackedByteArray, path: String) -> Array:
 	var jn := b.decode_u32(12)
 	var j: Dictionary = JSON.parse_string(b.slice(20, 20 + jn).get_string_from_utf8())
-	var at := 20 + jn + 8
+	var also: FileAccess = null                      # 여러 장소가 함께 쓰는 덩어리
+	if j["buffers"].size() > 1:
+		also = FileAccess.open(path.get_base_dir().path_join(j["buffers"][1]["uri"]), FileAccess.READ)
 	var out := []
-	for im in j.get("images", []):
-		var v: Dictionary = j["bufferViews"][int(im["bufferView"])]
-		var o := at + int(v.get("byteOffset", 0))
-		var raw := b.slice(o, o + int(v["byteLength"]))
-		var g := Image.new()
-		if String(im.get("mimeType", "")) == "image/jpeg":
-			g.load_jpg_from_buffer(raw)
+	for im: Dictionary in j["x"]["images"]:
+		var raw: PackedByteArray
+		if im["b"] > 0:
+			also.seek(int(im["o"]))
+			raw = also.get_buffer(int(im["n"]))
 		else:
-			g.load_png_from_buffer(raw)
+			var o := 28 + jn + int(im["o"])
+			raw = b.slice(o, o + int(im["n"]))
+		var g := Image.new()
+		g.load_webp_from_buffer(raw)
 		g.generate_mipmaps()
 		out.append(ImageTexture.create_from_image(g))
-	return out
+	return [out, j["x"]["mats"].map(func(e): return [int(e[0]), int(e[1])])]
 
 static func files(k: String) -> Array:
 	return DEF[k]["parts"].map(func(p): return "res://se/place/%s.glb" % p[0] + ("#" + k if p[1] == TOWN else ""))      # 옥상마다 제 동네를 따로 읽는다
