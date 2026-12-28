@@ -70,7 +70,7 @@ func _bae_up() -> void:
 	g.spot("bae", func(): return bae.at + Vector3(0, 1.3, 0), "", 0.0, 0.2, 16.0)
 	task("올라온 관리인 만나기", ["bae"])
 	# 계단에서 멈추면 몸을 못 돌려 등을 보인 채 말하게 된다. 마지막 단을 다 올라선 다음에 멈춘다
-	await until(func(): return bae.at.y > 8.09 and bae.st_k < 0.3 and near(bae.at, 2.4))
+	await until(func(): return bae.at.y > 8.03 and bae.st_k < 0.3 and near(bae.at, 2.4))
 	bae.stop()
 	bae.eyes_on = me
 	g.unspot("bae")

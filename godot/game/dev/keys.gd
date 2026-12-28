@@ -141,6 +141,9 @@ func run_follow(no: String) -> void:
 		await frames(1)
 	ok(g.zone_at(g.feet) == "room" + no, "따라 들어간다: %s" % g.feet)
 	ok(said_[0], "들어가면 주인이 말을 한다")
+	if no == "401":
+		await run_wall(d, who, vps)
+		return
 	await frames(300)
 	if opt.has("shot"):
 		for v in vps:
@@ -157,6 +160,48 @@ func run_follow(no: String) -> void:
 	dest[0] = Vector2(x + 2.35, 0.9)
 	await frames(200)
 	ok(g.feet.z > 0.4 and d.k == 0.0 and not who in g.cast, "나오면 문이 닫힌다: %s" % g.feet)
+	print("== 안된 것 %d" % bad)
+	get_tree().quit(bad)
+
+# 401호의 벽으로 다가가면 이설이 막고 내보낸다
+func run_wall(d: Door, who: Person, vps: Array) -> void:
+	g.auto_in = Vector2.ZERO
+	var pl: Place = g.place
+	var lamps := func(): return pl.lamps.filter(func(q): return q["part"] == "room401").map(func(q): return q["k"])
+	var before: Array = lamps.call()
+	if opt.has("stay"):                  # 들어가지 않고 벽만 본다
+		await until(func(): return String(g.hud.line_c.get("t", "")) == g.act.book["odd_i3"]["t"], 12.0)
+		ok(String(g.hud.line_c.get("t", "")) == g.act.book["odd_i3"]["t"], "벽을 보지 말라고 한다")
+		g.auto_in = Vector2.ZERO
+		g.yaw = 0.55
+		g.pitch = 0.0
+	else:
+		var n := 0
+		while g.free and n < 400:
+			n += 1
+			var v := Vector2(1.7, -4.6) - Vector2(g.feet.x, g.feet.z)
+			g.auto_in = v.normalized().rotated(g.yaw)
+			await frames(1)
+		g.auto_in = Vector2.ZERO
+	await until(func(): return not g.free, 8.0)
+	ok(not g.free, "벽을 보려 하면 막는다: %s" % g.feet)
+	ok(g.sfx.has_method("cut_air") and lamps.call().max() == 0.0, "불이 꺼진다")
+	await until(func(): return lamps.call().max() > 0.0, 6.0)
+	ok(lamps.call() == before, "불이 도로 켜진다")
+	var gap: float = who.at.distance_to(g.feet)
+	ok(gap < 0.75, "코앞에 서 있다: %.2f" % gap)
+	if opt.has("shot"):
+		for v in vps:
+			v.disable_3d = false
+		await frames(14)
+		get_viewport().get_texture().get_image().save_png(String(opt["shot"]))
+		await until(func(): return g.feet.z > -1.6 or g.free, 9.0)
+		get_viewport().get_texture().get_image().save_png(String(opt["shot"]).replace(".png", "_out.png"))
+	await until(func(): return g.free, 20.0)
+	ok(g.free and not g.led and g.feet.z > 0.3, "문밖으로 내보내고 다시 움직일 수 있다: %s" % g.feet)
+	g.auto_in = Vector2(0, -1).rotated(g.yaw)
+	await frames(200)
+	ok(d.k == 0.0 and not who in g.cast and g.zone_at(g.feet) == "villa", "문이 닫히고 다시 못 들어간다: %s" % g.feet)
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 

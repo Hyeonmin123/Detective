@@ -285,7 +285,6 @@ func come_out() -> void:
 	hear("403호 문이 열리는 소리", 2.2)
 	g.fov_to = g.FOV
 	slide(-1.02, 0.5, 2.5, func(k): g.seat["hi"] = k)
-	say("hour_me7")
 	await wait(1.6)
 	shut_door(Vector3(9.25, 9.1, 0.0), "Hall", -11.0)
 	beat = "door"

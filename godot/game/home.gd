@@ -92,7 +92,7 @@ func see_in(p: Person, no: String, d: Door) -> void:
 	var met := false
 	while here.call():
 		# 닫히는 문에 바짝 붙어 들어오려고 하면 도로 열어 준다
-		var push: bool = d.k > 0.15 and d.want == 0.0 and g.feet.z < 0.36 and absf(g.feet.x - d.mid().x) < 0.5 and absf(g.feet.y - d.a0.y) < 1.0
+		var push: bool = not p.has_meta("out") and d.k > 0.15 and d.want == 0.0 and g.feet.z < 0.36 and absf(g.feet.x - d.mid().x) < 0.5 and absf(g.feet.y - d.a0.y) < 1.0
 		if in_.call() or d.blocked() or push:
 			d.open()
 			if in_.call() and not met:
@@ -109,20 +109,171 @@ func _guest(p: Person, no: String, in_: Callable, here: Callable) -> void:
 	p.auto_layer = true
 	p.follow = true
 	p.eyes_on = me
-	p.go(g.place.ground(Vector3(1.75 if no == "401" else 8.85, 8.22, -3.3)), 0.85)
-	var key := "in" + no
+	if no == "401":
+		p.go(g.place.ground(Vector3(1.75, 8.22, -3.3)), 0.85)
+		await _isul_room(p, in_, here)
+		return
+	p.go(g.place.ground(Vector3(8.85, 8.22, -3.3)), 0.85)
+	await wait(0.7)
+	if here.call():
+		await aside("odd_t3" if g.save.get("at", "").begins_with("d3") else ("odd_t1" if _visits("in403") == 0 else "odd_t2"), p)
+
+func _visits(key: String) -> int:             # 그 집에 몇 번째로 따라 들어왔는가 (0부터)
 	var n := int(g.save.get(key, 0))
 	g.save[key] = n + 1
+	return n
+
+# ================= 401호의 벽 =================
+# 벽의 글씨는 다섯째 날에 이설이 스스로 보여 준다. 그 전에 들여다보려 하면 불을 끄고 코앞까지 와서 밖으로 내보낸다
+func _isul_room(p: Person, in_: Callable, here: Callable) -> void:
+	var first := _visits("in401") == 0
+	var st := {"told": false}
+	_isul_says(p, first, st, in_, here)
+	var t := 0.0
+	while here.call():
+		if in_.call() and not g.led and g.free:
+			t = t + g.dt if st["told"] and _at_wall(p) else maxf(0.0, t - g.dt)
+			if t > 1.0 or g.feet.z < -2.7:
+				await _shut_out(p, in_, here)
+				return
+		await tick()
+
+func _isul_says(p: Person, first: bool, st: Dictionary, in_: Callable, here: Callable) -> void:
 	await wait(0.7)
-	if not here.call():
+	if p.has_meta("out") or not here.call():
 		return
-	if no == "401":
-		await aside("odd_i1" if n == 0 else "odd_i2", p)
-		await wait(4.0)
-		if here.call() and in_.call():
-			await aside("odd_i3", p)
+	await aside("odd_i1" if first else "odd_i2", p)
+	await wait(0.4)
+	if p.has_meta("out") or not here.call() or not in_.call():
+		return
+	aside("odd_i3", p)
+	await wait(1.4)
+	st["told"] = true
+
+# 글씨가 적힌 벽을 보고 있는가. 이설의 얼굴을 보는 동안은 괜찮다
+func _at_wall(p: Person) -> bool:
+	var e: Vector3 = g.eye()
+	var f: Vector3 = -g.cam.global_transform.basis.z
+	if f.dot((p.eye_pos() - e).normalized()) > 0.985:
+		return false
+	var best := INF
+	for q in [[0, 0.0], [0, 3.3], [2, -7.1]]:
+		var d: float = f[q[0]]
+		var k: float = (float(q[1]) - e[q[0]]) / d if absf(d) > 0.05 else -1.0
+		if k > 0.0:
+			best = minf(best, k)
+	var h: Vector3 = e + f * best
+	return best < 6.5 and h.z < -2.3 and h.y > 8.3 and h.y < 10.5
+
+func _shut_out(p: Person, in_: Callable, here: Callable) -> void:
+	p.set_meta("out", true)
+	var soft: bool = g.hud.soft
+	var pl: Place = g.place
+	g.free = false
+	g.note("[401] 벽을 보려다 쫓겨남")
+	mind.clear()
+	hud.line_c = {}
+	# 불이 꺼지고, 어둠 속에서 발소리가 달려온다
+	p.stop()
+	p.solid = false
+	sfx.cut_air(true, 0.05)
+	sfx.play("switch", -4.0, p.at + Vector3(0, 1.2, 0))
+	_dark401(pl, true)
+	var way: PackedVector3Array = pl.path(g.feet, pl.ground(Vector3(2.35, 8.1, 0.95)))
+	var out_: Vector3 = (way[mini(1, way.size() - 1)] - g.feet).normalized()
+	var to := _in_front(out_)
+	await wait(0.45)
+	hear("빠르게 다가오는 발소리", 1.4)
+	for i in 5:
+		sfx.play("step_slip", -9.0 + i * 1.6, p.at.lerp(to, (i + 1) / 5.0), "", 1.05)
+		await wait(0.12)
+	if g.place != pl or not p in g.cast:
+		_dark401(pl, false)
+		g.free = true
+		return
+	p.follow = false
+	p.put(to, atan2(to.x - g.feet.x, to.z - g.feet.z))
+	p.eyes_on = me
+	p.feel({"wide": 0.7, "mouth_down": 0.3})
+	g.lead(p.eye_pos, 0.16)
+	await wait(0.3)
+	# 다시 켜지면 바로 코앞에 서 있다
+	sfx.play("switch", -4.0, p.at + Vector3(0, 1.2, 0))
+	_dark401(pl, false)
+	if not soft:
+		g.shake = 0.8
+	await wait(1.3)
+	aside("odd_i4", p)
+	await wait(1.7)
+	# 두 손으로 밀면서 문밖까지 따라 나온다. 나는 뒷걸음질한다
+	p.reach("L", 1.0, Vector3(0.13, 1.17, 0.44))
+	p.reach("R", 1.0, Vector3(-0.13, 1.17, 0.44))
+	await wait(0.35)
+	way = pl.path(g.feet, pl.ground(Vector3(2.35, 8.1, 0.95)))
+	var hers := PackedVector3Array([p.at, g.feet - Vector3.UP * Place.SINK])
+	for q in way:
+		if q.z < -0.75:
+			hers.append(q - Vector3.UP * Place.SINK)
+	hers.append(pl.sole(Vector3(2.35, 8.22, -0.75)))
+	p.way = hers
+	p.speed = 0.85
+	aside("odd_i5", p)
+	var i := 1
+	var left := 12.0
+	var gone := 0.0
+	while here.call() and i < way.size() and left > 0.0:
+		left -= g.dt
+		var d: Vector3 = way[i] - g.feet
+		d.y = 0.0
+		var s: float = 0.85 * g.dt
+		if d.length() <= maxf(s, 0.03):
+			i += 1
+		else:
+			g.feet = pl.step(g.feet, d.normalized() * s)
+			gone += s
+			if gone > 0.62:
+				gone = 0.0
+				sfx.play("step_floor", -18.0, null, "", 0.9)
+		await tick()
+	p.reach("L", 0.0)
+	p.reach("R", 0.0)
+	if in_.call() and g.place == pl:                 # 걸리는 것이 있어 다 못 나왔으면 문밖에 세운다
+		g.feet = pl.ground(Vector3(2.35, 8.1, 0.95))
+	await wait(0.5)
+	g.unlead()
+	g.free = true
+	sfx.cut_air(false, 3.0)
+
+# 내 앞의 빈자리. 문 쪽은 비켜난다
+func _in_front(out_: Vector3) -> Vector3:
+	var f := Basis(Vector3.UP, g.yaw) * Vector3(0, 0, -1)
+	for a in [0.0, 35.0, -35.0, 70.0, -70.0, 110.0, -110.0, 150.0, -150.0, 180.0]:
+		var d := f.rotated(Vector3.UP, deg_to_rad(a))
+		var q: Vector3 = g.place.step(g.feet, d * 0.56)
+		if d.dot(out_) < 0.35 and Vector2(q.x - g.feet.x, q.z - g.feet.z).length() > 0.5:
+			return q - Vector3.UP * Place.SINK
+	return g.feet - out_ * 0.5 - Vector3.UP * Place.SINK
+
+func _dark401(pl: Place, on: bool) -> void:
+	for q in pl.lamps:
+		if q["part"] == "room401":
+			if on:
+				q["k0"] = q["k"]
+			q["k"] = 0.0 if on else float(q.get("k0", 1.0))
+			(q["l"] as Light3D).light_energy = q["base"] * q["k"]
+			(q["l"] as Light3D).visible = q["k"] > 0.001
+	for pre in ["401:GLOW_ROOM", "401:GLOW_STAND"]:
+		for m in pl.mats(pre):
+			if not m.has_meta("e0"):
+				m.set_meta("e0", m.get_shader_parameter("emission_energy"))
+			m.set_shader_parameter("emission_energy", float(m.get_meta("e0")) * (0.0 if on else 1.0))
+	if on:
+		g.dark_zones = g.dark_zones + ["room401"]
 	else:
-		await aside("odd_t3" if g.save.get("at", "").begins_with("d3") else ("odd_t1" if n == 0 else "odd_t2"), p)
+		var z: Array = g.dark_zones.duplicate()
+		z.erase("room401")
+		g.dark_zones = z
+	g._mood(true)
 
 # 문이 열릴 옆집의 방을 화면이 까말 때 미리 붙여 둔다
 func neighbours() -> void:

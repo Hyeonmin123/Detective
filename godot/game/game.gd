@@ -574,6 +574,8 @@ func _mood(now := false) -> void:
 		var m := Mood.of(MOOD_OF.get(z, z))
 		var part: String = {"store": place.parts.keys()[0], "laundry": place.parts.keys()[0], "office": "villa"}.get(z, z)
 		m["_hemi"] = place.hemis[part]
+		if z in ["store", "laundry"] and place.key != "alley":      # 낮에는 가게 안의 사람까지 골목의 낮빛을 다 받지 않는다
+			m["face"] = 0.62
 		if z in dark_zones:
 			m["_hemi"] = [m["_hemi"][0] * 0.16, m["_hemi"][1] * 0.12]
 			m["eye"] = 0.10
