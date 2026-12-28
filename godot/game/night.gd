@@ -84,7 +84,7 @@ func house(day: int, h: int, m: int, sun := 0.0, rooms := []) -> void:
 	for q in ["down", "parcel"]:             # 앞 장면에서 막아 둔 길을 튼다
 		g.place.gate(q, false)
 	for q in [["401", 2.35, 8.1], ["302", 5.8, 5.4], ["403", 9.25, 8.1]]:
-		g.place.gate(q[0], q[0] != "403" or not "403" in rooms, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
+		g.place.gate(q[0], true, Vector3(q[1] - 0.5, q[2], -0.03), Vector3(q[1] + 0.5, q[2], -0.03))
 	g.hall_dark = 0.0
 	villa_ready()
 	hang_door()

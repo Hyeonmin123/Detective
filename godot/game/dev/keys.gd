@@ -2,7 +2,7 @@
 #   godot --path . --headless --fixed-fps 30 res://game/game.tscn -- --keys --savedir=/tmp/어딘가
 #   --keys=ledger 는 첫째 밤 장부 앞에서 저장한 것을 '이어 하기'로 열어 장부 단추를 눌러 본다
 #   --keys=stairs 는 이설과 말하는 동안 4층으로 못 가고, 말이 끝나면 바로 갈 수 있는지 밀어 본다
-#   --keys=follow 는 네 시에 이설을 따라 401호에 들어갔다가 나와 본다
+#   --keys=follow 는 네 시에 이설을 따라 401호에(follow3은 태오를 따라 403호에) 들어갔다가 나와 본다
 #   --keys=own 은 마지막 밤의 장부에 '세 시'를 진짜 글자로 쳐 본다
 extends Node
 
@@ -20,9 +20,9 @@ func setup(game, a: Dictionary) -> void:
 	elif String(a.get("keys", "")) == "own":
 		Keep.write("auto", {"at": "n7_table", "name": "나"})
 		run_own()
-	elif String(a.get("keys", "")) == "follow":
+	elif String(a.get("keys", "")).begins_with("follow"):
 		Keep.write("auto", {"at": "hour.4", "name": "나"})
-		run_follow()
+		run_follow("403" if a["keys"] == "follow3" else "401")
 	elif String(a.get("keys", "")) == "stairs":
 		Keep.write("auto", {"at": "stairs", "name": "나"})
 		run_stairs()
@@ -109,7 +109,11 @@ func run_stairs() -> void:
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 
-func run_follow() -> void:
+func run_follow(no: String) -> void:
+	var vps := [get_viewport()] + get_tree().root.find_children("*", "SubViewport", true, false)
+	if opt.has("shot"):                  # 사진 찍을 때까지는 그리지 않는다
+		for v in vps:
+			v.disable_3d = true
 	await until(func(): return g.hud.title, 900.0)
 	await frames(80)
 	await click(button("이어 하기"))
@@ -118,34 +122,41 @@ func run_follow() -> void:
 	au.setup(g, {})
 	await until(func(): return g.act != null and g.act.get("beat") == "home", 600.0)
 	g.ticked.disconnect(au._tick)
-	await until(func(): return g.doors.has("401"), 20.0)
-	var d: Door = g.doors["401"]
-	var isul: Person = g.act.isul
-	var dest := [Vector2(3.4, 0.9)]
+	await until(func(): return g.doors.has(no), 20.0)
+	var d: Door = g.doors[no]
+	var who: Person = g.act.isul if no == "401" else g.act.taeo
+	var x := 0.0 if no == "401" else 6.9
+	var dest := [Vector2(x + 3.4, 0.9)]
 	var walk := func():
 		var v: Vector2 = dest[0] - Vector2(g.feet.x, g.feet.z)
 		g.auto_in = v.normalized().rotated(g.yaw) if v.length() > 0.12 else Vector2.ZERO
 	g.ticked.connect(walk)
-	await until(func(): return d.k > 0.9 and isul.at.z < 0.4, 40.0)
-	dest[0] = Vector2(2.45, 0.75)
-	await until(func(): return g.feet.x < 2.7, 4.0)
-	dest[0] = Vector2(2.4, -1.3)
+	await until(func(): return d.k > 0.9 and who.at.z < 0.4, 40.0)
+	dest[0] = Vector2(x + 2.45, 0.75)
+	await until(func(): return g.feet.x < x + 2.7, 4.0)
+	dest[0] = Vector2(x + 2.4, -1.3)
 	var said_ := [false]
 	for i in 150:
-		said_[0] = said_[0] or String(g.hud.line_c.get("t", "")) == g.act.book["odd_i1"]["t"]
+		said_[0] = said_[0] or String(g.hud.line_c.get("t", "")) == g.act.book["odd_i1" if no == "401" else "odd_t1"]["t"]
 		await frames(1)
-	ok(g.zone_at(g.feet) == "room401", "이설을 따라 401호에 들어간다: %s" % g.feet)
-	ok(said_[0], "들어가면 이설이 말을 한다")
+	ok(g.zone_at(g.feet) == "room" + no, "따라 들어간다: %s" % g.feet)
+	ok(said_[0], "들어가면 주인이 말을 한다")
 	await frames(300)
 	if opt.has("shot"):
-		g.yaw = 0.35
-		await frames(4)
+		for v in vps:
+			v.disable_3d = false
+		var to: Vector3 = who.eye_pos() - g.feet - Vector3(0, 1.55, 0)
+		g.yaw = atan2(-to.x, -to.z)
+		g.pitch = 0.0
+	
+		await frames(6)
 		get_viewport().get_texture().get_image().save_png(String(opt["shot"]))
-	ok((g.place.parts["room401"] as Node3D).visible and isul in g.cast, "안에 있으면 방도 이설도 사라지지 않는다")
+	ok((g.place.parts["room" + no] as Node3D).visible and who in g.cast, "안에 있으면 방도 주인도 사라지지 않는다")
+	ok(g.zone_at(who.at) == "room" + no and who.at.z < -2.9, "주인이 방 안에 서서 나를 본다: %s" % who.at)
 	ok(d.k > 0.9, "안에 있으면 문이 안 닫힌다")
-	dest[0] = Vector2(2.35, 0.9)
+	dest[0] = Vector2(x + 2.35, 0.9)
 	await frames(200)
-	ok(g.feet.z > 0.4 and d.k == 0.0 and not isul in g.cast, "나오면 문이 닫힌다: %s" % g.feet)
+	ok(g.feet.z > 0.4 and d.k == 0.0 and not who in g.cast, "나오면 문이 닫힌다: %s" % g.feet)
 	print("== 안된 것 %d" % bad)
 	get_tree().quit(bad)
 

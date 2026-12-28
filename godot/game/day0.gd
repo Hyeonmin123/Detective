@@ -510,13 +510,23 @@ func coming() -> void:
 func leave_isul() -> void:
 	if isul.at.x < 0.3:
 		await isul.go(g.place.ground(Vector3(0.45, 5.4, 4.02)), 0.8)
+		if g.act != self:                     # 다른 장면에서 이설이 다시 나온 다음이면 그만둔다
+			return
 	g.lit(null)
 	await isul.go(g.place.ground(Vector3(0.55, 5.4, 2.9)), 0.85)
+	if g.act != self:
+		return
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 2.5)), 0.85)
+	if g.act != self:
+		return
 	isul.step_db = -5.0
 	await isul.go(g.place.ground(Vector3(-2.72, 4.05, 4.0)), 0.85)
+	if g.act != self:
+		return
 	for p in [Vector3(0.55, 2.7, 4.0), Vector3(0.55, 2.7, 2.9), Vector3(-2.72, 1.35, 2.5), Vector3(-2.72, 1.35, 4.0), Vector3(0.6, 0.0, 4.0), Vector3(9.55, 0.0, 3.3)]:
 		await isul.go(g.place.ground(p), 0.95)
+		if g.act != self:
+			return
 		if not isul in g.cast:
 			return
 	isul.reach("R", 1.0, Vector3(-0.12, 1.08, 0.40))
@@ -529,6 +539,8 @@ func leave_isul() -> void:
 	await wait(0.6)
 	isul.reach("R", 0.0)
 	await isul.go(g.place.ground(Vector3(10.95, 0.0, 3.3)), 0.95)
+	if g.act != self:
+		return
 	g.send_off(isul)
 	_glass(1.0, 0.0, 0.8)
 	await wait(0.6)

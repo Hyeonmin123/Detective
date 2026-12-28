@@ -109,7 +109,7 @@ func _guest(p: Person, no: String, in_: Callable, here: Callable) -> void:
 	p.auto_layer = true
 	p.follow = true
 	p.eyes_on = me
-	p.go(g.place.ground(Vector3(1.75 if no == "401" else 8.65, 8.22, -2.7)), 0.85)
+	p.go(g.place.ground(Vector3(1.75 if no == "401" else 8.85, 8.22, -3.3)), 0.85)
 	var key := "in" + no
 	var n := int(g.save.get(key, 0))
 	g.save[key] = n + 1
